@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI/actions/workflows/ci.yml/badge.svg)](https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI/actions/workflows/ci.yml)
 
-> An end-to-end data science studio with a team of AI agents that works right on your page. Import, clean, explore, test, model, dashboard and report. Every number comes from a real engine, never from an AI's imagination.
+> **The whole data science workflow in one place.** Query with SQL, clean, explore, test, train models, build dashboards and write the report, in order, on the same data, instead of moving between a SQL client, a Python notebook and a BI tool. Do every step yourself, or let a team of AI agents do it on your page. Every number comes from a real engine, never from an AI's imagination.
 
 ---
 
@@ -10,6 +10,7 @@
 
 - [At a glance](#at-a-glance)
 - [Why it exists](#why-it-exists)
+- [One studio for the whole job](#one-studio-for-the-whole-job)
 - [Your agent team](#your-agent-team)
 - [The front page](#the-front-page)
 - [The seven steps](#the-seven-steps)
@@ -30,7 +31,8 @@
 
 ## At a glance
 
-- **What it is:** a full-stack data science workstation in the browser. It covers seven steps: **Import, Clean, Explore, Statistics, Model, Dashboard and Report**.
+- **What it is:** a full-stack data science workstation in the browser that covers the whole job in seven steps, in order: **Import, Clean, Explore, Statistics, Model, Dashboard and Report**. The SQL, the statistics, the machine learning, the dashboards and the report all happen in one place, on the same data.
+- **Two ways to work:** take each step yourself with its own controls, or describe what you need and let the agents do it (and save it as a pipeline that runs on a schedule).
 - **The agent team:** 23 specialist AI agents, led by an Orchestrator you talk to in the floating **Ask AI** chat.
   - They plan your request, then carry it out on your own screen, in workflow order: you watch their cursors open lists, type and press the real controls.
   - By default they start at once and you watch (**Watch them work**); switch to **Ask me first** to approve changes before they happen.
@@ -57,6 +59,25 @@ This studio is built to survive the question *"where does that number come from?
 - **Metrics come from real engines.** Accuracy, R², cross-validation, SHAP importances, p-values, effect sizes, forecasts and drift statistics are all computed by real code on your actual data.
 - **Gemini can't invent numbers.** It is confined to narration, planning and code generation. Its response schemas leave out numeric result fields, so it cannot be the source of a number.
 - **Nothing is faked.** Simulated, canned or invented content was removed in a full audit (see [`docs/STUDIO_AUDIT.md`](docs/STUDIO_AUDIT.md)). Where an AI is unavailable, the studio falls back to text built from the same real numbers.
+
+---
+
+## One studio for the whole job
+
+A typical project moves between several tools, exporting and re-importing the data at every step. In the studio every step works on the same data, in order:
+
+| Step | Usually done in | In Data Science Studio |
+|---|---|---|
+| Import and connect | Excel, or a database client such as DBeaver | Open CSV, Excel, JSON or Parquet files of several GB, or import from PostgreSQL, MySQL, BigQuery, Cloud Storage, an API or a web address. |
+| Query and clean | A SQL client, or pandas in a notebook | Write read-only SQL over your data (or ask in plain English and AI writes it), fix gaps and types in a click, run a quality audit. Every change is a version you can undo. |
+| Explore and test | Python in Jupyter or Google Colab | Profiles, distributions and correlations, then statistical tests, A/B tests, causal methods and survival analysis, with assumptions checked. |
+| Train models | scikit-learn or XGBoost in Jupyter or Colab | AutoML across 12+ model families (XGBoost, LightGBM, CatBoost…), tuning, explanations, fairness, forecasting and a model registry, without writing code. Export the pipeline as a Python script, or any run as a Jupyter notebook. |
+| Build dashboards | Tableau or Power BI | Charts, KPI cards, filters and slicers you arrange yourself, or open a Tableau or Power BI workbook as a dashboard. |
+| Report and share | Slides and documents, assembled by hand | An editable report of everything you did, with the code and how to reproduce each number, exported as PDF, HTML or Markdown. |
+
+**Do it yourself, or let the agents automate it.** Every step has its own controls: you write the SQL, pick the test, choose the model and drag the charts. Or describe the goal in the **Ask AI** chat and the agent team runs the same steps on your page, checks the results, and can be undone in one click. Work you repeat can be saved as a pipeline and scheduled (Model → Automate).
+
+The studio doesn't try to be a full database client or a general-purpose notebook: SQL here is read-only and works on your imported data, and custom code runs as sandboxed JavaScript transforms. When you need Python, export the script or notebook.
 
 ---
 
