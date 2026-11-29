@@ -36,7 +36,7 @@ and `src/utils/auth.test.ts` (sessions, sign-in, workspaces, limits).
 | Where | What | How long | Deleted by |
 |---|---|---|---|
 | Browser (IndexedDB) | Datasets, versions, dashboards, reports, run history | Until the person clears it | The person |
-| Engine workspace | Datasets sent for analysis, models, runs, results, schedules, audit log | Anonymous: 30 days without use (`ENGINE_ANON_TTL_DAYS`). Signed in: until deleted | *Account and privacy → Delete my data on the server* (`DELETE /v2/tenant`), or the retention job |
+| Engine workspace | Datasets sent for analysis, models, runs, results, schedules, audit log | Anonymous: 30 days without use (`ENGINE_ANON_TTL_DAYS`). Signed in: until deleted | *Account → Delete my data on the server* (`DELETE /v2/tenant`), or the retention job |
 | Studio server memory | Results of long requests waiting to be collected | 10 minutes | Automatically |
 | Cloud Logging | Request logs | Google's default (30 days) | Automatically |
 

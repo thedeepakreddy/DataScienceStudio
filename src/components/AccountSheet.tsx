@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertTriangle, CheckCircle2, LogIn, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, CircleUser, KeyRound, LogIn, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
 
@@ -42,11 +42,24 @@ export const describeSignInProblem = (code: string | null) => (code ? SIGN_IN_PR
 
 const mb = (b: number) => (b / (1024 * 1024)).toFixed(b < 10 * 1024 * 1024 ? 1 : 0);
 
+export type AccountSettings = {
+  theme: 'light' | 'dark';
+  onToggleTheme: () => void;
+  expertMode: boolean;
+  onExpertMode: (expert: boolean) => void;
+  /** True when the visitor has added an AI key of their own. */
+  hasOwnKey: boolean;
+  onOpenAiKeys: () => void;
+};
+
 /**
- * The visitor's account and privacy settings: who they are signed in as, what their private
- * engine workspace holds, deleting it, and anonymous usage analytics.
+ * The visitor's account, in one place: who they are signed in as (sign in or out), their own
+ * AI keys, settings, and privacy: what their private engine workspace holds, deleting it,
+ * and anonymous usage counts.
  */
-export default function AccountSheet({ session, onClose, onSignedOut }: { session: SessionInfo | null; onClose: () => void; onSignedOut: () => void }) {
+export default function AccountSheet({ session, onClose, onSignedOut, settings }: {
+  session: SessionInfo | null; onClose: () => void; onSignedOut: () => void; settings: AccountSettings;
+}) {
   const [info, setInfo] = useState<WorkspaceInfo | null>(null);
   const [infoError, setInfoError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
@@ -96,8 +109,8 @@ export default function AccountSheet({ session, onClose, onSignedOut }: { sessio
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0"><ShieldCheck className="w-5 h-5" /></span>
-            <h2 id="account-title" className="text-xl font-semibold tracking-tight text-label">Account and privacy</h2>
+            <span className="w-10 h-10 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0"><CircleUser className="w-5 h-5" /></span>
+            <h2 id="account-title" className="text-xl font-semibold tracking-tight text-label">Account</h2>
           </div>
           <button type="button" onClick={onClose} className="btn btn-plain font-semibold -mr-2 -mt-1">Done</button>
         </div>
@@ -122,8 +135,40 @@ export default function AccountSheet({ session, onClose, onSignedOut }: { sessio
           )}
         </div>
 
-        <div className="mt-4 space-y-1.5">
-          <p className="text-sm font-medium text-label">Your workspace on the server</p>
+        <div className="mt-4 space-y-2">
+          <p className="text-sm font-medium text-label">AI keys</p>
+          <button type="button" data-agent="account-ai-keys" onClick={settings.onOpenAiKeys}
+            className="w-full flex items-center gap-3 rounded-2xl bg-well p-3.5 text-left hover:bg-fill transition-colors">
+            <KeyRound className="w-5 h-5 text-blue shrink-0" />
+            <span className="flex-1 min-w-0">
+              <span className="block text-sm text-label">{settings.hasOwnKey ? 'Your own key is added' : 'Use your own ARC or Gemini key'}</span>
+              <span className="block text-xs text-label-2">Keeps AI working when the studio’s runs out. Saved only in this browser.</span>
+            </span>
+            {settings.hasOwnKey && <span className="w-2 h-2 rounded-full bg-green shrink-0" aria-hidden="true" />}
+            <ChevronRight className="w-4 h-4 text-label-3 shrink-0" />
+          </button>
+        </div>
+
+        <div className="mt-4 space-y-2">
+          <p className="text-sm font-medium text-label">Settings</p>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-label-2">Appearance</span>
+            <div className="segmented" role="group" aria-label="Appearance">
+              <button type="button" aria-pressed={settings.theme === 'light'} onClick={() => settings.theme !== 'light' && settings.onToggleTheme()}><Sun className="w-4 h-4 inline -mt-0.5" /> Light</button>
+              <button type="button" aria-pressed={settings.theme === 'dark'} onClick={() => settings.theme !== 'dark' && settings.onToggleTheme()}><Moon className="w-4 h-4 inline -mt-0.5" /> Dark</button>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-label-2">Mode</span>
+            <div className="segmented" role="group" aria-label="Beginner or Expert mode">
+              <button type="button" aria-pressed={!settings.expertMode} onClick={() => settings.onExpertMode(false)}>Beginner</button>
+              <button type="button" aria-pressed={settings.expertMode} onClick={() => settings.onExpertMode(true)}>Expert</button>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-separator space-y-1.5">
+          <p className="flex items-center gap-1.5 text-sm font-medium text-label"><ShieldCheck className="w-4 h-4 text-blue" /> Privacy: your workspace on the server</p>
           <p className="text-xs text-label-2">{where}.</p>
           {info && (
             <p className="text-xs text-label-2">

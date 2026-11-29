@@ -9,7 +9,6 @@ import {
   AlertTriangle,
   Check,
   CircleUser,
-  ShieldCheck,
   FileSpreadsheet,
   Github,
   History,
@@ -17,7 +16,6 @@ import {
   Linkedin,
   Mail,
   MapPin,
-  KeyRound,
   Moon,
   Sparkles,
   Sun,
@@ -773,17 +771,6 @@ export default function App() {
 
             <button
               type="button"
-              onClick={() => setAiKeySheetOpen(true)}
-              className="btn btn-icon relative hidden sm:inline-flex"
-              aria-label={hasOwnKey ? 'Your API key (added)' : 'Use your own API key (Gemini or ARC)'}
-              title={hasOwnKey ? 'Your API key is added' : 'Use your own API key (Gemini or ARC)'}
-            >
-              <KeyRound className="w-[18px] h-[18px]" />
-              {hasOwnKey && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-green ring-2 ring-canvas" aria-hidden="true" />}
-            </button>
-
-            <button
-              type="button"
               onClick={toggleTheme}
               className="btn btn-icon hidden sm:inline-flex"
               aria-label={theme === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance'}
@@ -792,38 +779,29 @@ export default function App() {
               {theme === 'dark' ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setAccountOpen(true)}
-              className="btn btn-icon relative hidden sm:inline-flex"
-              aria-label={session?.signedIn ? `Account: ${session.user?.email ?? 'signed in'}` : 'Account and privacy'}
-              title={session?.signedIn ? `Signed in as ${session.user?.email ?? 'you'}` : 'Account and privacy'}
-            >
-              <ShieldCheck className="w-[18px] h-[18px]" />
-              {session?.signedIn && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-green ring-2 ring-canvas" aria-hidden="true" />}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setIsAboutModalOpen(true)}
-              className="btn btn-icon hidden sm:inline-flex"
-              aria-label="About the creator"
-              title="About the creator"
-            >
-              <CircleUser className="w-[18px] h-[18px]" />
-            </button>
-
             {/* Phones: the less-used controls live in one menu so the toolbar fits. */}
             <MoreMenu
               items={[
                 { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[380px]:hidden' },
                 { label: 'History', icon: <History className="w-4 h-4" />, onSelect: () => setHistoryOpen(true) },
-                { label: hasOwnKey ? 'AI keys (yours added)' : 'AI keys', icon: <KeyRound className="w-4 h-4" />, onSelect: () => setAiKeySheetOpen(true) },
                 { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
-                { label: session?.signedIn ? 'Account and privacy' : 'Account, sign-in and privacy', icon: <ShieldCheck className="w-4 h-4" />, onSelect: () => setAccountOpen(true) },
-                { label: 'About the creator', icon: <CircleUser className="w-4 h-4" />, onSelect: () => setIsAboutModalOpen(true) },
               ]}
             />
+
+            {/* Account: sign in or out, AI keys, settings and privacy, all in one place. */}
+            <button
+              type="button"
+              data-agent="account"
+              onClick={() => setAccountOpen(true)}
+              className="btn btn-icon relative"
+              aria-label={session?.signedIn ? `Account: signed in as ${session.user?.email ?? 'you'}` : 'Account, sign-in and settings'}
+              title={session?.signedIn ? `Signed in as ${session.user?.email ?? 'you'}` : 'Account, sign-in and settings'}
+            >
+              {session?.signedIn && (session.user?.name || session.user?.email)
+                ? <span className="w-7 h-7 rounded-full bg-blue text-white text-xs font-semibold flex items-center justify-center" aria-hidden="true">{(session.user?.name || session.user?.email || '?').trim().charAt(0).toUpperCase()}</span>
+                : <CircleUser className="w-[18px] h-[18px]" />}
+              {hasOwnKey && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-green ring-2 ring-canvas" aria-hidden="true" />}
+            </button>
           </div>
         </div>
       </header>
@@ -1124,7 +1102,7 @@ export default function App() {
 
       <footer className="border-t border-separator">
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-label-3">
-          <span><span className="font-brand text-label-2">Data Science Studio</span> by AskDeepakAI</span>
+          <span className="font-brand text-label-2">Data Science Studio</span>
           <span>
             Designed and engineered by{' '}
             <button
@@ -1194,7 +1172,9 @@ export default function App() {
       <AnimatePresence>
         {accountOpen && (
           <AccountSheet session={session} onClose={() => setAccountOpen(false)}
-            onSignedOut={() => { setAccountOpen(false); void fetchSession().then(setSession); }} />
+            onSignedOut={() => { setAccountOpen(false); void fetchSession().then(setSession); }}
+            settings={{ theme, onToggleTheme: toggleTheme, expertMode, onExpertMode: setExpertMode, hasOwnKey,
+              onOpenAiKeys: () => { setAccountOpen(false); setAiKeySheetOpen(true); } }} />
         )}
       </AnimatePresence>
 

@@ -4,8 +4,8 @@
 # which reads the engine's address and token itself.
 #
 # Run it in Google Cloud Shell (already logged in to gcloud):
-#   git clone https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI.git
-#   cd DataScienceStudio-AskDeepakAI && bash scripts/deploy_engine_cloudrun.sh
+#   git clone https://github.com/thedeepakreddy/DataScienceStudio.git
+#   cd DataScienceStudio && bash scripts/deploy_engine_cloudrun.sh
 #
 # Every workspace is kept separate (ENGINE_REQUIRE_TENANT=1; the studio sends each visitor's own),
 # with a storage quota per workspace (ENGINE_TENANT_MAX_MB, default 1024).
