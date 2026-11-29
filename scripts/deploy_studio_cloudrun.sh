@@ -13,6 +13,11 @@
 #
 # Optional settings, passed the same way as PROJECT_ID (kept on reruns if left out):
 #   ARC_BASE_URL, ARC_USER_URL, ARC_MODEL, GEMINI_MODEL_TIER
+#   Single sign-on (any OpenID Connect provider; see docs/ENTERPRISE.md):
+#     OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_PROVIDER_NAME (the client secret is asked for at a hidden prompt),
+#     AUTH_REQUIRED=1, AUTH_ALLOWED_DOMAINS, WORKSPACE_MODE=org, PUBLIC_URL
+#   MAX_INSTANCES  how many studio instances may run (default 1); requests from one browser
+#                  stay on one instance (session affinity), so background jobs still work
 #   CUSTOM_DOMAIN  your own address for the studio (e.g. www.example.com), mapped with
 #                  gcloud beta run domain-mappings; it is added to the bucket's upload origins
 set -euo pipefail
@@ -57,6 +62,14 @@ fi
 SECRETS="ENGINE_TOKEN=engine-token:latest"
 grant() { gcloud secrets add-iam-policy-binding "$1" --member="serviceAccount:$SA" --role=roles/secretmanager.secretAccessor >/dev/null; }
 grant engine-token
+# Signs session cookies and derives workspace ids. Generated once and never shown; rotating it
+# signs everyone out and gives anonymous visitors new, empty workspaces.
+if ! gcloud secrets describe studio-session-secret >/dev/null 2>&1; then
+  say "Generating the session secret in Secret Manager"
+  openssl rand -hex 32 | tr -d '\n' | gcloud secrets create studio-session-secret --data-file=- --replication-policy=automatic >/dev/null
+fi
+grant studio-session-secret
+SECRETS="$SECRETS,SESSION_SECRET=studio-session-secret:latest"
 
 ask_secret() {  # ask_secret ENV_NAME secret-name "description"
   local env="$1" name="$2" what="$3" value exists=0
@@ -84,19 +97,25 @@ ask_secret() {  # ask_secret ENV_NAME secret-name "description"
 say "AI keys (stored in Secret Manager; nothing is shown)"
 ask_secret ARC_API_KEY studio-arc-api-key "The studio's ARC key (ARC_API_KEY, recommended)"
 ask_secret GEMINI_API_KEY studio-gemini-api-key "A Gemini key (GEMINI_API_KEY, optional fallback)"
+if [ -n "${OIDC_ISSUER:-}" ]; then
+  say "Single sign-on with ${OIDC_PROVIDER_NAME:-$OIDC_ISSUER}"
+  ask_secret OIDC_CLIENT_SECRET studio-oidc-client-secret "The sign-in app's client secret (OIDC_CLIENT_SECRET)"
+fi
 
 # ---------------------------------------------------------------- settings
 # KEEP_AWAKE=0: on Cloud Run the studio scales to zero when idle and starts in seconds.
 # Pinging it would keep an instance running all month and use up the free allowance.
 ENV_VARS="NODE_ENV=production,ML_SERVICE_URL=${ENGINE_URL},KEEP_AWAKE=0"
-for key in ARC_BASE_URL ARC_USER_URL ARC_MODEL GEMINI_MODEL_TIER; do
+for key in ARC_BASE_URL ARC_USER_URL ARC_MODEL GEMINI_MODEL_TIER OIDC_ISSUER OIDC_CLIENT_ID OIDC_PROVIDER_NAME AUTH_REQUIRED \
+           AUTH_ALLOWED_DOMAINS WORKSPACE_MODE PUBLIC_URL SESSION_DAYS USAGE_LOGGING; do
   if [ -n "${!key:-}" ]; then ENV_VARS="$ENV_VARS,$key=${!key}"; fi
 done
 
 # ---------------------------------------------------------------- deploy
-# - One instance (--max-instances 1): long requests run as background jobs whose
-#   results are kept in the server's memory, and the browser collects them with short
-#   polls, so every poll must reach the same instance. It also caps the bill.
+# - Long requests run as background jobs whose results are kept in the server's memory,
+#   and the browser collects them with short polls, so every poll must reach the same
+#   instance: --session-affinity keeps each browser on one. MAX_INSTANCES (default 1)
+#   caps the bill; raise it for more visitors.
 # - --no-cpu-throttling: those background jobs keep running between polls. Billing is
 #   per instance lifetime; with --min-instances 0 an idle studio shuts down after
 #   about 15 minutes and costs nothing until the next visitor.
@@ -104,8 +123,8 @@ done
 say "Building and deploying the studio (Cloud Build; about 5 minutes)"
 gcloud config set builds/timeout 3600 >/dev/null
 gcloud run deploy "$SERVICE" --source . --region "$REGION" --service-account "$SA" \
-  --cpu 1 --memory 1Gi --min-instances 0 --max-instances 1 --concurrency 80 --timeout 3600 \
-  --no-cpu-throttling --cpu-boost --allow-unauthenticated --quiet \
+  --cpu 1 --memory 1Gi --min-instances 0 --max-instances "${MAX_INSTANCES:-1}" --concurrency 80 --timeout 3600 \
+  --no-cpu-throttling --cpu-boost --session-affinity --allow-unauthenticated --quiet \
   --update-env-vars "$ENV_VARS" \
   --update-secrets "$SECRETS"
 URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')

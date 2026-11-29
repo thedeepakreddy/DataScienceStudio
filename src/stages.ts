@@ -24,7 +24,7 @@ export const STAGES: Record<PipelineStage, StageMeta> = {
   ingest: {
     label: 'Import',
     title: 'Import your data',
-    description: 'Upload a CSV, Excel, JSON or Parquet file, or start with a sample. Add a goal and the studio will tailor every step to it.',
+    description: 'Your whole workflow starts here: upload a CSV, Excel, JSON or Parquet file, import from a database, or start with a sample. Take each step yourself, or ask the agents (Ask AI) to do it for you.',
     icon: FolderOpen,
     hint: 'Choose a dataset to get started.',
   },
@@ -38,7 +38,7 @@ export const STAGES: Record<PipelineStage, StageMeta> = {
   eda: {
     label: 'Explore',
     title: 'Explore your data',
-    description: 'See distributions, correlations and data quality at a glance, then ask AI for strategic insights.',
+    description: 'See distributions, correlations and data quality at a glance, query your data with SQL, then ask AI for strategic insights.',
     icon: Compass,
     hint: 'Tip: run the AI advisory for a recommended target and features.',
   },
@@ -52,14 +52,14 @@ export const STAGES: Record<PipelineStage, StageMeta> = {
   ml: {
     label: 'Model',
     title: 'Model and decide',
-    description: 'Predict an outcome with real machine-learning models, see why they predict what they do, put them to work, and forecast or optimise decisions.',
+    description: 'Predict an outcome with real machine-learning models, see why they predict what they do, put them to work, and forecast or optimise decisions. No Python needed; export a script or notebook when you want one.',
     icon: Cpu,
     hint: 'Modeling is optional — you can continue without training.',
   },
   dashboard: {
     label: 'Dashboard',
     title: 'Dashboard',
-    description: 'An interactive summary of your data. Filter and slice to see it from different angles.',
+    description: 'Build an interactive dashboard of charts, KPIs, filters and slicers, or open a Tableau or Power BI workbook as one.',
     icon: LayoutGrid,
   },
   reports: {

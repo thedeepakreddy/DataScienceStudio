@@ -1,6 +1,8 @@
 services:
   ml-service:
     build: ./mlops_service
+    environment:
+      ENGINE_REQUIRE_TENANT: "1"
     ports:
       - "8000:8000"
     healthcheck:
@@ -18,6 +20,13 @@ services:
       PORT: 3000
       ML_SERVICE_URL: http://ml-service:8000
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      # 32+ random characters (openssl rand -hex 32); without it sessions reset on restart.
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      # Optional single sign-on: see docs/ENTERPRISE.md.
+      OIDC_ISSUER: ${OIDC_ISSUER:-}
+      OIDC_CLIENT_ID: ${OIDC_CLIENT_ID:-}
+      OIDC_CLIENT_SECRET: ${OIDC_CLIENT_SECRET:-}
+      AUTH_REQUIRED: ${AUTH_REQUIRED:-}
     depends_on:
       ml-service:
         condition: service_healthy

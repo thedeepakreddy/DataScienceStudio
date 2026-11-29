@@ -1,0 +1,196 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import React, { useEffect, useState } from 'react';
+import { motion } from 'motion/react';
+import { AlertTriangle, CheckCircle2, LogIn, LogOut, ShieldCheck, Trash2 } from 'lucide-react';
+import { engine, type WorkspaceInfo } from '../engine/client';
+import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
+
+/** What /api/auth/me says about this browser's session. */
+export type SessionInfo = {
+  signedIn: boolean;
+  user: { email: string | null; name: string | null } | null;
+  workspace: 'browser' | 'personal' | 'organisation' | null;
+  organisation: string | null;
+  authRequired: boolean;
+  sso: { provider: string } | null;
+};
+
+export async function fetchSession(): Promise<SessionInfo | null> {
+  try {
+    const r = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export const signInUrl = () => `/api/auth/login?returnTo=${encodeURIComponent(window.location.pathname || '/')}`;
+
+const SIGN_IN_PROBLEMS: Record<string, string> = {
+  domain_not_allowed: 'That account’s email domain isn’t allowed to sign in to this studio.',
+  email_unverified: 'Your account’s email address isn’t verified with the sign-in provider.',
+  email_required: 'Your account didn’t share an email address, which this studio needs.',
+  expired: 'The sign-in took too long or was started in another tab. Try again.',
+  provider_refused: 'The sign-in provider didn’t sign you in.',
+  unavailable: 'The sign-in provider couldn’t be reached. Try again in a moment.',
+};
+export const describeSignInProblem = (code: string | null) => (code ? SIGN_IN_PROBLEMS[code] ?? 'Signing in didn’t work. Try again.' : null);
+
+const mb = (b: number) => (b / (1024 * 1024)).toFixed(b < 10 * 1024 * 1024 ? 1 : 0);
+
+/**
+ * The visitor's account and privacy settings: who they are signed in as, what their private
+ * engine workspace holds, deleting it, and anonymous usage analytics.
+ */
+export default function AccountSheet({ session, onClose, onSignedOut }: { session: SessionInfo | null; onClose: () => void; onSignedOut: () => void }) {
+  const [info, setInfo] = useState<WorkspaceInfo | null>(null);
+  const [infoError, setInfoError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [erasing, setErasing] = useState(false);
+  const [erased, setErased] = useState<string | null>(null);
+  const [analytics, setAnalytics] = useState(() => usageAnalyticsAllowed());
+
+  const load = () => engine.workspace.get().then(i => { setInfo(i); setInfoError(null); }).catch(e => setInfoError((e as Error).message));
+  useEffect(() => { void load(); }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const erase = async () => {
+    setErasing(true);
+    try {
+      const r = await engine.workspace.erase();
+      setErased(`Deleted ${r.files} stored file${r.files === 1 ? '' : 's'} from the server.`);
+      setConfirming(false);
+      await load();
+    } catch (e) {
+      setInfoError((e as Error).message);
+    } finally {
+      setErasing(false);
+    }
+  };
+
+  const signOut = async () => {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null);
+    onSignedOut();
+  };
+
+  const where = session?.workspace === 'organisation' ? `Shared with everyone at ${session.organisation}`
+    : session?.workspace === 'personal' ? 'Yours alone, on any device you sign in from'
+      : 'Private to this browser';
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
+      <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }} onClick={onClose} className="absolute inset-0 bg-[var(--scrim)]" />
+      <motion.div
+        role="dialog" aria-modal="true" aria-labelledby="account-title"
+        initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 24, scale: 0.98 }}
+        transition={{ duration: 0.3, ease: [0.28, 0.11, 0.32, 1] }}
+        className="relative z-10 w-full sm:max-w-md bg-raised rounded-t-3xl sm:rounded-3xl shadow-xl p-6 sm:p-7 max-h-[90vh] overflow-y-auto"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <span className="w-10 h-10 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0"><ShieldCheck className="w-5 h-5" /></span>
+            <h2 id="account-title" className="text-xl font-semibold tracking-tight text-label">Account and privacy</h2>
+          </div>
+          <button type="button" onClick={onClose} className="btn btn-plain font-semibold -mr-2 -mt-1">Done</button>
+        </div>
+
+        <div className="mt-5 rounded-2xl bg-well p-4 space-y-2">
+          {session?.signedIn ? (
+            <>
+              <p className="text-sm font-semibold text-label">{session.user?.name || session.user?.email || 'Signed in'}</p>
+              {session.user?.email && session.user?.name && <p className="text-xs text-label-2">{session.user.email}</p>}
+              <button type="button" className="btn btn-sm btn-secondary" onClick={signOut}><LogOut className="w-4 h-4" /> Sign out</button>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold text-label">Not signed in</p>
+              <p className="text-xs text-label-2 leading-relaxed">
+                Your work is kept in a private workspace tied to this browser. No one else can see your data.
+              </p>
+              {session?.sso && (
+                <a href={signInUrl()} className="btn btn-sm btn-primary"><LogIn className="w-4 h-4" /> Sign in with {session.sso.provider}</a>
+              )}
+            </>
+          )}
+        </div>
+
+        <div className="mt-4 space-y-1.5">
+          <p className="text-sm font-medium text-label">Your workspace on the server</p>
+          <p className="text-xs text-label-2">{where}.</p>
+          {info && (
+            <p className="text-xs text-label-2">
+              {info.datasets} dataset{info.datasets === 1 ? '' : 's'}, {info.models} model{info.models === 1 ? '' : 's'}, {info.runs} saved run{info.runs === 1 ? '' : 's'} ·
+              {' '}{mb(info.bytesUsed)} MB{info.bytesQuota ? ` of ${mb(info.bytesQuota)} MB` : ''}
+              {info.anonymousRetentionDays ? ` · deleted automatically after ${info.anonymousRetentionDays} days without use` : ''}
+            </p>
+          )}
+          {infoError && <p className="text-xs text-label-3">The analysis engine couldn’t be reached: {infoError}</p>}
+          {erased && <p role="status" className="flex items-start gap-2 text-xs text-green"><CheckCircle2 className="w-3.5 h-3.5 shrink-0 mt-0.5" />{erased}</p>}
+          {!confirming ? (
+            <button type="button" className="btn btn-sm bg-red/10 text-red hover:bg-red/15" onClick={() => setConfirming(true)} disabled={!info?.tenant}>
+              <Trash2 className="w-4 h-4" /> Delete my data on the server
+            </button>
+          ) : (
+            <div className="rounded-xl bg-red/8 p-3 space-y-2">
+              <p className="flex items-start gap-2 text-xs text-red">
+                <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                This permanently deletes every dataset, model, run, schedule and log in this workspace on the server
+                {session?.workspace === 'organisation' ? ', for everyone in your organisation' : ''}. Work saved in this browser stays.
+              </p>
+              <div className="flex gap-2">
+                <button type="button" className="btn btn-sm bg-red text-white" onClick={erase} disabled={erasing} aria-busy={erasing}>
+                  {erasing ? 'Deleting…' : 'Delete permanently'}
+                </button>
+                <button type="button" className="btn btn-sm btn-secondary" onClick={() => setConfirming(false)}>Cancel</button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="mt-4 pt-4 border-t border-separator space-y-2">
+          <label className="flex items-start gap-3 text-sm text-label cursor-pointer">
+            <input type="checkbox" className="mt-1" checked={analytics}
+              onChange={e => { setAnalytics(e.target.checked); setUsageAnalytics(e.target.checked); }} />
+            <span>
+              Share anonymous usage counts
+              <span className="block text-xs text-label-2 leading-relaxed">Which steps and buttons are used, to improve the studio. Never your data, file names or who you are.</span>
+            </span>
+          </label>
+          <p className="text-xs text-label-3">
+            <a href="/privacy.html" target="_blank" rel="noopener" className="text-blue hover:underline">Privacy policy</a>
+            {' · '}
+            <a href="/terms.html" target="_blank" rel="noopener" className="text-blue hover:underline">Terms of use</a>
+          </p>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+/** Shown instead of the studio when this deployment requires signing in. */
+export function SignInGate({ session, problem }: { session: SessionInfo; problem: string | null }) {
+  return (
+    <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
+      <div className="w-full max-w-sm rounded-3xl bg-raised shadow-xl p-7 space-y-4 text-center">
+        <span className="mx-auto w-12 h-12 rounded-2xl bg-blue/12 text-blue flex items-center justify-center"><ShieldCheck className="w-6 h-6" /></span>
+        <h1 className="text-xl font-semibold tracking-tight text-label">Sign in to Data Science Studio</h1>
+        <p className="text-sm text-label-2">Your organisation requires signing in. Your data stays in your organisation’s private workspace.</p>
+        {problem && <p role="alert" className="text-xs text-red">{problem}</p>}
+        {session.sso
+          ? <a href={signInUrl()} className="btn btn-primary w-full"><LogIn className="w-4 h-4" /> Sign in with {session.sso.provider}</a>
+          : <p className="text-xs text-label-3">Sign-in isn’t set up on this server yet. Ask your administrator.</p>}
+        <p className="text-xs text-label-3">
+          <a href="/privacy.html" className="text-blue hover:underline">Privacy</a> · <a href="/terms.html" className="text-blue hover:underline">Terms</a>
+        </p>
+      </div>
+    </div>
+  );
+}

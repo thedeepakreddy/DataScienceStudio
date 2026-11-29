@@ -7,6 +7,9 @@
 #   git clone https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI.git
 #   cd DataScienceStudio-AskDeepakAI && bash scripts/deploy_engine_cloudrun.sh
 #
+# Every workspace is kept separate (ENGINE_REQUIRE_TENANT=1; the studio sends each visitor's own),
+# with a storage quota per workspace (ENGINE_TENANT_MAX_MB, default 1024).
+#
 # It is safe to run again: every step reuses what already exists. To redeploy only the engine
 # after a code change: git pull && SKIP_RENDER=1 PROJECT_ID=<project> bash scripts/deploy_engine_cloudrun.sh Secrets never
 # appear on screen: the engine token is generated into Secret Manager, and the
@@ -88,7 +91,7 @@ gcloud config set builds/timeout 3600 >/dev/null
 gcloud run deploy "$SERVICE" --source mlops_service --region "$REGION" --service-account "$SA" \
   --cpu 2 --memory 4Gi --min-instances 0 --max-instances 2 --concurrency 8 --timeout 3600 \
   --allow-unauthenticated --quiet \
-  --set-env-vars "ENGINE_STORAGE=${BUCKET}/engine,ENGINE_LOG_FORMAT=json,ENGINE_SCHEDULER=0" \
+  --set-env-vars "ENGINE_STORAGE=${BUCKET}/engine,ENGINE_LOG_FORMAT=json,ENGINE_SCHEDULER=0,ENGINE_REQUIRE_TENANT=1,ENGINE_TENANT_MAX_MB=${ENGINE_TENANT_MAX_MB:-1024}" \
   --set-secrets "ENGINE_TOKEN=engine-token:latest"
 URL=$(gcloud run services describe "$SERVICE" --region "$REGION" --format='value(status.url)')
 TOKEN=$(gcloud secrets versions access latest --secret=engine-token)

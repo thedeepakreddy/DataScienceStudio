@@ -48,6 +48,25 @@ const PLATFORM = [
   { where: 'AI routing', name: 'ARC, then Gemini', what: 'Plans and narration go to ARC first, then Gemini, or to your own keys. AI writes words, plans and code; never the numbers.', stack: 'ARC · Gemini · your own keys' },
 ];
 
+/**
+ * The whole job in one place: each step, the tool people usually switch to for it, and
+ * what they do here instead. Only features the studio really has (see README → The seven steps).
+ */
+const WORKFLOW: Array<{ step: string; usually: string; here: string }> = [
+  { step: 'Import and connect', usually: 'Excel, or a database client such as DBeaver',
+    here: 'Open CSV, Excel, JSON or Parquet files of several GB, or import from PostgreSQL, MySQL, BigQuery, Cloud Storage, an API or a web address.' },
+  { step: 'Query and clean', usually: 'A SQL client, or pandas in a notebook',
+    here: 'Write SQL over your data (or ask in plain English and AI writes it), fix gaps and types in a click, and run a quality audit. Every change is a version you can undo.' },
+  { step: 'Explore and test', usually: 'Python in Jupyter or Google Colab',
+    here: 'Profiles, distributions and correlations at a glance, then proper statistical tests, A/B tests, causal methods and survival analysis, with assumptions checked.' },
+  { step: 'Train models', usually: 'scikit-learn or XGBoost in Jupyter or Colab',
+    here: 'AutoML across 12+ model families (XGBoost, LightGBM, CatBoost…), tuning, explanations, fairness, forecasting and a model registry, without writing code. Export the pipeline as a Python script, or any run as a Jupyter notebook.' },
+  { step: 'Build dashboards', usually: 'Tableau or Power BI',
+    here: 'Charts, KPI cards, filters and slicers you arrange yourself, or open a Tableau or Power BI workbook as a dashboard.' },
+  { step: 'Report and share', usually: 'Slides and documents, assembled by hand',
+    here: 'An editable report of everything you did, with the code and how to reproduce each number. Export it as PDF, HTML or Markdown.' },
+];
+
 const WORDS = ['clean', 'test', 'model', 'forecast', 'explain', 'report'];
 const LP_SANS = '"Geist", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
 const LP_MONO = '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace';
@@ -505,7 +524,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const navItems: Array<[string, string]> = [['Studio', 'lp-steps'], ['Agents', 'lp-products'], ['Engine', 'lp-engine'], ['Developers', 'lp-developers'], ['Platform', 'lp-platform']];
+  const navItems: Array<[string, string]> = [['Workflow', 'lp-workflow'], ['Studio', 'lp-steps'], ['Agents', 'lp-products'], ['Engine', 'lp-engine'], ['Developers', 'lp-developers'], ['Platform', 'lp-platform']];
 
   return (
     <div ref={scroller} role="dialog" aria-modal="true" aria-label="Data Science Studio" data-landing data-intro={intro}
@@ -519,7 +538,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
       {/* While the intro plays: a quiet line and a way to skip it. */}
       {intro === 'playing' && (
         <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-3 pb-10 pointer-events-none lp-intro-ui">
-          <p className="font-eyebrow text-[15px] tracking-[0.2em]" style={{ color: 'rgba(245,245,245,0.55)' }}>{ENGINE_COUNT} analyses · {AGENT_COUNT} agents · one studio</p>
+          <p className="font-eyebrow text-[15px] tracking-[0.2em]" style={{ color: 'rgba(245,245,245,0.55)' }}>SQL · statistics · machine learning · dashboards · one studio</p>
           <button type="button" onClick={() => skipRef.current()} className="pointer-events-auto text-[13px] px-4 py-1.5 rounded-full lp-dark-btn" style={{ background: 'rgba(29,29,29,0.7)' }}>Skip intro</button>
         </div>
       )}
@@ -567,7 +586,8 @@ export default function Landing({ onStart }: { onStart: () => void }) {
           <span className="lp-rise block sm:whitespace-nowrap" data-split style={{ animationDelay: '340ms' }}><Split text="for everything you" /> <span data-cur="typed"><TypedWord /></span>.</span>
         </h1>
         <p data-hero-fade className="lp-rise mt-8 mx-auto max-w-[860px] text-[17px] sm:text-[21px] leading-relaxed" style={{ color: '#d6d6d6', animationDelay: '480ms' }}>
-          Clean, explore, test, model, dashboard and report. {AGENT_COUNT} agents do the work on your page; every number comes from a real engine.
+          Your whole data science workflow in one place: query with SQL, clean, test, train models, build dashboards and write the report, in order.
+          Do each step yourself, or let {AGENT_COUNT} AI agents do it for you. Every number comes from a real engine.
         </p>
         <div data-hero-fade className="lp-rise mt-10 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: '600ms' }}>
           <button type="button" onClick={start} data-cur="try" className="h-[60px] px-8 rounded-full bg-white text-black text-[17px] inline-flex items-center gap-2 hover:bg-white/90 transition-colors">Try for free <ChevronRight className="w-4 h-4" /></button>
@@ -589,6 +609,44 @@ export default function Landing({ onStart }: { onStart: () => void }) {
             <div className="-mt-6"><LiquidSphere size={330} /></div>
             <CardFoot label="Ask AI" onExplore={start} />
           </Card>
+        </div>
+      </section>
+
+      {/* The whole job, one studio: the tools people switch between, step by step. */}
+      <section id="lp-workflow" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
+        <Reveal className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 items-end">
+          <div>
+            <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>The whole job, one studio</p>
+            <h2 className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>Stop switching tools.</h2>
+          </div>
+          <p className="text-[18px] sm:text-[20px] leading-relaxed" style={{ color: '#d6d6d6' }}>
+            A typical project moves from a SQL client to a Python notebook to a BI tool, and the data is exported and re-imported at every step.
+            Here every step works on the same data, in order, from the first file to the final report.
+          </p>
+        </Reveal>
+        <div className="mt-12 rounded-[22px] overflow-hidden lp-glass" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+          <div className="hidden md:grid grid-cols-[0.8fr_1fr_2fr] gap-6 px-7 py-4 text-[13px] uppercase tracking-[0.16em]" style={{ color: C.dim, fontFamily: LP_MONO, borderBottom: `1px solid ${C.line}` }}>
+            <span>Step</span><span>Usually done in</span><span>In Data Science Studio</span>
+          </div>
+          {WORKFLOW.map((w, i) => (
+            <Reveal key={w.step} className="grid grid-cols-1 md:grid-cols-[0.8fr_1fr_2fr] gap-2 md:gap-6 px-7 py-6" style={{ borderTop: i ? `1px solid ${C.line}` : undefined }}>
+              <span className="text-[20px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}><span className="font-numeral mr-3" style={{ color: C.dim }}>0{i + 1}</span>{w.step}</span>
+              <span className="text-[15.5px] leading-relaxed" style={{ color: C.mute }}><span className="md:hidden">Usually: </span>{w.usually}</span>
+              <span className="text-[15.5px] leading-relaxed" style={{ color: '#d6d6d6' }}>{w.here}</span>
+            </Reveal>
+          ))}
+        </div>
+
+        <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+          {([
+            { title: 'Do it yourself', text: 'Every step has its own controls: write the SQL, pick the test, choose the model, drag the chart. The studio keeps each step in order and every change undoable.' },
+            { title: 'Or let the agents automate it', text: `Describe what you need in plain English. ${AGENT_COUNT} specialist agents run the same steps on your page while you watch, check their results, and can be undone in one click. Save the work as a pipeline and schedule it to run again.` },
+          ]).map(m => (
+            <Reveal key={m.title} className="rounded-[22px] p-8 lp-glass" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+              <h3 className="text-[28px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{m.title}</h3>
+              <p className="mt-3 text-[17px] leading-relaxed" style={{ color: C.mute }}>{m.text}</p>
+            </Reveal>
+          ))}
         </div>
       </section>
 
@@ -707,7 +765,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
       {/* Two ways to use it */}
       <section data-scene="4" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-32 grid grid-cols-1 lg:grid-cols-2 gap-10">
         {([
-          { title: 'Start in your browser', sub: 'Free, with nothing to install:', items: ['Every step, from import to report', `${AGENT_COUNT} agents that work on your page`, 'Your work saved and versioned in your browser', 'Your own Gemini or ARC key, if you like'], cta: 'Try for free', primary: true },
+          { title: 'Start in your browser', sub: 'Free, with nothing to install:', items: ['SQL, statistics, machine learning, dashboards and reports in one place', 'Every step yourself, or automated by agents', 'Your work saved and versioned in your browser', 'Your own Gemini or ARC key, if you like'], cta: 'Try for free', primary: true },
           { title: 'Run it your way', sub: 'Open source, on your own machines:', items: ['The full source on GitHub', 'One command with Docker', 'The engine on Cloud Run, the studio anywhere', 'Notebooks that reproduce every run'], cta: 'View on GitHub', primary: false },
         ]).map((p, i) => (
           <div key={p.title} data-from={i ? 'right' : 'left'}><Card className="h-full p-8 sm:p-16 flex flex-col">
@@ -735,6 +793,9 @@ export default function Landing({ onStart }: { onStart: () => void }) {
           <div className="lg:border-r lg:border-dashed pr-8" style={{ borderColor: C.line }}>
             <div className="flex items-center gap-2.5"><AppIcon size={28} tone="onDark" /><span className="font-brand text-[20px] leading-none">Data Science Studio</span></div>
             <p className="mt-4 text-[14px]" style={{ color: C.mute }}>© {new Date().getFullYear()} AskDeepakAI · Deepak Reddy</p>
+            <p className="mt-2 text-[14px]" style={{ color: C.mute }}>
+              <a href="/privacy.html" className="lp-foot">Privacy</a> · <a href="/terms.html" className="lp-foot">Terms</a>
+            </p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 text-[16px]">
             <div>

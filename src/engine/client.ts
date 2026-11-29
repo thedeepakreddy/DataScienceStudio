@@ -167,6 +167,22 @@ export interface EngineInfo {
   capabilities: number;
   areas: string[];
   maxUploadMb: number;
+  /** The workspace this request ran in (the studio's server sets it from the visitor's session). */
+  tenant?: string | null;
+  tenantRequired?: boolean;
+}
+
+/** The caller's own engine workspace: what it holds and its storage quota. */
+export interface WorkspaceInfo {
+  tenant: string | null;
+  datasets: number;
+  models: number;
+  runs: number;
+  schedules: number;
+  bytesUsed: number;
+  bytesQuota: number | null;
+  /** For anonymous workspaces: days of inactivity after which the engine erases it. */
+  anonymousRetentionDays: number | null;
 }
 
 export interface PipelineStep<N extends CapabilityName = CapabilityName> {
@@ -303,6 +319,8 @@ export const CLIENT_ROUTES = {
   'schedules.remove': 'DELETE /v2/schedules/{sid}',
   'schedules.tick': 'POST /v2/schedules/tick',
   audit: 'GET /v2/audit',
+  'workspace.get': 'GET /v2/tenant',
+  'workspace.erase': 'DELETE /v2/tenant',
 } as const satisfies Record<string, EngineRoute>;
 
 export function createEngineClient(options: EngineClientOptions = {}) {
@@ -469,6 +487,11 @@ export function createEngineClient(options: EngineClientOptions = {}) {
     },
     schedules,
     audit: (limit = 200) => call<AuditEvent[]>('GET', `/audit${query({ limit })}`),
+    workspace: {
+      get: () => call<WorkspaceInfo>('GET', '/tenant'),
+      /** Erases everything this workspace stored on the engine. Cannot be undone. */
+      erase: () => call<{ erased: string; files: number }>('DELETE', '/tenant'),
+    },
   };
 }
 

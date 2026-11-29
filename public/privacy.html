@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy policy · Data Science Studio</title>
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; } }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 720px; margin: 0 auto; padding: 48px 20px 80px; }
+  h1 { font-size: 2rem; letter-spacing: -0.02em; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 2rem 0 0.4rem; }
+  p, li { color: var(--text); } .muted { color: var(--muted); font-size: 0.9rem; }
+  a { color: var(--link); } ul { padding-left: 1.2rem; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.92rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  nav { margin-bottom: 28px; font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<main>
+<nav><a href="/">← Back to the studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></nav>
+<!-- Owner: review this with a lawyer for the countries you serve before relying on it, and update the date when anything changes. -->
+<h1>Privacy policy</h1>
+<p class="muted">Last updated 29 November 2026</p>
+
+<p>Data Science Studio ("the studio") is run by Gorisi Deepak Reddy. This page explains what happens to your data when you use it.
+In short: <strong>your data is yours, it is kept in a private workspace no one else can see, and you can delete it at any time.</strong></p>
+
+<h2>What stays in your browser</h2>
+<p>Datasets you import, your cleaning steps, charts, dashboards, reports and saved versions are stored in your own browser
+(IndexedDB). They don't leave your device unless an analysis needs the server (below). Clearing your browser's site data deletes them.</p>
+
+<h2>What the server receives</h2>
+<ul>
+  <li><strong>Data for analyses.</strong> Statistics, models, forecasts and similar analyses run on the studio's analysis engine.
+  For these, the data is uploaded to <strong>your own workspace</strong> on the engine (Google Cloud, United States). Each workspace is
+  separate: no other visitor, person or company can list, read or change it.</li>
+  <li><strong>Without signing in</strong>, your workspace belongs to this browser and is <strong>deleted automatically after 30 days without use</strong>.
+  <strong>If you sign in</strong> with your organisation's account, your workspace follows your account (or is shared with your organisation, if it
+  chose that) until you or your organisation delete it.</li>
+  <li><strong>AI features.</strong> When you use an AI feature (the agent team, narratives, suggestions), a summary of the relevant data — such as
+  column names, summary statistics and a few example rows — is sent to the AI provider that answers (ARC, which routes to model providers, or
+  Google Gemini). If you add your own AI key, your requests go to your provider with your key. The key stays in your browser and is never stored on the server.</li>
+  <li><strong>Security records.</strong> The engine keeps an audit log of actions in your workspace (what was done, when, and by which signed-in
+  email). The server uses your network address briefly in memory to limit abuse. Request logs are kept by Google Cloud for up to 30 days.</li>
+</ul>
+
+<h2>Anonymous usage counts</h2>
+<p>To improve the studio, it counts which steps and buttons are used, with the size of the data (rows and columns). These counts never include your
+data, file names, column names or who you are. You can turn them off under <em>Account and privacy</em>, and they are never collected if your browser sends
+Global Privacy Control or Do Not Track.</p>
+
+<h2>Cookies</h2>
+<table>
+  <tr><th>Cookie</th><th>Why</th><th>How long</th></tr>
+  <tr><td><code>dss_session</code></td><td>Keeps your private workspace and, if you signed in, your sign-in. Strictly necessary.</td><td>Up to a year without signing in; your organisation's setting (7 days by default) when signed in</td></tr>
+  <tr><td><code>dss_oidc</code></td><td>Protects the sign-in step against forgery. Only while signing in.</td><td>10 minutes</td></tr>
+</table>
+<p>There are no advertising or third-party tracking cookies.</p>
+
+<h2>Your choices and rights</h2>
+<ul>
+  <li><strong>Delete your data:</strong> <em>Account and privacy → Delete my data on the server</em> erases everything in your workspace on the server at once.</li>
+  <li><strong>Access, correction, export or other requests:</strong> email <a href="mailto:thedeepakreddy1@gmail.com">thedeepakreddy1@gmail.com</a>.
+  Depending on where you live (for example under the GDPR or CCPA), you may have further rights, including complaining to your data protection authority.</li>
+</ul>
+
+<h2>Sharing</h2>
+<p>Your data is not sold or used for advertising. It is processed only by the services that run the studio: Google Cloud (hosting and storage),
+and the AI providers above when you use AI features. The studio does not use your data to train AI models.</p>
+
+<h2>Organisations</h2>
+<p>If your organisation set the studio up for you, it controls your workspace and its settings, and it may have its own agreement with us that takes precedence over this page.</p>
+
+<h2>Changes</h2>
+<p>If this policy changes, the date above changes too; important changes will be announced in the studio.</p>
+</main>
+</body>
+</html>
