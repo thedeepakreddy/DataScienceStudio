@@ -1,6 +1,6 @@
 /**
  * @license
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: BUSL-1.1
  */
 
 // Turns a failed Gemini call into a reason a person can act on. Kept free of

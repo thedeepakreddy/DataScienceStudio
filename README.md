@@ -26,6 +26,7 @@
 - [Project structure](#project-structure)
 - [Known limits](#known-limits)
 - [Further reading](#further-reading)
+- [License](#license)
 
 ---
 
@@ -529,3 +530,15 @@ Real server-side EDA, multi-model AutoML comparison and SHAP explainability. The
 ---
 
 *Built by Deepak Reddy.*
+
+---
+
+## License
+
+The studio is **source available** under the [Business Source License 1.1](LICENSE) (BUSL-1.1), © 2026 Gorisi Deepak Reddy.
+
+- **You may** read, copy, modify and redistribute the code, use it for learning, testing and development, and use it in production, including hosting it for your own organisation.
+- **You may not** offer it (or a modified version, or a product whose main value is its functionality) to others as a hosted, managed or embedded service without a commercial license. Ask at thedeepakreddy1@gmail.com.
+- **It becomes open source:** each version switches to the GNU Affero General Public License v3.0 four years after it is published.
+- Versions published before 29 November 2026 were released under the MIT License and stay under it.
+

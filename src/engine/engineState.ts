@@ -1,6 +1,6 @@
 /**
  * @license
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: BUSL-1.1
  */
 
 // Whether the compute engine is up, as the toolbar's engine status last saw it,

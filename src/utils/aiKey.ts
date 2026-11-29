@@ -1,6 +1,6 @@
 /**
  * @license
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: BUSL-1.1
  */
 
 // A visitor's own API keys - optional: an ARC key (their own ARC workspace, which

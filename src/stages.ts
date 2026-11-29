@@ -1,6 +1,6 @@
 /**
  * @license
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: BUSL-1.1
  */
 
 import { FolderOpen, Sparkles, Compass, Sigma, Cpu, LayoutGrid, FileText, type LucideIcon } from 'lucide-react';
