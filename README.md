@@ -1,6 +1,6 @@
 #  Data Science Studio
 
-[![CI](https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI/actions/workflows/ci.yml/badge.svg)](https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI/actions/workflows/ci.yml)
+[![CI](https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml)
 
 > **The whole data science workflow in one place.** Query with SQL, clean, explore, test, train models, build dashboards and write the report, in order, on the same data, instead of moving between a SQL client, a Python notebook and a BI tool. Do every step yourself, or let a team of AI agents do it on your page. Every number comes from a real engine, never from an AI's imagination.
 
@@ -268,7 +268,7 @@ The agents work in both.
 
 - **Through ARC (optional, recommended):** with `ARC_API_KEY` set (and `ARC_BASE_URL` for your own ARC; without it the public ARC at `https://arc-ai.run.place/v1` is used, and a bare address gets `/v1` added), every AI call goes to [ARC](https://github.com/thedeepakreddy/ARC-AI_Runtime_and_connectivity) first (`arcClient.ts`). ARC holds the owner's provider keys — several per provider, across providers — and picks a healthy free model and key for each call, with its own fallback. The studio's requests (JSON schemas, the ML agent's tool calls) are translated to ARC's OpenAI-compatible API and back, so every feature works unchanged. JSON answers are cleaned first: free models often add a sentence, a Markdown fence or their reasoning (`<think>…</think>`) around the JSON, which would otherwise be lost. `ARC_MODEL` picks the model (default `auto`). If ARC can't answer, the studio falls back to `GEMINI_API_KEY`, then a visitor's own key, then its built-in versions; the AI notice says when ARC is the problem and why. Check a deployment with `ARC_BASE_URL=… ARC_API_KEY=… npx tsx scripts/arc-smoke.ts`.
 - **Server key:** the server uses `GEMINI_API_KEY` when it's set (after ARC, when ARC is configured).
-- **Your own keys (ARC and Gemini, both optional), and which AI to use first:** visitors can add an ARC key from [ARC](https://arc-ai.run.place/dashboard) (sign up, add provider keys, create an app, issue a key) and/or a free key from [Google AI Studio](https://aistudio.google.com/) (toolbar → **AI keys**). They choose **Use AI from: The studio** (the default: the keys saved on the server — ARC, then `GEMINI_API_KEY`) or **My own keys** (their ARC key, then their Gemini key); each side falls back to the other. An ARC key is used through the visitor's own ARC workspace (`ARC_USER_URL`, default `ARC_BASE_URL`, else `https://arc-ai.run.place/v1`), so ARC picks a model and falls back across their own provider keys. Keys are kept only in the browser, sent only with that visitor's requests and never stored on the server.
+- **Your own keys (ARC and Gemini, both optional), and which AI to use first:** visitors can add an ARC key from [ARC](https://arc-ai.run.place/dashboard) (sign up, add provider keys, create an app, issue a key) and/or a free key from [Google AI Studio](https://aistudio.google.com/) (the **account** icon at the top right → **AI keys**). They choose **Use AI from: The studio** (the default: the keys saved on the server — ARC, then `GEMINI_API_KEY`) or **My own keys** (their ARC key, then their Gemini key); each side falls back to the other. An ARC key is used through the visitor's own ARC workspace (`ARC_USER_URL`, default `ARC_BASE_URL`, else `https://arc-ai.run.place/v1`), so ARC picks a model and falls back across their own provider keys. Keys are kept only in the browser, sent only with that visitor's requests and never stored on the server.
 - **The model keeps itself current.** Google retires models regularly, so the server asks Google which models exist (ListModels) instead of relying on a fixed list:
   - **Free tier (the default):** it tests the newest models with one tiny request each and keeps the newest ones that answer on the key **without billing**.
   - **Latest:** the newest models, paid or free.
@@ -284,7 +284,7 @@ The studio is safe to open to the public and to companies:
 
 - **A private workspace for everyone.** Each browser gets a signed session cookie. Without signing in, your work on the server is in an anonymous workspace tied to that browser, erased after 30 days without use. The server, not the browser, decides which workspace a request uses, and the engine stores every dataset, model, run, job, schedule and audit entry per workspace, so no one can list or open anyone else's.
 - **Single sign-on (optional).** Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to let people sign in with Google, Microsoft Entra ID, Okta, Auth0, Keycloak or any OpenID Connect provider. Signed-in work follows the person across devices. `AUTH_REQUIRED=1` makes sign-in compulsory, `AUTH_ALLOWED_DOMAINS` limits it to your company's domains, and `WORKSPACE_MODE=org` gives everyone at one company a shared workspace.
-- **Your controls.** The shield icon in the toolbar (**Account and privacy**) shows who you're signed in as, what your workspace holds and its quota, deletes everything in it on the server, and turns anonymous usage counts off.
+- **Your account, in one place.** The account icon at the top right opens **Account**: sign in or out, your own AI keys, settings (appearance, Beginner or Expert), and privacy: what your workspace holds and its quota, deleting everything in it on the server, and turning anonymous usage counts off. The page about the creator opens from **Designed and engineered by Deepak Reddy** at the bottom of the studio.
 - **Anonymous usage counts only.** The studio counts which steps and buttons are used, never data, file names or who you are, and skips browsers that send Global Privacy Control or Do Not Track. `USAGE_LOGGING=0` turns it off.
 - **Hardening.** Per-person rate limits (AI calls, heavy analyses, all requests), security headers, cross-site request protection, storage quotas per workspace, and a Cloud Storage import that can only read your own uploads.
 - **Policies.** [Privacy policy](public/privacy.html) and [terms](public/terms.html) (drafts: have them reviewed for your jurisdiction), and [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
@@ -379,8 +379,8 @@ cd mlops_service && pytest tests && ruff check .
 **Requirements:** Node.js 18–22+, Python 3.11, and optionally an ARC key (`ARC_API_KEY`, the main AI route) and/or a Gemini API key (the backup).
 
 ```bash
-git clone https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI.git
-cd DataScienceStudio-AskDeepakAI
+git clone https://github.com/thedeepakreddy/DataScienceStudio.git
+cd DataScienceStudio
 npm install
 ```
 
@@ -424,7 +424,7 @@ The studio is at `http://localhost:3000` and the ML service at `http://localhost
 The studio and the engine both run on Google Cloud Run, in the same project and region. From [Cloud Shell](https://shell.cloud.google.com), deploy the engine first, then the studio:
 
 ```bash
-git clone https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI.git && cd DataScienceStudio-AskDeepakAI
+git clone https://github.com/thedeepakreddy/DataScienceStudio.git && cd DataScienceStudio
 SKIP_RENDER=1 PROJECT_ID=<your-project> bash scripts/deploy_engine_cloudrun.sh   # the engine
 PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh                  # the studio
 ```

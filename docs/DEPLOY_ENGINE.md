@@ -55,8 +55,8 @@ In [Google Cloud Shell](https://shell.cloud.google.com), which is already
 logged in to `gcloud`, run:
 
 ```bash
-git clone https://github.com/thedeepakreddy/DataScienceStudio-AskDeepakAI.git
-cd DataScienceStudio-AskDeepakAI && bash scripts/deploy_engine_cloudrun.sh
+git clone https://github.com/thedeepakreddy/DataScienceStudio.git
+cd DataScienceStudio && bash scripts/deploy_engine_cloudrun.sh
 ```
 
 The script does steps 1–5 and 7 below:
@@ -205,7 +205,7 @@ through the studio at `/api/engine/…`, which passes requests through to
 | `ENGINE_LOG_LEVEL` | INFO | Log level. |
 | `ENGINE_PREDICTION_LOG` | 1 | Keep a capped log of online predictions, for monitoring. |
 | `ENGINE_REQUIRE_APPROVAL` | 0 | 1 = promoting a model to production needs an approver. |
-| `ENGINE_MODEL_DIR` | `~/.cache/askdeepakai-models` | Where the text models live (`/app/models` in the image). |
+| `ENGINE_MODEL_DIR` | `~/.cache/data-science-engine-models` | Where the text models live (`/app/models` in the image). |
 | `ENGINE_TEXT_THREADS` | CPU count | Threads for text-model inference. |
 | `ENGINE_ALLOW_PRIVATE_NETWORK` | 0 | 1 = connectors may reach private addresses (local development only). |
 | `ENGINE_REQUIRE_TENANT` | 0 | 1 = every `/v2` request must name its workspace in `X-Engine-Tenant` (the deploy script sets it). Each workspace's datasets, models, runs, jobs, schedules and audit log are stored apart. |

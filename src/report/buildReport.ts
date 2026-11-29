@@ -279,7 +279,7 @@ export function buildReport(x: ReportInputs): ReportDoc {
     blocks: [
       { id: 'repro-env', kind: 'stats', items: [
         ['Data version', `v${Math.max(1, chain.length)} of ${Math.max(1, chain.length)}`], ['Rows analysed', ds.rows.length.toLocaleString()],
-        ['Model seed', String(m?.split?.seed ?? m?.seed ?? '—')], ['Engine', x.engineInfo ? `AskDeepakAI engine ${x.engineInfo.engineVersion}` : 'AskDeepakAI engine'],
+        ['Model seed', String(m?.split?.seed ?? m?.seed ?? '—')], ['Engine', x.engineInfo ? `Data Science Engine ${x.engineInfo.engineVersion}` : 'Data Science Engine'],
       ] },
       ...(x.engineInfo ? [{ id: 'repro-libs', kind: 'table' as const, caption: 'Engine libraries', columns: [{ key: 'lib', label: 'Library' }, { key: 'v', label: 'Version' }], rows: Object.entries(x.engineInfo.libraries).map(([lib, v]) => ({ lib, v })) }] : []),
       ...(engineList.length ? [{ id: 'repro-runs', kind: 'table' as const, caption: 'Engine runs (each has a methods section and a notebook that reproduces it: Report → The engine)', columns: [{ key: 'what', label: 'Analysis' }, { key: 'cap', label: 'Capability' }, { key: 'id', label: 'Run id' }, { key: 'when', label: 'When' }],
@@ -292,7 +292,7 @@ export function buildReport(x: ReportInputs): ReportDoc {
     id: 'appendix', title: 'Appendix: methods and limitations', intro: 'How to read the numbers, and what they do not show.',
     blocks: [
       { id: 'appx-methods', kind: 'bullets', title: 'Methods', items: [
-        'Statistics, models and data checks were computed by the studio and the AskDeepakAI engine (pandas, SciPy, statsmodels, scikit-learn and others) on the data described above.',
+        'Statistics, models and data checks were computed by the studio and its Data Science Engine (pandas, SciPy, statsmodels, scikit-learn and others) on the data described above.',
         'Model scores are measured on rows held out from training; cross-validated scores show how much they vary.',
         'p-values below 0.05 are called significant; where many tests were run, corrected p-values are reported.',
         'Charts in this report are computed from the data itself; AI-written commentary is labelled and contains no numbers of its own.',

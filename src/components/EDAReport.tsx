@@ -203,7 +203,7 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
           <div className="flex-1 min-w-0">
             <h2 className="card-title">Get AI insights on this dataset</h2>
             <p className="mt-0.5 text-sm text-label-2 max-w-2xl">
-              AskDeepakAI reads your columns and recommends what to predict, which features to use and how to segment
+              The studio reads your columns and recommends what to predict, which features to use and how to segment
               the data.
             </p>
           </div>

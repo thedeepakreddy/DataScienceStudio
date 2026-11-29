@@ -115,8 +115,8 @@ const visitorArc = (apiKey: string) => ({ baseUrl: arcUserUrl(), apiKey, model: 
 // provider keys (several per provider) and picks a healthy free model and key, with its own
 // fallback. GEMINI_API_KEY and visitors' own keys stay as fallbacks if ARC can't answer.
 const ARC = arcConfigFromEnv();
-if (ARC) console.log(`[AskDeepakAI AI] Using ARC at ${new URL(ARC.baseUrl).host} (${ARC.model}) first; Gemini keys are the fallback.`);
-else console.log('[AskDeepakAI AI] ARC is off: set ARC_API_KEY (and ARC_BASE_URL for your own ARC) on this service to route AI through ARC.');
+if (ARC) console.log(`[studio AI] Using ARC at ${new URL(ARC.baseUrl).host} (${ARC.model}) first; Gemini keys are the fallback.`);
+else console.log('[studio AI] ARC is off: set ARC_API_KEY (and ARC_BASE_URL for your own ARC) on this service to route AI through ARC.');
 
 /** True when this request can reach an AI model: through ARC or with either Gemini key. */
 function aiKeyAvailable(): boolean {
@@ -307,11 +307,11 @@ function refreshGeminiModels(force = false, key = ownerGeminiKey() || visitorGoo
       GEMINI_MODELS = next;
       geminiTier = tier;
       Object.assign(geminiModelInfo, { source: 'google', tier, updatedAt: Date.now(), models: next, error: null, tested });
-      console.log(`[AskDeepakAI Gemini Client] Models from Google: ${next.join(', ')}`);
+      console.log(`[studio Gemini Client] Models from Google: ${next.join(', ')}`);
       return changed;
     } catch (err: any) {
       Object.assign(geminiModelInfo, { updatedAt: Date.now(), error: String(err?.message || err) });
-      console.log(`[AskDeepakAI Gemini Client] Couldn't list models (${geminiModelInfo.error}); keeping ${GEMINI_MODELS.join(', ')}.`);
+      console.log(`[studio Gemini Client] Couldn't list models (${geminiModelInfo.error}); keeping ${GEMINI_MODELS.join(', ')}.`);
       return false;
     } finally {
       modelRefresh = null;
@@ -343,14 +343,14 @@ async function runAcrossModels(client: GoogleGenAI, params: { contents: any; con
 
     while (attempts > 0 && Date.now() <= deadline) {
       try {
-        console.log(`[AskDeepakAI Gemini Client] Querying model "${model}" (retries available: ${attempts})...`);
+        console.log(`[studio Gemini Client] Querying model "${model}" (retries available: ${attempts})...`);
         const response = await client.models.generateContent({
           model: model,
           contents: params.contents,
           config: params.config,
         });
         if (response) {
-          console.log(`[AskDeepakAI Gemini Client] Loaded analytical response successfully from model: "${model}"`);
+          console.log(`[studio Gemini Client] Loaded analytical response successfully from model: "${model}"`);
           return { response, model };
         }
       } catch (err: any) {
@@ -368,12 +368,12 @@ async function runAcrossModels(client: GoogleGenAI, params: { contents: any; con
                             errMsg.includes('rate limit');
 
         if (isTemporary && attempts > 1) {
-          console.log(`[AskDeepakAI Gemini Client] Service is busy at peak load. Auto-retrying connection in ${delay}ms...`);
+          console.log(`[studio Gemini Client] Service is busy at peak load. Auto-retrying connection in ${delay}ms...`);
           await new Promise(resolve => setTimeout(resolve, delay));
           delay *= 2.2; // robust factor for exponential backoff retry interval
           attempts--;
         } else {
-          console.log(`[AskDeepakAI Gemini Client] Pipeline status checked on "${model}". Advancing fallback options...`);
+          console.log(`[studio Gemini Client] Pipeline status checked on "${model}". Advancing fallback options...`);
           break; // break loop to advance to the next candidate model
         }
       }
@@ -461,7 +461,7 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
         const kind = route === 'my-arc' ? classifyGeminiError(err) : mostTellingFailure(attempt.kinds ?? []);
         store.visitorKeyResult = { ok: false, kind, detail: summarizeGeminiError(lastError), ...(route === 'my-arc' ? { arc: true } : {}) };
       }
-      console.log(`[AskDeepakAI AI] ${route} could not answer${order.indexOf(route) < order.length - 1 ? ' - trying the next one' : ''}.`);
+      console.log(`[studio AI] ${route} could not answer${order.indexOf(route) < order.length - 1 ? ' - trying the next one' : ''}.`);
     }
   }
   throw lastError ?? new Error('No AI route could answer.');
@@ -606,7 +606,7 @@ async function wakeMlService(baseUrl: string): Promise<WakeOutcome> {
       if (!GATEWAY_RETRY_STATUSES.has(response.status)) {
         throw new Error(`ML service responded with ${lastDetail}.`);
       }
-      console.log(`[AskDeepakAI ML wake] ${lastDetail} from ${baseUrl} - still cold, probe ${attempts}...`);
+      console.log(`[studio ML wake] ${lastDetail} from ${baseUrl} - still cold, probe ${attempts}...`);
     } catch (err: any) {
       if (err?.name === 'AbortError') {
         lastDetail = `probe timed out after ${WAKE_PROBE_TIMEOUT_MS / 1000}s`;
@@ -615,7 +615,7 @@ async function wakeMlService(baseUrl: string): Promise<WakeOutcome> {
       } else {
         throw err;
       }
-      console.log(`[AskDeepakAI ML wake] ${lastDetail} - probe ${attempts}...`);
+      console.log(`[studio ML wake] ${lastDetail} - probe ${attempts}...`);
     } finally {
       clearTimeout(timeoutId);
     }
@@ -649,7 +649,7 @@ async function callMlService(path: string, options: { method?: string; body?: an
       if (!response.ok) {
         if (GATEWAY_RETRY_STATUSES.has(response.status) && attempt < GATEWAY_RETRY_DELAYS_MS.length) {
           const delay = GATEWAY_RETRY_DELAYS_MS[attempt];
-          console.log(`[AskDeepakAI ML] Gateway ${response.status} from ml-service (likely a free-tier cold start) - retrying in ${delay}ms (attempt ${attempt + 1}/${GATEWAY_RETRY_DELAYS_MS.length})...`);
+          console.log(`[studio ML] Gateway ${response.status} from ml-service (likely a free-tier cold start) - retrying in ${delay}ms (attempt ${attempt + 1}/${GATEWAY_RETRY_DELAYS_MS.length})...`);
           await new Promise(resolve => setTimeout(resolve, delay));
           continue;
         }
@@ -682,7 +682,7 @@ async function callMlService(path: string, options: { method?: string; body?: an
       if (isConnectionDropped) {
         if (attempt < GATEWAY_RETRY_DELAYS_MS.length) {
           const delay = GATEWAY_RETRY_DELAYS_MS[attempt];
-          console.log(`[AskDeepakAI ML] Connection to ml-service dropped mid-request (likely crashed/restarted under load) - retrying in ${delay}ms (attempt ${attempt + 1}/${GATEWAY_RETRY_DELAYS_MS.length})...`);
+          console.log(`[studio ML] Connection to ml-service dropped mid-request (likely crashed/restarted under load) - retrying in ${delay}ms (attempt ${attempt + 1}/${GATEWAY_RETRY_DELAYS_MS.length})...`);
           await new Promise(resolve => setTimeout(resolve, delay));
           continue;
         }
@@ -717,10 +717,10 @@ app.post('/api/ml-service/wake', async (_req, res) => {
   const url = await getMlServiceUrl();
   try {
     const outcome = await wakeMlService(url);
-    console.log(`[AskDeepakAI ML wake] ${url} awake after ${outcome.attempts} probe(s) in ${outcome.elapsedMs}ms.`);
+    console.log(`[studio ML wake] ${url} awake after ${outcome.attempts} probe(s) in ${outcome.elapsedMs}ms.`);
     res.json({ ...outcome, openUrl: mlServiceOpenUrl(url) });
   } catch (err: any) {
-    console.error('[AskDeepakAI ML wake] Failed:', err?.message || err);
+    console.error('[studio ML wake] Failed:', err?.message || err);
     res.status(503).json({
       status: 'unreachable',
       url,
@@ -905,7 +905,7 @@ app.post('/api/analyze-dataset', async (req, res) => {
   const hasKey = aiKeyAvailable();
 
   if (!hasKey) {
-    console.log('[AskDeepakAI] No API Key configuration. Using offline dataset analytical falls.');
+    console.log('[studio] No API Key configuration. Using offline dataset analytical falls.');
     return res.json(getFallback());
   }
 
@@ -956,7 +956,7 @@ Respond strict JSON following the database schema structure.`;
     const parsedData = JSON.parse(aiResponse.text || '{}');
     return res.json(parsedData);
   } catch (apiError: any) {
-    console.error('[AskDeepakAI Gemini Client] Error during dataset scan, using template fallback:', apiError);
+    console.error('[studio Gemini Client] Error during dataset scan, using template fallback:', apiError);
     return res.json(getFallback());
   }
 });
@@ -1027,7 +1027,7 @@ Respond strict JSON following the schema structure.`;
     const parsedData = JSON.parse(aiResponse.text || '{}');
     return res.json(parsedData);
   } catch (err: any) {
-    console.error('[AskDeepakAI] Pipeline Intelligence Error, using template fallback:', err);
+    console.error('[studio] Pipeline Intelligence Error, using template fallback:', err);
     return res.json(getPipelineIntelligenceFallback());
   }
 });
@@ -1091,7 +1091,7 @@ app.post('/api/run-ml-prediction', async (req, res) => {
       }
     });
   } catch (err: any) {
-    console.error('[AskDeepakAI ML] Real training call failed:', err);
+    console.error('[studio ML] Real training call failed:', err);
     if (typeof err.status === 'number' && err.status >= 400 && err.status < 500) {
       return res.status(400).json({ error: err.message });
     }
@@ -1265,7 +1265,7 @@ app.post('/api/eda', async (req, res) => {
   try {
     edaResult = await callMlService('/eda', { body: { data: rows } });
   } catch (err: any) {
-    console.error('[AskDeepakAI EDA] Real EDA computation failed:', err);
+    console.error('[studio EDA] Real EDA computation failed:', err);
     // A 4xx/5xx *from* the service means it is running and rejected this data - show its message,
     // and only suggest starting the service when it could not be reached at all.
     const serviceRejected = typeof err.status === 'number';
@@ -1379,20 +1379,20 @@ app.post('/api/log-training-data', async (req, res) => {
     if (db) {
       // We don't await this so it doesn't block the frontend response
       db.collection('deepakllm_training_data').add(payload)
-        .then(() => console.log('[AskDeepakAI Training Logger] Logged action to Firestore:', payload.action))
-        .catch(err => console.error('[AskDeepakAI Training Logger] Firestore write failed:', err));
+        .then(() => console.log('[usage counts] Logged action to Firestore:', payload.action))
+        .catch(err => console.error('[usage counts] Firestore write failed:', err));
     } else {
       // Fallback to local file logging if Firestore isn't connected
       const logLine = JSON.stringify(payload) + '\n';
       const filePath = path.join(process.cwd(), 'deepakllm_training_data.jsonl');
       fs.promises.appendFile(filePath, logLine, 'utf8').catch(err => 
-        console.error('[AskDeepakAI Training Logger] Local file write failed:', err)
+        console.error('[usage counts] Local file write failed:', err)
       );
     }
     
     return res.status(200).json({ success: true });
   } catch (err: any) {
-    console.error('[AskDeepakAI Training Logger] Error handling request:', err);
+    console.error('[usage counts] Error handling request:', err);
     return res.status(500).json({ error: 'Failed to process training data' });
   }
 });
@@ -1436,7 +1436,7 @@ Return strict JSON with exactly this structure:
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] SQL Assistant error:', err);
+    console.error('[studio] SQL Assistant error:', err);
     return res.status(503).json({ error: 'AI SQL generation is temporarily unavailable (the model is likely rate-limited). Please try again in a moment.' });
   }
 });
@@ -1494,7 +1494,7 @@ Return strict JSON:
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] Deep Quality Audit error, using template fixes built from the real audit summary:', err);
+    console.error('[studio] Deep Quality Audit error, using template fixes built from the real audit summary:', err);
     return res.json({ fixes: buildDeepQualityAuditFallback(auditSummary) });
   }
 });
@@ -1551,7 +1551,7 @@ Return strict JSON:
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] Hypothesis Lab generate error:', err);
+    console.error('[studio] Hypothesis Lab generate error:', err);
     return res.status(503).json({ error: 'AI hypothesis generation is temporarily unavailable (the model is likely rate-limited). Please try again in a moment.' });
   }
 });
@@ -1586,7 +1586,7 @@ Return strict JSON: { "interpretation": "Your interpretation here..." }`;
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] Hypothesis Lab interpret error:', err);
+    console.error('[studio] Hypothesis Lab interpret error:', err);
     const r = result || {};
     return res.json({ interpretation: `Real test result: ${r.testName || 'statistical test'} on ${r.sampleSize ?? 'the'} rows produced a p-value of ${r.pValue ?? 'N/A'}, so the null hypothesis is ${r.rejectNull ? 'rejected' : 'not rejected'} at the 0.05 significance level. (AI narration is temporarily unavailable; this is a template built from the same real numbers.)` });
   }
@@ -1600,7 +1600,7 @@ app.post('/api/hypothesis-lab/run-test', async (req, res) => {
     const result = await callMlService('/hypothesis-test', { body: req.body });
     return res.json(result);
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/hypothesis-lab/run-test proxy failed:', err);
+    console.error('[studio] /api/hypothesis-lab/run-test proxy failed:', err);
     return res.status(503).json({ error: err.message || 'ML compute service unavailable.' });
   }
 });
@@ -1678,7 +1678,7 @@ ${safeHistory ? `Recent chat:\n${safeHistory}\n` : ''}Request: ${request.slice(0
       usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0 },
     });
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/swarm/plan failed:', err);
+    console.error('[studio] /api/swarm/plan failed:', err);
     return res.status(503).json({ error: 'AI planning failed: ' + (err?.message || 'unknown error'), reason: 'ai_failed' });
   }
 });
@@ -1745,7 +1745,7 @@ ${compactJson(tasks, 5000)}`;
       usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0 },
     });
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/swarm/review failed:', err);
+    console.error('[studio] /api/swarm/review failed:', err);
     return res.status(503).json({ error: 'AI review failed: ' + (err?.message || 'unknown error'), reason: 'ai_failed' });
   }
 });
@@ -2034,7 +2034,7 @@ Return strict JSON: { "memo": "Memo content..." }`;
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] A/B Test Interpreter error:', err);
+    console.error('[studio] A/B Test Interpreter error:', err);
     return res.status(503).json({ error: 'AI memo generation is temporarily unavailable (the model is likely rate-limited). Please try again in a moment.' });
   }
 });
@@ -2096,7 +2096,7 @@ Return strict JSON:
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] Model Explainer error, using template narrative built from the real feature importance/metrics:', err);
+    console.error('[studio] Model Explainer error, using template narrative built from the real feature importance/metrics:', err);
     return res.json(buildModelExplainerFallback(featureImportance, metrics));
   }
 });
@@ -2130,7 +2130,7 @@ Return strict JSON: { "executiveSummary": "Summary here..." }`;
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] Executive PDF Report error:', err);
+    console.error('[studio] Executive PDF Report error:', err);
     return res.json({ executiveSummary: 'AI-written executive summary is temporarily unavailable (the model is likely rate-limited). All underlying figures in this report are still real, computed values from the pipeline stages above.' });
   }
 });
@@ -2170,7 +2170,7 @@ Return strict JSON with the python code:
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] ETL Script Generator error:', err);
+    console.error('[studio] ETL Script Generator error:', err);
     return res.status(503).json({ error: 'AI ETL script generation is temporarily unavailable (the model is likely rate-limited). Please try again in a moment.' });
   }
 });
@@ -2243,7 +2243,7 @@ Return strict JSON:
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] Dashboard auto-configure error, using a rule-based default layout:', err);
+    console.error('[studio] Dashboard auto-configure error, using a rule-based default layout:', err);
     return res.json(buildDashboardAutoConfigFallback(profile, customProblem));
   }
 });
@@ -2283,7 +2283,7 @@ Return strict JSON:
     });
     return res.json(JSON.parse(aiResponse.text || '{}'));
   } catch (err: any) {
-    console.error('[AskDeepakAI] Dashboard insight banner error:', err);
+    console.error('[studio] Dashboard insight banner error:', err);
     return res.json({ insights: [] });
   }
 });
@@ -2399,7 +2399,7 @@ app.post('/api/train', async (req, res) => {
     const result = await callMlService('/train', { body: req.body });
     return res.json(result);
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/train proxy failed:', err);
+    console.error('[studio] /api/train proxy failed:', err);
     return res.status(503).json({ error: err.message || 'ML compute service unavailable.' });
   }
 });
@@ -2413,7 +2413,7 @@ app.post('/api/predict', async (req, res) => {
     const result = await callMlService('/predict', { body: req.body });
     return res.json(result);
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/predict proxy failed:', err);
+    console.error('[studio] /api/predict proxy failed:', err);
     // 404 means the service restarted and forgot the model; the studio then restores it.
     const status = typeof err.status === 'number' && err.status >= 400 && err.status < 500 ? err.status : 503;
     return res.status(status).json({ error: err.message || 'ML compute service unavailable.' });
@@ -2425,7 +2425,7 @@ app.post('/api/drift-metrics', async (req, res) => {
     const result = await callMlService('/drift-metrics', { body: req.body });
     return res.json(result);
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/drift-metrics proxy failed:', err);
+    console.error('[studio] /api/drift-metrics proxy failed:', err);
     return res.status(503).json({ error: err.message || 'ML compute service unavailable.' });
   }
 });
@@ -2444,7 +2444,7 @@ app.get('/api/ml/download/:modelId', async (req, res) => {
     const buffer = Buffer.from(await upstream.arrayBuffer());
     return res.send(buffer);
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/ml/download proxy failed:', err);
+    console.error('[studio] /api/ml/download proxy failed:', err);
     return res.status(503).json({ error: 'ML compute service is unavailable, so the model artifact cannot be downloaded.' });
   }
 });
@@ -2495,7 +2495,7 @@ app.all('/api/engine/*', async (req, res) => {
     }
     return res.send(Buffer.from(await upstream.arrayBuffer()));
   } catch (err: any) {
-    console.error('[AskDeepakAI] /api/engine proxy failed:', err);
+    console.error('[studio] /api/engine proxy failed:', err);
     const timedOut = err?.name === 'AbortError';
     return res.status(timedOut ? 504 : 503).json({
       error: timedOut ? 'The engine took too long to answer.' : 'The analysis engine is unavailable right now.',
@@ -2552,7 +2552,7 @@ async function start() {
   }
   startKeepAwake();
   app.listen(PORT, '0.0.0.0', () => {
-    console.log(`[AskDeepakAI Working Server] Running on http://localhost:${PORT}`);
+    console.log(`[studio Working Server] Running on http://localhost:${PORT}`);
   });
 }
 

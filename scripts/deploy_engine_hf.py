@@ -34,19 +34,19 @@ SERVICE = ROOT / "mlops_service"
 FILES = ["Dockerfile", "requirements.txt", "main.py", "stats_engine.py", "model_extras.py", "forecasting.py", "monitoring.py"]
 
 README = """---
-title: AskDeepakAI Engine
+title: Data Science Engine
 emoji: 📊
 colorFrom: indigo
 colorTo: purple
 sdk: docker
 app_port: 8000
 pinned: false
-short_description: Data science engine behind the AskDeepakAI studio
+short_description: Data science engine behind Data Science Studio
 ---
 
-# AskDeepakAI Engine
+# Data Science Engine
 
-The compute engine behind [AskDeepakAI Data Science Studio](https://github.com/{repo}):
+The compute engine behind [Data Science Studio](https://github.com/{repo}):
 statistics, causal inference, experiments, AutoML, forecasting, clustering,
 optimisation, MLOps and pretrained text models, as a JSON API.
 
@@ -67,7 +67,7 @@ def check(url: str, token: str | None = None) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--space", default="askdeepakai-engine")
-    ap.add_argument("--repo", default="thedeepakreddy/DataScienceStudio-AskDeepakAI")
+    ap.add_argument("--repo", default="thedeepakreddy/DataScienceStudio")
     ap.add_argument("--no-wait", action="store_true")
     args = ap.parse_args()
 
