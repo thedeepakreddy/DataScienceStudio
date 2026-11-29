@@ -1,6 +1,6 @@
 /**
  * @license
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: BUSL-1.1
  */
 
 // The dashboard's grid: panels sit on a 12-column grid at x, y with a width and

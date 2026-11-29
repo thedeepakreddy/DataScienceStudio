@@ -1,6 +1,6 @@
 /**
  * @license
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: BUSL-1.1
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -766,7 +766,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
       <section data-scene="4" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-32 grid grid-cols-1 lg:grid-cols-2 gap-10">
         {([
           { title: 'Start in your browser', sub: 'Free, with nothing to install:', items: ['SQL, statistics, machine learning, dashboards and reports in one place', 'Every step yourself, or automated by agents', 'Your work saved and versioned in your browser', 'Your own Gemini or ARC key, if you like'], cta: 'Try for free', primary: true },
-          { title: 'Run it your way', sub: 'Open source, on your own machines:', items: ['The full source on GitHub', 'One command with Docker', 'The engine on Cloud Run, the studio anywhere', 'Notebooks that reproduce every run'], cta: 'View on GitHub', primary: false },
+          { title: 'Run it your way', sub: 'Source available, on your own machines:', items: ['The full source on GitHub, under the Business Source License', 'One command with Docker', 'The engine on Cloud Run, the studio anywhere', 'Notebooks that reproduce every run'], cta: 'View on GitHub', primary: false },
         ]).map((p, i) => (
           <div key={p.title} data-from={i ? 'right' : 'left'}><Card className="h-full p-8 sm:p-16 flex flex-col">
             <h3 className="text-[32px] sm:text-[42px] font-semibold leading-tight">{p.title}</h3>

@@ -1,6 +1,6 @@
 /**
  * @license
- * SPDX-License-Identifier: Apache-2.0
+ * SPDX-License-Identifier: BUSL-1.1
  */
 
 // Data Science Studio's AI through ARC (AI Runtime & Connectivity): one OpenAI-compatible API
