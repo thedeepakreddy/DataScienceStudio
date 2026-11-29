@@ -17,13 +17,45 @@ import { GoogleGenAI, Type, FunctionCallingConfigMode } from '@google/genai';
 import { FALLBACK_GEMINI_MODELS, findFreeModels, rankGeminiModels, withFallback, type ListedModel, type ProbeOutcome } from './geminiModels';
 import { compactJson } from './promptUtils';
 import { arcConfigFromEnv, arcGenerateContent, arcSetup, arcUserUrl, describeArcFailure, describeVisitorArcFailure, isArcKey } from './arcClient';
+import { authConfigFromEnv, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
+import { rateLimitMiddleware, securityHeaders } from './security';
 
 const app = express();
 // Render (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's address.
 app.set('trust proxy', 1);
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
+// --- SECURITY, SESSIONS AND WORKSPACES ---
+// Every visitor gets a signed session cookie and a private workspace; with single sign-on
+// configured, people sign in with their work account (see auth.ts). The workspace decides
+// which engine tenant the server uses, so no one can see anyone else's data.
+const AUTH = authConfigFromEnv();
+if (AUTH.secretIsEphemeral) {
+  console.warn('[auth] SESSION_SECRET is not set (or shorter than 32 characters): sessions and anonymous workspaces reset when the server restarts.'
+    + (process.env.NODE_ENV === 'production' ? ' Set it in production.' : ''));
+}
+if (AUTH.authRequired && !AUTH.oidc) console.warn('[auth] AUTH_REQUIRED=1 but single sign-on (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET) is not configured: no one can sign in.');
+const oidc = createOidc(AUTH);
+app.disable('x-powered-by');
+app.use(securityHeaders({ hsts: AUTH.secureCookies }));
+app.use(sessionMiddleware(AUTH));
+app.use(sameOriginGuard(AUTH));
+app.use(rateLimitMiddleware());
+
 app.use(express.json({ limit: '50mb' }));
+
+app.get('/api/auth/me', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json(describeSession(AUTH, req));
+});
+app.get('/api/auth/login', (req, res) => { void oidc.login(req, res); });
+app.get('/api/auth/callback', (req, res) => { void oidc.callback(req, res); });
+app.post('/api/auth/logout', (req, res) => {
+  // A fresh anonymous session: the signed-in workspace stays on the engine for the next sign-in.
+  const s = newAnonSession();
+  writeSession(AUTH, res, s);
+  res.json({ signedIn: false });
+});
 
 // --- VISITOR-SUPPLIED GEMINI KEY (optional) ---
 // Visitors can add their own Gemini API key in the app. It is kept in their
@@ -103,7 +135,7 @@ function aiKeyAvailable(): boolean {
 // with its response captured here instead of written to the socket, and the
 // client collects the result from GET /api/jobs/:id with short polls. Handlers
 // need no changes - they still just call res.status(...).json(...).
-type AsyncJob = { done: boolean; status: number; body: unknown; finishedAt: number | null };
+type AsyncJob = { done: boolean; status: number; body: unknown; finishedAt: number | null; owner: string | null };
 const asyncJobs = new Map<string, AsyncJob>();
 const ASYNC_JOB_RESULT_TTL_MS = 10 * 60 * 1000;   // how long a finished result waits to be collected
 const ASYNC_JOB_MAX_AGE_MS = 30 * 60 * 1000;      // a job that never finishes is dropped after this
@@ -122,7 +154,7 @@ app.use('/api', (req, res, next) => {
   if (req.method !== 'POST' || req.get('X-Async-Job') !== '1') return next();
 
   const jobId = `${Date.now()}-${randomUUID()}`;
-  const job: AsyncJob = { done: false, status: 200, body: null, finishedAt: null };
+  const job: AsyncJob = { done: false, status: 200, body: null, finishedAt: null, owner: req.session?.sid ?? null };
   asyncJobs.set(jobId, job);
   res.status(202).json({ jobId });
 
@@ -150,7 +182,8 @@ app.use('/api', (req, res, next) => {
 app.get('/api/jobs/:jobId', (req, res) => {
   const job = asyncJobs.get(req.params.jobId);
   res.set('Cache-Control', 'no-store');
-  if (!job) return res.status(404).json({ error: 'Unknown or expired job.' });
+  // A job's result belongs to the session that started it.
+  if (!job || (job.owner && job.owner !== req.session?.sid)) return res.status(404).json({ error: 'Unknown or expired job.' });
   if (!job.done) return res.status(202).json({ done: false });
   res.json({ done: true, status: job.status, body: job.body });
 });
@@ -1323,10 +1356,24 @@ app.post('/api/eda/narrative', async (req, res) => {
 // LOG TRAINING DATA FOR DEEPAKLLMS
 app.post('/api/log-training-data', async (req, res) => {
   try {
-    const payload = req.body;
-    if (!payload || !payload.action) {
+    const body = req.body;
+    if (!body || !body.action) {
       return res.status(400).json({ error: 'Invalid training data payload' });
     }
+    // Anonymous product analytics only: which step and control, and the data's size. Never file
+    // names, values or who clicked. Off with USAGE_LOGGING=0, and skipped when the browser asks
+    // not to be tracked (Global Privacy Control or Do Not Track).
+    if (process.env.USAGE_LOGGING === '0' || req.get('sec-gpc') === '1' || req.get('dnt') === '1') {
+      return res.status(200).json({ success: true, logged: false });
+    }
+    const payload = {
+      timestamp: new Date().toISOString(),
+      stage: String(body.stage ?? '').slice(0, 40),
+      action: String(body.action).slice(0, 100),
+      hasDataset: !!body.hasDataset,
+      rowCount: Number(body.rowCount) || 0,
+      columnCount: Number(body.columnCount) || 0,
+    };
 
     // Attempt to write to Firestore if configured
     if (db) {
@@ -2420,8 +2467,12 @@ app.all('/api/engine/*', async (req, res) => {
     const isJson = req.is('application/json');
     const headers = mlHeaders({
       ...(hasBody && req.get('content-type') ? { 'Content-Type': req.get('content-type') as string } : {}),
-      // Who acted, for the engine's audit log and model approvals (an attribution hint, not authentication).
-      ...(req.get('x-engine-user') ? { 'X-Engine-User': String(req.get('x-engine-user')).slice(0, 200) } : {}),
+      // The visitor's own workspace, from their session: the browser can't choose another.
+      ...(req.workspace ? { 'X-Engine-Tenant': req.workspace } : {}),
+      // Who acted, for the engine's audit log and model approvals: the signed-in email, or for
+      // anonymous visitors the name they gave (an attribution hint, not authentication).
+      ...(req.session?.kind === 'user' && req.session.email ? { 'X-Engine-User': req.session.email }
+        : req.get('x-engine-user') ? { 'X-Engine-User': `guest: ${String(req.get('x-engine-user')).slice(0, 180)}` } : {}),
     });
     const init: any = { method: req.method, headers, signal: controller.signal };
     if (hasBody) {

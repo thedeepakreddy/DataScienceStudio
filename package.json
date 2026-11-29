@@ -28,6 +28,7 @@
     "html2canvas": "^1.4.1",
     "hyparquet": "^1.32.0",
     "hyparquet-compressors": "^1.1.2",
+    "jose": "^6.2.18",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.546.0",

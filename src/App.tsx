@@ -9,6 +9,7 @@ import {
   AlertTriangle,
   Check,
   CircleUser,
+  ShieldCheck,
   FileSpreadsheet,
   Github,
   History,
@@ -38,6 +39,7 @@ import AppIcon from './components/AppIcon';
 import Orb from './components/Orb';
 import AboutCreator from './components/AboutCreator';
 import AiKeySheet from './components/AiKeySheet';
+import AccountSheet, { describeSignInProblem, fetchSession, type SessionInfo } from './components/AccountSheet';
 import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
 import { aiKeyHeaders, getUserGeminiKey, AI_KEY_CHANGED_EVENT } from './utils/aiKey';
 import { buildAdvisoryFallback } from './utils/advisoryFallback';
@@ -66,6 +68,7 @@ import { datasetFromRecords } from './utils/csvParser';
 import type { RuntimePort } from './swarm/runtime';
 import { WorkspaceContext, RunInput } from './contexts/WorkspaceContext';
 import { describeChange } from './utils/describeChange';
+import { usageAnalyticsAllowed } from './utils/privacy';
 import type { AppliedOperation } from './operations/registry';
 import {
   DatasetVersion, clearWorkspace, exportWorkspace, getVersion, importWorkspace, listVersions, loadSession, recordRun, saveModelFile, saveSession, saveVersion,
@@ -134,7 +137,7 @@ export default function App() {
     }
   }, [activeTab]);
 
-  // GLOBAL CLICK TRACKER FOR DEEPAKLLMS TRAINING DATA
+  // ANONYMOUS USAGE ANALYTICS (see src/utils/privacy.ts): which control was used, never data.
   React.useEffect(() => {
     const handleGlobalClick = (e: MouseEvent) => {
       const target = e.target as HTMLElement;
@@ -146,7 +149,9 @@ export default function App() {
           return;
         }
 
-        const actionText = button.textContent?.trim() || button.getAttribute('aria-label') || button.id || 'unknown_action';
+        if (!usageAnalyticsAllowed()) return;
+        // The control's stable name first (data-agent), so labels showing data values aren't sent.
+        const actionText = button.getAttribute('data-agent') || button.getAttribute('aria-label') || button.textContent?.trim() || button.id || 'unknown_action';
         
         // Skip empty clicks or generic structural clicks
         if (!actionText || actionText.length > 100) return;
@@ -156,7 +161,6 @@ export default function App() {
           stage: activeTab,
           action: actionText,
           hasDataset: !!activeDataset,
-          datasetName: activeDataset?.filename || null,
           rowCount: activeDataset?.rowCount || 0,
           columnCount: activeDataset?.columns?.length || 0
         };
@@ -223,6 +227,14 @@ export default function App() {
   const [loadingML, setLoadingML] = useState<boolean>(false);
   const [errorLine, setErrorLine] = useState<string | null>(null);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
+  // Who this browser is signed in as, and its private workspace (see AccountSheet).
+  const [session, setSession] = useState<SessionInfo | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [signInProblem, setSignInProblem] = useState<string | null>(() => describeSignInProblem(new URLSearchParams(window.location.search).get('signin')));
+  useEffect(() => {
+    void fetchSession().then(setSession);
+    if (new URLSearchParams(window.location.search).has('signin')) window.history.replaceState(null, '', window.location.pathname);
+  }, []);
 
   // Close the About sheet with Escape, like any system sheet.
   useEffect(() => {
@@ -782,6 +794,17 @@ export default function App() {
 
             <button
               type="button"
+              onClick={() => setAccountOpen(true)}
+              className="btn btn-icon relative hidden sm:inline-flex"
+              aria-label={session?.signedIn ? `Account: ${session.user?.email ?? 'signed in'}` : 'Account and privacy'}
+              title={session?.signedIn ? `Signed in as ${session.user?.email ?? 'you'}` : 'Account and privacy'}
+            >
+              <ShieldCheck className="w-[18px] h-[18px]" />
+              {session?.signedIn && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-green ring-2 ring-canvas" aria-hidden="true" />}
+            </button>
+
+            <button
+              type="button"
               onClick={() => setIsAboutModalOpen(true)}
               className="btn btn-icon hidden sm:inline-flex"
               aria-label="About the creator"
@@ -797,6 +820,7 @@ export default function App() {
                 { label: 'History', icon: <History className="w-4 h-4" />, onSelect: () => setHistoryOpen(true) },
                 { label: hasOwnKey ? 'AI keys (yours added)' : 'AI keys', icon: <KeyRound className="w-4 h-4" />, onSelect: () => setAiKeySheetOpen(true) },
                 { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
+                { label: session?.signedIn ? 'Account and privacy' : 'Account, sign-in and privacy', icon: <ShieldCheck className="w-4 h-4" />, onSelect: () => setAccountOpen(true) },
                 { label: 'About the creator', icon: <CircleUser className="w-4 h-4" />, onSelect: () => setIsAboutModalOpen(true) },
               ]}
             />
@@ -1166,6 +1190,20 @@ export default function App() {
           <AiKeySheet onClose={() => setAiKeySheetOpen(false)} onChanged={() => refreshAiStatus()} models={aiStatus?.models} />
         )}
       </AnimatePresence>
+
+      <AnimatePresence>
+        {accountOpen && (
+          <AccountSheet session={session} onClose={() => setAccountOpen(false)}
+            onSignedOut={() => { setAccountOpen(false); void fetchSession().then(setSession); }} />
+        )}
+      </AnimatePresence>
+
+      {signInProblem && (
+        <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-2xl bg-raised shadow-xl px-4 py-3 text-sm text-label flex items-start gap-3">
+          <span>{signInProblem}</span>
+          <button type="button" className="btn btn-plain btn-sm" onClick={() => setSignInProblem(null)}>OK</button>
+        </div>
+      )}
 
       {/* About the creator — presented as a sheet. */}
       <AnimatePresence>

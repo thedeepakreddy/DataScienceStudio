@@ -735,6 +735,9 @@ export default function Landing({ onStart }: { onStart: () => void }) {
           <div className="lg:border-r lg:border-dashed pr-8" style={{ borderColor: C.line }}>
             <div className="flex items-center gap-2.5"><AppIcon size={28} tone="onDark" /><span className="font-brand text-[20px] leading-none">Data Science Studio</span></div>
             <p className="mt-4 text-[14px]" style={{ color: C.mute }}>© {new Date().getFullYear()} AskDeepakAI · Deepak Reddy</p>
+            <p className="mt-2 text-[14px]" style={{ color: C.mute }}>
+              <a href="/privacy.html" className="lp-foot">Privacy</a> · <a href="/terms.html" className="lp-foot">Terms</a>
+            </p>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 text-[16px]">
             <div>

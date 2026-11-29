@@ -16,6 +16,7 @@
 - [Your work is saved, versioned and reproducible](#your-work-is-saved-versioned-and-reproducible)
 - [Beginner and Expert modes](#beginner-and-expert-modes)
 - [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
+- [Accounts, privacy and security](#accounts-privacy-and-security)
 - [Architecture](#architecture)
 - [Technology](#technology)
 - [Tests and CI](#tests-and-ci)
@@ -38,6 +39,7 @@
   - Statistics, models, forecasts and drift come from a Python engine with **65 analyses** (scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels, SciPy, SHAP, DuckDB, pandas, NumPy). Every one has a form in the studio.
   - Simple data work runs in the browser.
   - Gemini writes words, plans and code. It is never the source of a metric.
+- **Private by design:** every visitor, person and company gets its own workspace on the server that no one else can see, with optional single sign-on (Google, Microsoft, Okta or any OpenID Connect provider), *Delete my data*, automatic expiry of anonymous workspaces, rate limits and security headers. See [Accounts, privacy and security](#accounts-privacy-and-security).
 - **Few AI calls:** common requests are planned by built-in rules with **zero** AI calls. Anything else takes one call.
 - **Free to host:** your work lives in your browser (IndexedDB) and the servers are stateless, so it runs within Google Cloud Run's free allowance (or on Render's free tier).
 - **Stack:** React 19 + TypeScript + Vite + Tailwind v4 · Node/Express · Python FastAPI · ARC (AI routing), with Google Gemini as the backup.
@@ -254,6 +256,21 @@ The agents work in both.
 
 ---
 
+## Accounts, privacy and security
+
+The studio is safe to open to the public and to companies:
+
+- **A private workspace for everyone.** Each browser gets a signed session cookie. Without signing in, your work on the server is in an anonymous workspace tied to that browser, erased after 30 days without use. The server, not the browser, decides which workspace a request uses, and the engine stores every dataset, model, run, job, schedule and audit entry per workspace, so no one can list or open anyone else's.
+- **Single sign-on (optional).** Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to let people sign in with Google, Microsoft Entra ID, Okta, Auth0, Keycloak or any OpenID Connect provider. Signed-in work follows the person across devices. `AUTH_REQUIRED=1` makes sign-in compulsory, `AUTH_ALLOWED_DOMAINS` limits it to your company's domains, and `WORKSPACE_MODE=org` gives everyone at one company a shared workspace.
+- **Your controls.** The shield icon in the toolbar (**Account and privacy**) shows who you're signed in as, what your workspace holds and its quota, deletes everything in it on the server, and turns anonymous usage counts off.
+- **Anonymous usage counts only.** The studio counts which steps and buttons are used, never data, file names or who you are, and skips browsers that send Global Privacy Control or Do Not Track. `USAGE_LOGGING=0` turns it off.
+- **Hardening.** Per-person rate limits (AI calls, heavy analyses, all requests), security headers, cross-site request protection, storage quotas per workspace, and a Cloud Storage import that can only read your own uploads.
+- **Policies.** [Privacy policy](public/privacy.html) and [terms](public/terms.html) (drafts: have them reviewed for your jurisdiction), and [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
+
+Every setting, the single sign-on set-up for each provider, scaling notes, and what's still to do for larger enterprise customers (roles, SAML/SCIM, data residency, SOC 2) are in [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md).
+
+---
+
 ## Architecture
 
 ```text
@@ -271,6 +288,8 @@ The agents work in both.
                 ▼                                      │
 ┌──────────────────────── Node / Express (stateless) ─┴───────────────────┐
 │  • Serves the app; proxies compute to the ML service (wakes it if idle) │
+│  • Sessions and sign-in (OIDC); picks each visitor's engine workspace   │
+│  • Rate limits, security headers, cross-site request checks             │
 │  • AI gateway: /api/swarm/plan and narration endpoints (ARC first,     │
 │    then Gemini; the studio's keys or the visitor's own)                │
 │  • Background jobs for long requests                                    │
@@ -279,6 +298,7 @@ The agents work in both.
                 ▼
 ┌──────────────────────── Python FastAPI (stateless) ─────────────────────┐
 │  Engine v2: /v2/run/{capability} (66 analyses), datasets, jobs, runs,   │
+│  one isolated workspace per tenant (X-Engine-Tenant), erase, quotas,    │
 │  models (registry, serving, monitoring), pipelines and schedules        │
 │  Classic: /train /predict /eda /forecast /stats/* /monitor/drift        │
 │  scikit-learn · XGBoost · LightGBM · CatBoost · statsmodels · SciPy ·   │
@@ -391,7 +411,9 @@ PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh                
 
 - points the studio at the engine (`ML_SERVICE_URL`, and `ENGINE_TOKEN` from the engine's Secret Manager secret);
 - asks, at hidden prompts, for the studio's ARC key and an optional Gemini key, and keeps them in Secret Manager (press Enter on a rerun to keep the saved ones). `ARC_BASE_URL`, `ARC_USER_URL`, `ARC_MODEL` and `GEMINI_MODEL_TIER` can be passed as environment variables;
-- runs one instance (`--max-instances 1`), because the results of long requests are kept in the server's memory until the browser collects them. CPU stays on between requests (`--no-cpu-throttling`) so those jobs keep running, and with `--min-instances 0` an idle studio shuts down after about 15 minutes and costs nothing;
+- generates the session secret (`SESSION_SECRET`) in Secret Manager, and turns on single sign-on when you pass `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_PROVIDER_NAME` (it asks for the client secret at a hidden prompt; see [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md));
+- runs one instance by default (`MAX_INSTANCES` raises it), with session affinity, because the results of long requests are kept in the server's memory until the browser collects them. CPU stays on between requests (`--no-cpu-throttling`) so those jobs keep running, and with `--min-instances 0` an idle studio shuts down after about 15 minutes and costs nothing;
+- deploys the engine with every workspace kept separate (`ENGINE_REQUIRE_TENANT=1`) and a 1 GB quota per workspace (`ENGINE_TENANT_MAX_MB`). Analyses saved on the engine before workspaces existed stay in its old shared space and are no longer listed;
 - turns keep-awake pings off (`KEEP_AWAKE=0`): Cloud Run starts in seconds, and pinging would keep an instance running all month;
 - adds the studio's address to the engine bucket's CORS rule, for direct uploads of large files. With your own domain, pass it as `CUSTOM_DOMAIN=www.example.com` so uploads work from there too, and map it with `gcloud beta run domain-mappings create --service askdeepakai-studio --domain www.example.com --region us-central1` (verify the domain first with `gcloud domains verify`).
 
@@ -412,6 +434,8 @@ Rerun either script after a code change (`git pull` first). Details: [`docs/DEPL
   - `ARC_API_KEY` = the studio's own ARC key, and `ARC_BASE_URL` = `https://<your ARC>/v1` if it isn't the public ARC (optional, recommended). `/api/ai/status` shows `"arc": {"configured": true}` once the server sees them.
   - `GEMINI_API_KEY` = your key (optional; a fallback when ARC is set)
   - `NODE_ENV=production`
+  - `SESSION_SECRET` = 32+ random characters (`openssl rand -hex 32`)
+  - On the ML service: `ENGINE_REQUIRE_TENANT=1`
 
 Free services sleep when idle. The studio wakes the ML service for you ("Wake ML Engine" in the toolbar, and automatically when an agent needs it). The first request after a sleep can take about a minute.
 
@@ -423,6 +447,9 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 
 ```text
 ├── server.ts                 Express server: app, API, AI gateway, ML proxy, jobs
+├── auth.ts                   Sessions, single sign-on (OIDC) and workspaces
+├── security.ts               Rate limits and security headers
+├── public/privacy.html, terms.html   Privacy policy and terms (drafts)
 ├── src/
 │   ├── App.tsx               Steps, toolbar, workspace state, agent wiring
 │   ├── components/           Steps and panels (Clean, Statistics, Model, Deploy, …),
@@ -439,6 +466,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── SWARM.md              How the agent team works; how to add a feature for agents
 │   ├── ENGINE_CAPABILITIES.md  Every engine analysis and its parameters (generated)
 │   ├── ENGINE_API.md, DEPLOY_ENGINE.md
+│   ├── ENTERPRISE.md         Workspaces, single sign-on, security settings, scaling
 │   ├── STUDIO_AUDIT.md       Feature audit (real / partial / fake) and phase log
 │   └── screenshots/
 ├── Dockerfile, docker-compose.yml
@@ -451,7 +479,8 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 
 ## Known limits
 
-- **Your work is stored in your browser.** It isn't synced across devices (use workspace export/import), and browser storage quotas apply.
+- **Your work is stored in your browser.** Steps, dashboards and reports aren't synced across devices yet, even when signed in (use workspace export/import); only what's on the engine (datasets sent for analysis, models, runs) follows your sign-in. Browser storage quotas apply.
+- **Organisations:** there are no roles inside an organisation yet (everyone in an `org` workspace can do everything), and sign-in is OpenID Connect only (no SAML or SCIM). See [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md).
 - **Free hosting:** the ML service sleeps when idle and has little memory, so very large datasets or training many models at once can be slow.
 - **Database and API imports** are copies taken when you import; to refresh them, re-import (Model → Automate can re-import on a schedule for public sources).
 - **Tableau and Power BI imports rebuild the essentials, not a pixel copy:** formatting, maps, parameters, table calculations, level-of-detail expressions and complex DAX aren't carried over, and old `.tde` extracts and live connections can't be read. The conversion report says exactly what came across.
@@ -464,6 +493,7 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 - [`docs/SWARM.md`](docs/SWARM.md): the agent team in depth, and how to make a new feature usable by agents.
 - [`docs/ENGINE_CAPABILITIES.md`](docs/ENGINE_CAPABILITIES.md): all 65 engine analyses with their parameters.
 - [`docs/STUDIO_AUDIT.md`](docs/STUDIO_AUDIT.md): what was audited, removed and rebuilt, phase by phase.
+- [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md): workspaces, single sign-on, security settings and enterprise readiness.
 - [`CASE_STUDY.md`](CASE_STUDY.md): what was hard to build.
 
 <details>

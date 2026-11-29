@@ -624,6 +624,8 @@ export const NOT_FOR_AGENTS: Record<string, string> = {
   'deploy.monitor': 'Needs a file of new data you choose.',
   'workspace.import': 'Replaces all saved work; only you can do it.',
   'workspace.clear': 'Deletes all saved work; only you can do it.',
+  'workspace.erase-server': 'Permanently deletes your workspace’s data on the server; only you can do it.',
+  'account.sign-in': 'Signs in with your own account; only you can enter your credentials.',
   'analysis.from-url': 'Imports data from outside the studio; only you choose what comes in.',
   'analysis.from-api': 'Needs your API key and imports data from outside the studio; only you connect to an API.',
   'analysis.from-sql': 'Needs your database password; only you connect to a database.',
