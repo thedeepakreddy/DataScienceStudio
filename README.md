@@ -316,11 +316,11 @@ Every change to your data is recorded in one shared place on the engine, so the 
 
 - **Named datasets with versions.** Your data is a table such as `customer_churn` with versions 1, 2, 3…; each says what changed, where (a studio step, a notebook, an agent) and which version it was built from. Names work as SQL tables and Python or R variables.
 - **The studio records everything automatically.** Imports, cleaning steps, agent changes, undo and restore all reach the record, with each version uploaded once; undo just moves the current version back.
-- **Changes made elsewhere appear here.** When a newer version is made somewhere else, a bar says so and **Load it** brings it into the studio; nothing changes under you.
+- **Changes made elsewhere appear here, live.** When a newer version is made somewhere else (a notebook, an agent, another window, a colleague), a bar says so within about a second and **Load it** brings it into the studio. Tick **Always load automatically** and it loads by itself (undo brings back the one before). The notebooks' table lists, and notebooks saved by someone else, update the same way.
 - **No silent overwrites.** If the data moved on since this screen last saw it, a save is refused and you choose: load the latest, or **Keep mine** (recorded as a deliberate replacement).
 - **Activity log.** Finished analyses are recorded too, so everything that happened in the project can be followed in order.
 
-The studio checks for changes every 10 seconds, only while its tab is visible, so an idle engine still scales to zero. Details: `mlops_service/engine/catalog.py` and `src/engine/catalogSync.ts`.
+**The live channel.** Each open tab keeps one stream to the studio's server (`/api/live`, server-sent events). While anyone in a workspace is connected, the server asks the engine for news about once a second (a metadata check that reads nothing unless something changed, and isn't written to the audit log), and at once after any write that passes through it, then pushes changes to every tab of that workspace. A hidden tab lets go after a minute and catches up when shown again; without the stream, screens check every 10 seconds by themselves. Nobody connected means no checks, so an idle engine still scales to zero. Details: `live.ts`, `src/engine/live.ts`, `mlops_service/engine/catalog.py` and `src/engine/catalogSync.ts`.
 
 ---
 

@@ -18,6 +18,7 @@ import {
 } from '../../notebook/jupyter';
 import { KernelApiError, kernels } from '../../notebook/kernelClient';
 import Orb from '../Orb';
+import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
 /** The notebook's own origin: its saves are announced to the studio like any other screen's. */
@@ -79,11 +80,6 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
       setEngineError((err as Error)?.message || 'The analysis engine could not be reached.');
     }
   }, []);
-  useEffect(() => {
-    const first = setTimeout(() => void refreshCatalog(), 0);
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void refreshCatalog(); }, 10_000);
-    return () => { clearTimeout(first); clearInterval(t); };
-  }, [refreshCatalog]);
 
   const loadColumns = async (d: CatalogDataset) => {
     if (columns[d.name] || !d.current) return;
@@ -128,12 +124,14 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   };
 
   // ---- open the latest Python or R notebook, or start one ----
-  const openNotebook = async (id: string) => {
-    await stopKernel();
+  /** Opens a notebook. `quiet`: the same notebook, saved elsewhere, reloaded in place (the kernel keeps running). */
+  const openNotebook = async (id: string, quiet = false) => {
+    if (!quiet) await stopKernel();
     const got = await engine.notebooks.get(id);
     setNb({ id: got.id, name: got.name, revision: got.revision, language: languageOf(got.notebook), cells: fromJupyterIpynb(got.notebook) });
     setSave('saved');
     dirty.current = false;
+    if (quiet) return;
     // Reconnect to the kernel this notebook was using before a reload, if it's still running.
     const prev = ssGet(KERNEL_KEY + id);
     if (prev) {
@@ -142,6 +140,19 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
       else forgetKernel(id);
     }
   };
+
+  // The open notebook, for events that arrive between renders.
+  const nbIdRef = useRef<string | null>(null);
+  const revisionRef = useRef(0);
+  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; });
+  useLiveCatalog(() => void refreshCatalog(), {
+    origin: NB_ORIGIN,
+    onNotebookSaved: e => {
+      if (!e.notebookId || e.notebookId !== nbIdRef.current || (e.revision ?? 0) <= revisionRef.current) return;
+      if (dirty.current) setSave('conflict');
+      else void openNotebook(e.notebookId, true);
+    },
+  });
 
   const newNotebook = async (language: KernelLanguage) => {
     await stopKernel();

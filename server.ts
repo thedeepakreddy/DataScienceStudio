@@ -20,6 +20,7 @@ import { compactJson } from './promptUtils';
 import { arcConfigFromEnv, arcGenerateContent, arcSetup, arcUserUrl, describeArcFailure, describeVisitorArcFailure, isArcKey } from './arcClient';
 import { authConfigFromEnv, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
 import { rateLimitMiddleware, securityHeaders } from './security';
+import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
 
 const app = express();
 // Render (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's address.
@@ -2520,6 +2521,47 @@ app.get('/api/ml/download/:modelId', async (req, res) => {
   }
 });
 
+// ---- The live channel: every tab of a workspace hears about changes within about a second ----
+const LIVE_POLL_MS = Math.max(250, Number(process.env.LIVE_POLL_MS) || 1000);
+const liveHub = new LiveHub({
+  pollMs: LIVE_POLL_MS,
+  fetchChanges: async (workspace, after) => {
+    const r = await fetch(`${await getMlServiceUrl()}/v2/catalog/changes?after=${after}`, {
+      headers: mlHeaders({ 'X-Engine-Tenant': workspace }), signal: AbortSignal.timeout(10_000),
+    });
+    if (!r.ok) throw new Error(`engine ${r.status}`);
+    return r.json();
+  },
+});
+
+app.get('/api/live', (req, res) => {
+  if (!req.workspace) return res.status(400).json({ error: 'No workspace for this visitor.' });
+  const tab = String(req.query.tab || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || randomUUID().slice(0, 12);
+  // no-transform: compression must not buffer the stream.
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+  });
+  res.write('retry: 3000\n\n');
+  const send = (e: { type: string; data: unknown; id?: number }) => { res.write(sseFrame(e)); };
+  const lastId = Number(req.get('last-event-id') ?? req.query.after);
+  const leave = liveHub.subscribe(req.workspace, { id: tab, send }, Number.isFinite(lastId) ? lastId : null);
+  send({ type: 'hello', data: { tab, pollMs: LIVE_POLL_MS } });
+  const ping = setInterval(() => res.write(': ping\n\n'), 20_000);
+  req.on('close', () => { clearInterval(ping); leave(); });
+});
+
+// Passing signals between a workspace's tabs (who is where, typing in a cell). Never stored.
+app.post('/api/live/publish', (req, res) => {
+  const { type, tab, data } = req.body || {};
+  if (!req.workspace || !RELAYED_TYPES.has(type)) return res.status(400).json({ error: 'Unknown live signal.' });
+  const size = JSON.stringify(data ?? null).length;
+  if (size > 64_000) return res.status(413).json({ error: 'Signal too large.' });
+  const who = req.session?.kind === 'user' ? (req.session.name || req.session.email || 'Signed-in user') : 'Guest';
+  const delivered = liveHub.publish(req.workspace, type, { ...(data ?? {}), tab: String(tab ?? '').slice(0, 40), who }, String(tab ?? ''));
+  return res.json({ delivered });
+});
+
 // Engine v2 (datasets, analyses, jobs, models, monitoring, runs, schedules):
 // /api/engine/<path> is passed through to <engine>/v2/<path> with the token added.
 // JSON bodies are re-sent as JSON; anything else (file uploads) is streamed as is.
@@ -2551,6 +2593,7 @@ app.all('/api/engine/*', async (req, res) => {
       else { init.body = req; init.duplex = 'half'; }
     }
     const upstream = await fetch(`${baseUrl}/v2/${tail}`, init);
+    if (hasBody) liveHub.kick(req.workspace);   // a write: tell the workspace's other tabs now
     res.status(upstream.status);
     const contentType = upstream.headers.get('content-type') || '';
     // JSON goes back through res.json so the background-job layer (X-Async-Job) can capture it.
@@ -2610,6 +2653,7 @@ app.all('/api/kernel/*', async (req, res) => {
       signal: controller.signal,
     });
     const text = await upstream.text();
+    if (hasBody) liveHub.kick(req.workspace);   // a cell may have saved a table
     let parsed: unknown = null;
     try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { error: text.slice(0, 500) }; }
     return res.status(upstream.status).json(parsed);

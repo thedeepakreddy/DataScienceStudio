@@ -22,6 +22,7 @@
 import type { DatasetVersion } from '../utils/workspaceStore';
 import { EngineApiError, engine as defaultEngine, type CatalogEvent, type EngineClient } from './client';
 import { syncDataset } from './datasetSync';
+import { fallbackPollMs, liveState, onLive } from './live';
 
 /** This screen's id, so the feed can tell its own changes from everyone else's. */
 export const ORIGIN = `studio-${typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID().slice(0, 12) : Math.random().toString(36).slice(2, 14)}`;
@@ -168,21 +169,27 @@ export function handleEvents(events: CatalogEvent[]): RemoteChange[] {
 }
 
 /**
- * Follows the change feed until `signal` aborts: a quick check every `everyMs`, only while
- * the page is visible. Short checks (not long-held requests) keep a scale-to-zero engine
- * cheap: billing is per request time, and an idle instance costs nothing.
+ * Follows the change feed until `signal` aborts. Changes arrive over the live channel
+ * within about a second; a quick check by itself (every `everyMs` without the channel,
+ * every minute with it, only while the page is visible) is the safety net. Both paths
+ * share one position in the feed, so nothing is announced twice.
  */
 export async function followCatalog(signal: AbortSignal, client: EngineClient = defaultEngine, everyMs = 10_000): Promise<void> {
   let after = -1;
+  const take = (seq: number, events: CatalogEvent[]) => {
+    if (after >= 0) handleEvents(events.filter(e => e.seq > after));   // the first answer only learns where "now" is
+    after = Math.max(after, seq);
+  };
+  const stopLive = onLive('catalog', d => { if (after >= 0 && d && Array.isArray(d.events)) take(d.seq, d.events); });
+  signal.addEventListener('abort', stopLive, { once: true });
   let delay = everyMs;
   const sleep = (ms: number) => new Promise<void>(res => { const t = setTimeout(res, ms); signal.addEventListener('abort', () => { clearTimeout(t); res(); }, { once: true }); });
   while (!signal.aborted) {
     if (typeof document !== 'undefined' && document.visibilityState === 'hidden') { await sleep(everyMs); continue; }
     try {
       const r = await client.catalog.changes(Math.max(after, 0), 0, signal);
-      if (after >= 0) handleEvents(r.events);          // the first call only learns where "now" is
-      after = r.seq;
-      delay = everyMs;
+      take(r.seq, r.events);
+      delay = liveState() === 'live' ? Math.max(everyMs, fallbackPollMs()) : everyMs;
     } catch {
       if (signal.aborted) return;
       delay = Math.min(delay * 2, 120_000);            // engine away: back off

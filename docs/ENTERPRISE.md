@@ -105,6 +105,8 @@ issuer, audience and expiry. Unverified emails and other domains are refused.
 | `KERNEL_MEMORY_MB` | 2048 | Memory cap per kernel. |
 | `KERNEL_CELL_TIMEOUT_S` | 600 | Longest a cell may run before it is interrupted. |
 | `KERNEL_IDLE_MINUTES` | 30 | An unused kernel stops after this. |
+| `RATE_LIMIT_LIVE_PER_MIN` | 1200 | Live-channel signals (presence, shared typing), per person. |
+| `LIVE_POLL_MS` | 1000 | How often the studio's server asks the engine for news while someone in a workspace is connected. |
 | `RATE_LIMIT` | on | `0` turns limits off (local development only). |
 | `USAGE_LOGGING` | on | `0` turns off anonymous usage counts. |
 
@@ -115,7 +117,8 @@ state-changing requests from other sites.
 ## Scaling
 
 - **Studio:** sessions are signed cookies, so any instance can serve any
-  request. Long requests park their result in the instance's memory, so the
+  request. Data changes reach every instance's tabs through the engine; passing
+  signals (presence, shared typing) are relayed between tabs on the same instance. Long requests park their result in the instance's memory, so the
   deploy script turns on Cloud Run **session affinity**; raise
   `MAX_INSTANCES` for more visitors. Rate limits are counted per instance.
 - **Engine:** stateless apart from running jobs; job records and results live

@@ -11,6 +11,9 @@ import { acknowledge, expectRemoteVersion, getSyncState, onRemoteChange, onSyncS
 import { StudioDataContext, loadEngineDataset } from './engine/UseEngineDataset';
 import Orb from './Orb';
 
+const AUTO_KEY = 'studio.catalog.autoload';
+const readAuto = () => { try { return localStorage.getItem(AUTO_KEY) === '1'; } catch { return false; } };
+
 const WHERE: Record<string, string> = { notebook: 'a notebook', agent: 'an agent', studio: 'another studio window', schedule: 'a schedule', api: 'the API' };
 
 /**
@@ -24,9 +27,15 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
   const [sync, setSync] = useState<SyncState>(getSyncState());
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [auto, setAuto] = useState(readAuto);
+  const [loaded, setLoaded] = useState<RemoteChange | null>(null);
 
   useEffect(() => onRemoteChange(setRemote), []);
   useEffect(() => onSyncState(setSync), []);
+  const toggleAuto = (on: boolean) => {
+    setAuto(on);
+    try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* remembered for this visit only */ }
+  };
 
   const conflict = sync.state === 'conflict' ? sync : null;
   const target = remote ?? (conflict ? { name: conflict.name, version: conflict.head, label: '', surface: '', kind: 'dataset.version' } : null);
@@ -40,6 +49,7 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
       expectRemoteVersion(target.name, target.version);
       studio.replace(ds, `Loaded version ${target.version} of ${target.name}${v.label ? `: ${v.label}` : ''}`);
       acknowledge(target.name, target.version);
+      if (remote) setLoaded(remote);
       setRemote(null);
     } catch (err) {
       setError((err as Error)?.message || 'Could not load that version.');
@@ -47,6 +57,41 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
       setBusy(false);
     }
   };
+
+  // Load automatically when asked to (never over a conflict: then the person chooses).
+  useEffect(() => {
+    if (!auto || !remote || conflict || busy) return;
+    const t = setTimeout(() => void load(), 0);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auto, remote, conflict]);
+  useEffect(() => {
+    if (!loaded) return;
+    const t = setTimeout(() => setLoaded(null), 8000);
+    return () => clearTimeout(t);
+  }, [loaded]);
+
+  const autoBox = (
+    <label className="inline-flex items-center gap-1.5 text-[13px] text-label-2 cursor-pointer select-none">
+      <input type="checkbox" className="accent-[var(--blue)]" checked={auto} onChange={e => toggleAuto(e.target.checked)} data-agent="sync-autoload" />
+      Always load automatically
+    </label>
+  );
+
+  if (loaded && !remote && !conflict) {
+    return (
+      <div role="status" className="mx-auto max-w-[1400px] px-4 sm:px-6 pt-4">
+        <div className="rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 text-sm bg-blue/10">
+          <RefreshCw className="w-4 h-4 text-blue shrink-0" />
+          <span className="text-label flex-1 min-w-[14rem]">
+            Loaded version {loaded.version} of <b>{loaded.name}</b> from {WHERE[loaded.surface] ?? 'another screen'}{loaded.label ? <> · “{loaded.label}”</> : null}. Undo brings back the one before.
+          </span>
+          {autoBox}
+          <button type="button" className="btn btn-icon w-8 h-8" aria-label="Close" onClick={() => setLoaded(null)}><X className="w-4 h-4" /></button>
+        </div>
+      </div>
+    );
+  }
 
   const show = !!(remote || conflict);
   return (
@@ -72,6 +117,7 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
             {conflict && !remote && (
               <button type="button" className="btn btn-sm btn-secondary" onClick={onKeepMine} data-agent="sync-keep-mine">Keep mine</button>
             )}
+            {remote && autoBox}
             {remote && (
               <button type="button" className="btn btn-icon w-8 h-8" aria-label="Not now" onClick={() => setRemote(null)}><X className="w-4 h-4" /></button>
             )}

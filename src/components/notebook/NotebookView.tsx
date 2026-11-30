@@ -12,6 +12,7 @@ import { apiFetch } from '../../utils/api';
 import { runBrowserSql } from '../../utils/duckdbBrowser';
 import { checkReadOnly, chooseWhere, fromIpynb, newCell, staleReads, tablesIn, toCsv, toIpynb, type LocalTable, type NotebookCell } from '../../notebook/model';
 import Orb from '../Orb';
+import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
 /** The notebook's own origin: its saves are announced to the studio like any other screen's. */
@@ -56,11 +57,6 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
       setEngineError((err as Error)?.message || 'The analysis engine could not be reached.');
     }
   }, []);
-  useEffect(() => {
-    const first = setTimeout(() => void refreshCatalog(), 0);
-    const t = setInterval(() => { if (document.visibilityState === 'visible') void refreshCatalog(); }, 10_000);
-    return () => { clearTimeout(first); clearInterval(t); };
-  }, [refreshCatalog]);
 
   const loadColumns = async (d: CatalogDataset) => {
     if (columns[d.name] || !d.current) return;
@@ -71,12 +67,25 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   };
 
   // ---- open the latest notebook, or start one ----
-  const openNotebook = async (id: string) => {
+  const openNotebook = async (id: string, _quiet = false) => {
     const got = await engine.notebooks.get(id);
     setNb({ id: got.id, name: got.name, revision: got.revision, cells: fromIpynb(got.notebook) });
     setSave('saved');
     dirty.current = false;
   };
+
+  // The open notebook, for events that arrive between renders.
+  const nbIdRef = useRef<string | null>(null);
+  const revisionRef = useRef(0);
+  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; });
+  useLiveCatalog(() => void refreshCatalog(), {
+    origin: NB_ORIGIN,
+    onNotebookSaved: e => {
+      if (!e.notebookId || e.notebookId !== nbIdRef.current || (e.revision ?? 0) <= revisionRef.current) return;
+      if (dirty.current) setSave('conflict');
+      else void openNotebook(e.notebookId, true);
+    },
+  });
 
   useEffect(() => {
     (async () => {

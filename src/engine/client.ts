@@ -212,6 +212,9 @@ export interface CatalogEvent {
   runId?: string;
   capability?: string;
   status?: string;
+  /** notebook.saved / notebook.deleted */
+  notebookId?: string;
+  revision?: number;
 }
 export interface CatalogVersionBody {
   dataset_id: string;

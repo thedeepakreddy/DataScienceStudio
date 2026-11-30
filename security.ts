@@ -66,6 +66,7 @@ export function limitsFromEnv(env: NodeJS.ProcessEnv = process.env) {
     api: n(env.RATE_LIMIT_API_PER_MIN, 600),
     ai: n(env.RATE_LIMIT_AI_PER_MIN, 30),
     heavy: n(env.RATE_LIMIT_HEAVY_PER_MIN, 20),
+    live: n(env.RATE_LIMIT_LIVE_PER_MIN, 1200),
   };
 }
 
@@ -73,12 +74,14 @@ export function rateLimitMiddleware(limits = limitsFromEnv(), clock: () => numbe
   const api = new RateLimiter(limits.api, clock);
   const ai = new RateLimiter(limits.ai, clock);
   const heavy = new RateLimiter(limits.heavy, clock);
-  setInterval(() => { api.sweep(); ai.sweep(); heavy.sweep(); }, 5 * 60_000).unref?.();
+  const live = new RateLimiter(limits.live ?? 1200, clock);
+  setInterval(() => { api.sweep(); ai.sweep(); heavy.sweep(); live.sweep(); }, 5 * 60_000).unref?.();
   return (req: Request, res: Response, next: NextFunction) => {
     if (!limits.enabled || !req.path.startsWith('/api/') || EXEMPT.some(r => r.test(req.path))) return next();
     const s = req.session;
     const who = s?.kind === 'user' ? `u:${s.iss}|${s.sub}` : `ip:${req.ip}`;
-    const checks: Array<[RateLimiter, string]> = [[api, 'requests']];
+    // Live signals (presence, typing in a shared cell) are small and frequent: their own bucket.
+    const checks: Array<[RateLimiter, string]> = req.path === '/api/live/publish' ? [[live, 'live updates']] : [[api, 'requests']];
     if (req.method !== 'GET' && AI_ROUTES.some(r => r.test(req.path))) checks.push([ai, 'AI requests']);
     if (req.method !== 'GET' && HEAVY_ROUTES.some(r => r.test(req.path))) checks.push([heavy, 'analyses']);
     for (const [limiter, what] of checks) {
