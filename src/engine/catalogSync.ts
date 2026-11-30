@@ -20,6 +20,7 @@
  * refused by the engine and the person chooses (load theirs, or keep mine).
  */
 import type { DatasetVersion } from '../utils/workspaceStore';
+import type { AppliedOperation } from '../operations/registry';
 import { EngineApiError, engine as defaultEngine, type CatalogEvent, type EngineClient } from './client';
 import { syncDataset } from './datasetSync';
 import { stepCode } from '../report/pandasCode';
@@ -33,7 +34,12 @@ export type SyncState =
   | { state: 'syncing'; name: string }
   | { state: 'synced'; name: string; version: number }
   | { state: 'offline'; name?: string; message: string }
-  | { state: 'conflict'; name: string; head: number; message: string };
+  | { state: 'conflict'; name: string; head: number; message: string; theirs?: { label: string; surface: string; actor?: string | null };
+      /** This screen's own steps the catalog doesn't have yet, oldest first (re-applied on top of theirs to merge). */
+      pending?: PendingStep[] };
+
+/** A studio step not yet in the catalog; `operation` is missing for changes that aren't a recorded step. */
+export interface PendingStep { label: string; operation?: AppliedOperation }
 
 export type RemoteChange = { name: string; version: number; label: string; surface: string; actor?: string; kind: string };
 
@@ -88,13 +94,28 @@ export function expectRemoteVersion(name: string, version: number) { adopting = 
 let queue: Promise<unknown> = Promise.resolve();
 
 /** Records the studio's active version in the catalog. Calls run one after another. */
-export function syncActiveVersion(version: DatasetVersion, opts: { force?: boolean; client?: EngineClient } = {}): Promise<void> {
-  const task = queue.then(() => syncOne(version, opts.force ?? false, opts.client ?? defaultEngine)).catch(() => undefined);
+export function syncActiveVersion(version: DatasetVersion, opts: { force?: boolean; client?: EngineClient; getVersion?: VersionLookup } = {}): Promise<void> {
+  const task = queue.then(() => syncOne(version, opts.force ?? false, opts.client ?? defaultEngine, opts.getVersion ?? lookupVersion)).catch(() => undefined);
   queue = task;
   return task as Promise<void>;
 }
 
-async function syncOne(version: DatasetVersion, force: boolean, client: EngineClient): Promise<void> {
+type VersionLookup = (id: string) => Promise<DatasetVersion | undefined>;
+const lookupVersion: VersionLookup = async id => (await import('../utils/workspaceStore')).getVersion(id);
+
+/** This screen's steps since the last version the catalog has, oldest first. */
+export async function pendingSteps(version: DatasetVersion, getVersion: VersionLookup): Promise<PendingStep[]> {
+  const out: PendingStep[] = [];
+  let v: DatasetVersion | undefined = version;
+  for (let i = 0; v && i < 50; i++) {
+    if (getItem(versionKey(v.id))) break;            // the catalog has this one: the steps build on it
+    out.unshift({ label: v.label, ...(v.operation ? { operation: v.operation } : {}) });
+    v = v.parentId ? await getVersion(v.parentId).catch(() => undefined) : undefined;
+  }
+  return out;
+}
+
+async function syncOne(version: DatasetVersion, force: boolean, client: EngineClient, getVersion: VersionLookup): Promise<void> {
   const owned = getItem(nameKey(version.datasetId));
   let name = owned ?? tableName(version.filename);
   activeName = name;
@@ -157,7 +178,12 @@ async function syncOne(version: DatasetVersion, force: boolean, client: EngineCl
     if (err instanceof EngineApiError && err.code === 'version_conflict') {
       const current = await client.catalog.dataset(name).catch(() => null);
       const latest = current && 'head' in current ? current.head : head ?? 0;
-      setStatus({ state: 'conflict', name, head: latest, message: `“${name}” was changed somewhere else (now version ${latest}) since this screen last saw it.` });
+      const cur = current && 'current' in current ? current.current : null;
+      setStatus({
+        state: 'conflict', name, head: latest, message: `“${name}” was changed somewhere else (now version ${latest}) since this screen last saw it.`,
+        ...(cur ? { theirs: { label: cur.label, surface: cur.surface, actor: cur.actor } } : {}),
+        pending: await pendingSteps(version, getVersion),
+      });
       return;
     }
     setStatus({ state: 'offline', name, message: (err as Error)?.message || 'The engine could not be reached.' });

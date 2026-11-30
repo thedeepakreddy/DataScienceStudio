@@ -32,6 +32,7 @@ class StudioError(Exception):
 
 
 def _engine() -> tuple[str, dict[str, str]]:
+    __tracebackhide__ = True
     url = os.environ.get("STUDIO_ENGINE_URL", "").rstrip("/")
     key = os.environ.get("STUDIO_WORKSPACE_TOKEN", "")
     if not url or not key:
@@ -41,6 +42,7 @@ def _engine() -> tuple[str, dict[str, str]]:
 
 def _request(method: str, path: str, body: Any = None, *, raw: bytes | None = None, content_type: str | None = None,
              timeout: float = 600) -> tuple[bytes, dict[str, str]]:
+    __tracebackhide__ = True
     url, headers = _engine()
     data = raw
     if body is not None:
@@ -63,11 +65,13 @@ def _request(method: str, path: str, body: Any = None, *, raw: bytes | None = No
 
 
 def _json(method: str, path: str, body: Any = None, **kw: Any) -> Any:
+    __tracebackhide__ = True
     data, _ = _request(method, path, body, **kw)
     return json.loads(data) if data else None
 
 
 def _note(kind: str, record: dict[str, Any]) -> None:
+    __tracebackhide__ = True
     d = os.environ.get("STUDIO_STATE_DIR")
     if d:
         with open(os.path.join(d, f"{kind}.jsonl"), "a") as f:
@@ -76,6 +80,7 @@ def _note(kind: str, record: dict[str, Any]) -> None:
 
 def _cell() -> dict[str, Any]:
     """The cell running now (its code, notebook and cell id), as the kernel service noted it."""
+    __tracebackhide__ = True  # IPython: show the error at the cell that called this
     d = os.environ.get("STUDIO_STATE_DIR")
     try:
         with open(os.path.join(d, "cell.json")) as f:
@@ -85,11 +90,13 @@ def _cell() -> dict[str, Any]:
 
 
 def _q(name: str) -> str:
+    __tracebackhide__ = True
     return urllib.parse.quote(name, safe="")
 
 
 def tables():
     """Every table in the project, with its current version, rows and what last changed it."""
+    __tracebackhide__ = True  # IPython: show the error at the cell that called this
     import pandas as pd
 
     cat = _json("GET", "/v2/catalog")
@@ -100,6 +107,7 @@ def tables():
 
 def table(name: str, version: int | None = None):
     """A table as a pandas DataFrame: the latest version, or the one you name."""
+    __tracebackhide__ = True  # IPython: show the error at the cell that called this
     import pandas as pd
 
     path = f"/v2/catalog/datasets/{_q(name)}/data" + (f"?version={int(version)}" if version else "")
@@ -113,6 +121,7 @@ def table(name: str, version: int | None = None):
 
 def history(name: str):
     """Every version of a table: what changed, where and when."""
+    __tracebackhide__ = True  # IPython: show the error at the cell that called this
     import pandas as pd
 
     d = _json("GET", f"/v2/catalog/datasets/{_q(name)}")
@@ -121,6 +130,7 @@ def history(name: str):
 
 def sql(query: str, limit: int = 10_000):
     """Read-only SQL (DuckDB) over every table in the project, as a DataFrame (at most `limit` rows)."""
+    __tracebackhide__ = True  # IPython: show the error at the cell that called this
     import pandas as pd
 
     r = _json("POST", "/v2/catalog/query", {"sql": query, "limit": limit})
@@ -135,6 +145,7 @@ def sql(query: str, limit: int = 10_000):
 def save(df, name: str, label: str = "Saved from a notebook", force: bool = False) -> dict[str, Any]:
     """Saves a DataFrame as a new version of a table. It builds on the version this notebook read;
     if the table changed since, it is refused unless force=True."""
+    __tracebackhide__ = True  # IPython: show the error at the cell that called this
     import pandas as pd
 
     if not isinstance(df, pd.DataFrame):
@@ -169,6 +180,7 @@ def save(df, name: str, label: str = "Saved from a notebook", force: bool = Fals
 
 def run(capability: str, table: str | None = None, version: int | None = None, **params: Any) -> dict[str, Any]:
     """Runs one of the engine's analyses (statistics, AutoML, forecasting…) on a table; returns its full result."""
+    __tracebackhide__ = True  # IPython: show the error at the cell that called this
     body: dict[str, Any] = {"params": params, "mode": "sync"}
     if table:
         rec = _json("GET", f"/v2/catalog/datasets/{_q(table)}" + (f"?version={int(version)}" if version else ""))

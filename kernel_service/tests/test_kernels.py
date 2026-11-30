@@ -152,6 +152,7 @@ def test_studio_helper_reads_and_saves_versions(client, engine_url):
         engine_table(engine_url, "sales", [{"x": 99, "amount": 1.0}])
         out = run(client, sid, "studio.save(df, 'sales', 'stale')")
         assert out["status"] == "error" and "changed since" in out["error"]["evalue"]
+        assert "studio_lib" not in "\n".join(out["error"]["traceback"])     # the error points at the cell, not the helper
         res = run(client, sid, "r = studio.run('stats.normality', table='sales', version=1, column='amount')\nsorted(r)[:3]")
         assert res["status"] == "ok" and res["kept"] == {"sales": 1} and res["reads"] == {}, res
         assert res["status"] == "ok", res

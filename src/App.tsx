@@ -311,6 +311,8 @@ export default function App() {
         });
         applyVersionIds(v, isImport ? v.id : undefined);
         setStorageError(null);
+        // Recorded in the workspace catalog in order (quick successive changes are each kept).
+        void syncActiveVersion(v);
       })
       .catch(storageFailed);
   };
@@ -674,7 +676,7 @@ export default function App() {
   // Engine-made data (imports, masked copies, recipes) reaching the studio.
   const studioData = {
     open: (ds: Dataset) => handleDatasetLoaded(ds),
-    replace: (ds: Dataset, summary: string) => handleUpdateDataset(ds, undefined, summary),
+    replace: (ds: Dataset, summary: string, operation?: AppliedOperation) => handleUpdateDataset(ds, operation, summary),
   };
   const pinTarget = React.useMemo(() => ({ datasetId, versionId: activeVersionId }), [datasetId, activeVersionId]);
 

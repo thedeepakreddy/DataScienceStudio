@@ -13,7 +13,7 @@ import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } 
 import { ORIGIN, activeCatalogName } from '../../engine/catalogSync';
 import { apiFetch } from '../../utils/api';
 import {
-  KERNELS, errorText, fromJupyterIpynb, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi, toJupyterIpynb,
+  KERNELS, cellsToReplay, errorText, fromJupyterIpynb, saveConflict, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi, toJupyterIpynb,
   type JupyterCell, type JupyterOutput, type KernelLanguage, type Staleness,
 } from '../../notebook/jupyter';
 import { KernelApiError, kernels } from '../../notebook/kernelClient';
@@ -548,7 +548,9 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
                 onFix={() => assistant({ fix: { code: cell.source, error: errorText(cell) } })}
                 onApplyFix={code => { const next = { ...cell, source: code }; setCell(cell.id, () => next); void runMany([next]); }}
-                onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })} />}
+                onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })}
+                onMerge={(table) => void runMany(cellsToReplay(nb.cells, cell.id, table))}
+                replayFrom={(table) => { const r = cellsToReplay(nb.cells, cell.id, table)[0]; return r ? r.executionCount ?? nb.cells.indexOf(r) + 1 : null; }} />}
             {changes?.cell === cell.id && (
               <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
                 onInsert={code => { change(cs => { const j = cs.findIndex(c => c.id === cell.id); const out = cs.slice(); out.splice(j + 1, 0, newJupyterCell('code', code)); return out; }); setChanges(null); }}
@@ -606,12 +608,13 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged }: {
+function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom }: {
   key?: React.Key; cell: JupyterCell; language: KernelLanguage; heads: Record<string, number>; running: boolean; queued: boolean;
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onDelete: () => void; onMove: (by: -1 | 1) => void;
   onFix: () => Promise<{ code: string; explanation: string }>; onApplyFix: (code: string) => void;
   onWhatChanged: (s: Staleness) => void;
+  onMerge: (table: string) => void; replayFrom: (table: string) => number | null;
 }) {
   const stale = staleCell(cell, heads);
   const pending = cell.author && !cell.author.approved;
@@ -686,9 +689,21 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
         </div>
       )}
 
+      {failed && saveConflict(cell) && (() => {
+        const c = saveConflict(cell)!;
+        const from = replayFrom(c.name);
+        return (
+          <div className="mx-[18px] mb-3 rounded-[14px] bg-orange/10 px-3.5 py-3 flex flex-wrap items-center gap-3 text-sm">
+            <span className="flex-1 min-w-[14rem] text-label">
+              <b>{c.name}</b> was changed elsewhere (now version {c.now}) while this notebook worked on it. Merge by running your cells again on version {c.now}{from ? `, from cell [${from}]` : ''}: your change is made again on top of theirs.
+            </span>
+            <button type="button" className={PRIMARY} data-agent="jupyter-merge" onClick={() => onMerge(c.name)}>Re-run on version {c.now}</button>
+          </div>
+        );
+      })()}
       {failed && (
         <div className="mx-[18px] mb-4 space-y-2.5">
-          {!fix && fixes < MAX_FIXES && (
+          {!fix && fixes < MAX_FIXES && !saveConflict(cell) && (
             <button type="button" className="btn btn-sm btn-secondary" onClick={askFix} disabled={fixing} aria-busy={fixing} data-agent="jupyter-fix">
               {fixing ? <><Orb state="working" label="Fixing" /> Looking…</> : <><Wand2 className="w-3.5 h-3.5" /> Fix it</>}
             </button>

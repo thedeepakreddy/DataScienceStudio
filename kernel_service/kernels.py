@@ -262,7 +262,8 @@ class KernelPool:
                 elif kind == "error":
                     status = "error"
                     error = {"ename": content.get("ename", "Error"), "evalue": content.get("evalue", ""),
-                             "traceback": [ANSI.sub("", line) for line in content.get("traceback", [])][-30:]}
+                             # The `studio` helper's own frames are left out: the error points at the cell.
+                             "traceback": [ANSI.sub("", line) for line in content.get("traceback", []) if "/studio_lib/" not in line][-30:]}
                     outputs.append({"output_type": "error", **error})
                 elif kind == "execute_input":
                     s.execution_count = content.get("execution_count") or s.execution_count

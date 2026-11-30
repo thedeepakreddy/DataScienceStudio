@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  STORED_OUTPUT_BYTES, errorText, fromJupyterIpynb, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi,
+  STORED_OUTPUT_BYTES, cellsToReplay, errorText, saveConflict, fromJupyterIpynb, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi,
   toJupyterIpynb, type JupyterCell,
 } from './jupyter';
 
@@ -64,6 +64,18 @@ describe('Jupyter notebook model', () => {
     expect(loadLine('r', '2026sales')).toBe('_2026sales <- studio::table("2026sales")');
     expect(starterCells('r', 'sales')[0].source).toBe('df <- studio::table("sales")\nhead(df)');
     expect(starterCells('python', null)[0].source).toContain('studio.tables()');
+  });
+
+  it('merges a refused save by re-running from the cell that read the table', () => {
+    const read = { ...newJupyterCell('code', 'df = studio.table("sales")'), reads: { sales: 2 } };
+    const other = newJupyterCell('code', 'x = 1');
+    const note = newJupyterCell('text', '# notes');
+    const save: JupyterCell = { ...newJupyterCell('code', 'studio.save(df, "sales")'), status: 'error',
+      outputs: [{ output_type: 'error', ename: 'StudioError', evalue: '“sales” changed since your version 2: it is now at version 3.', traceback: [] }] };
+    expect(saveConflict(save)).toEqual({ name: 'sales', now: 3 });
+    expect(cellsToReplay([other, read, note, save], save.id, 'sales').map(c => c.id)).toEqual([read.id, save.id]);
+    expect(cellsToReplay([other, save], save.id, 'sales').map(c => c.id)).toEqual([save.id]);
+    expect(saveConflict({ ...save, outputs: [{ output_type: 'error', ename: 'KeyError', evalue: 'x', traceback: [] }] })).toBeNull();
   });
 
   it('turns a traceback into plain text for the screen and the agents', () => {

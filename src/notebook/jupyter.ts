@@ -174,6 +174,25 @@ export function staleCell(cell: JupyterCell, heads: Record<string, number>): Sta
     .map(([name, v]) => ({ name, from: v, to: heads[name] }));
 }
 
+/** A save refused because the table moved on: which table, and its version now. */
+export function saveConflict(cell: JupyterCell): { name: string; now: number } | null {
+  const err = cell.outputs?.find(o => o.output_type === 'error') as Extract<JupyterOutput, { output_type: 'error' }> | undefined;
+  const m = err && /[“"]([A-Za-z_][A-Za-z0-9_]*)[”"] changed since your version \d+: it is now at version (\d+)/.exec(`${err.evalue}`);
+  return m ? { name: m[1], now: Number(m[2]) } : null;
+}
+
+/**
+ * Merging a refused save: the cells to run again, from the first one that read the table up to
+ * the one that saved it. Re-running them reads the newer version, so the notebook's change is
+ * made again on top of it.
+ */
+export function cellsToReplay(cells: JupyterCell[], saving: string, table: string): JupyterCell[] {
+  const end = cells.findIndex(c => c.id === saving);
+  if (end < 0) return [];
+  const start = cells.slice(0, end + 1).findIndex(c => c.kind === 'code' && (c.reads?.[table] !== undefined || /studio(\.|::)(table|sql)\(/.test(c.source) && c.source.includes(table)));
+  return cells.slice(start < 0 ? end : start, end + 1).filter(c => c.kind === 'code');
+}
+
 /** Terminal colour codes, removed from tracebacks for the screen. */
 export function stripAnsi(s: string): string {
   // eslint-disable-next-line no-control-regex

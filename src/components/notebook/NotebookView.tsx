@@ -234,9 +234,26 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   };
 
   // ---- saving a result as a dataset (a new version, recorded as made in a notebook) ----
-  const saveAs = async (cell: NotebookCell, name: string, label: string) => {
+  /**
+   * Saves a query's full result as a version. If the table moved on meanwhile and the query reads
+   * it, it simply runs again on the newest version (that's the merge); if it doesn't read it, saving
+   * would replace someone's newer version, so the person chooses (`replace`).
+   */
+  const saveAs = async (cell: NotebookCell, name: string, label: string, replace = false) => {
+    const body = (base: number | null) => ({ sql: cell.source, limit: 1, versions: cell.pins ?? {}, save_as: name, save_base: base,
+      save_label: label || 'Saved from a notebook query', origin: NB_ORIGIN, force: replace });
     const existing = catalog?.find(d => d.name === name);
-    const r = await engine.catalog.query({ sql: cell.source, limit: 1, versions: cell.pins ?? {}, save_as: name, save_base: existing ? existing.head : null, save_label: label || 'Saved from a notebook query', origin: NB_ORIGIN });
+    let r;
+    try {
+      r = await engine.catalog.query(body(existing ? existing.head : null));
+    } catch (err) {
+      if (!(err instanceof EngineApiError && err.code === 'version_conflict')) throw err;
+      const now = await engine.catalog.dataset(name) as CatalogDataset;
+      if (!tablesIn(cell.source, [name]).length || cell.pins?.[name] !== undefined) {
+        throw Object.assign(new Error(`${name} was changed elsewhere (now version ${now.head}${now.current ? `, “${now.current.label}”` : ''}). This query doesn’t read it, so saving would replace that version.`), { code: 'replace_needed' });
+      }
+      r = await engine.catalog.query(body(now.head));
+    }
     await refreshCatalog();
     return r.saved!;
   };
@@ -353,7 +370,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
                 onFix={async () => askAgents({ fix: { sql: cell.source, error: cell.error } })}
                 onApplyFix={sql => { const next = { ...cell, source: sql }; change(cs => cs.map(c => c.id === cell.id ? next : c)); void runCell(next); }}
-                onSaveAs={(name, label) => saveAs(cell, name, label)}
+                onSaveAs={(name, label, replace) => saveAs(cell, name, label, replace)}
                 onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })} />}
             {changes?.cell === cell.id && (
               <WhatChanged name={changes.name} from={changes.from} to={changes.to} language="sql" onClose={() => setChanges(null)} />
@@ -400,7 +417,7 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onPin: (pins: Record<string, number>) => void; onUnpinAndRun: () => void; onDelete: () => void; onMove: (by: -1 | 1) => void;
   onFix: () => Promise<{ sql: string; explanation: string }>; onApplyFix: (sql: string) => void;
-  onSaveAs: (name: string, label: string) => Promise<{ name: string; version: number; rows: number }>;
+  onSaveAs: (name: string, label: string, replace?: boolean) => Promise<{ name: string; version: number; rows: number }>;
   onWhatChanged: (s: { name: string; from: number; to: number }) => void;
 }) {
   const stale = staleReads(cell, heads);
@@ -420,14 +437,18 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
     try { setFix(await onFix()); setFixes(n => n + 1); } catch (err) { setFixError((err as Error).message); } finally { setFixing(false); }
   };
 
-  const doSave = async () => {
+  const [needsReplace, setNeedsReplace] = useState(false);
+  const doSave = async (replace = false) => {
     if (!saving) return;
-    setSaveError(null);
+    setSaveError(null); setNeedsReplace(false);
     try {
-      const r = await onSaveAs(saving.name.trim(), saving.label.trim());
+      const r = await onSaveAs(saving.name.trim(), saving.label.trim(), replace);
       setSaved(`Saved as ${r.name} version ${r.version} (${r.rows.toLocaleString()} rows). It’s now in the studio.`);
       setSaving(null);
-    } catch (err) { setSaveError((err as Error).message); }
+    } catch (err) {
+      setSaveError((err as Error).message);
+      setNeedsReplace((err as { code?: string }).code === 'replace_needed');
+    }
   };
 
   const download = () => {
@@ -550,7 +571,13 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
               <button type="button" className={PRIMARY} onClick={() => void doSave()}>Save</button>
               <button type="button" className="btn btn-icon w-8 h-8" aria-label="Cancel" onClick={() => setSaving(null)}><X className="w-4 h-4" /></button>
               <p className="w-full text-xs text-label-2">An existing name gets a new version (it builds on the latest; nothing is overwritten). The full result is saved, not only the rows shown.</p>
-              {saveError && <p className="w-full text-xs text-red">{saveError}</p>}
+              {saveError && <p className={`w-full text-xs ${needsReplace ? 'text-orange' : 'text-red'}`}>{saveError}</p>}
+              {needsReplace && (
+                <span className="w-full flex flex-wrap gap-2">
+                  <button type="button" className={PRIMARY} data-agent="notebook-save-replace" onClick={() => void doSave(true)}>Replace it</button>
+                  <button type="button" className="btn btn-sm btn-secondary" onClick={() => { setSaving({ ...saving, name: `${saving.name}_2` }); setNeedsReplace(false); setSaveError(null); }}>Save as a new name</button>
+                </span>
+              )}
             </div>
           )}
           {saved && <p role="status" className="mx-[18px] mb-4 text-sm text-green">{saved}</p>}

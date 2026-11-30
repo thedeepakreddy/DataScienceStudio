@@ -105,6 +105,23 @@ describe('studio → catalog', () => {
     expect(e.cat.get('q3_sales')!.head).toBe(3);
   });
 
+  it('a conflict lists the steps this screen made since the shared version, oldest first, for merging', async () => {
+    const e = fakeEngine();
+    const base = version('dsM', [1, 2, 3]);
+    await syncActiveVersion(base, { client: e.client });
+    await e.client.catalog.addVersion('q3_sales', { dataset_id: 'ds_x', base: 1, label: 'Dropped region S', surface: 'notebook' });
+    const filter = { op: 'filter_rows', params: { column: 'x', operator: 'greater_than', value: 1 } } as const;
+    const s1 = { ...version('dsM', [2, 3], 'Kept x over 1'), parentId: base.id, operation: filter } as DatasetVersion;
+    const s2 = { ...version('dsM', [2, 3], 'Removed duplicates'), parentId: s1.id, operation: { op: 'remove_duplicates', params: {} } } as DatasetVersion;
+    const store = new Map([base, s1, s2].map(v => [v.id, v]));
+    await syncActiveVersion(s1, { client: e.client, getVersion: async id => store.get(id) });
+    await syncActiveVersion(s2, { client: e.client, getVersion: async id => store.get(id) });
+    const st = getSyncState();
+    expect(st).toMatchObject({ state: 'conflict', head: 2 });
+    expect(st.state === 'conflict' && st.pending).toEqual([
+      { label: 'Kept x over 1', operation: filter }, { label: 'Removed duplicates', operation: { op: 'remove_duplicates', params: {} } }]);
+  });
+
   it('a version loaded from the catalog maps to it instead of being uploaded again', async () => {
     const e = fakeEngine();
     await syncActiveVersion(version('dsA', [1]), { client: e.client });

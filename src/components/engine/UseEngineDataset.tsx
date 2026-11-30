@@ -6,6 +6,7 @@
 import React, { createContext, useContext, useState } from 'react';
 import { Table as TableIcon } from 'lucide-react';
 import type { Dataset } from '../../types';
+import type { AppliedOperation } from '../../operations/registry';
 import { engine } from '../../engine/client';
 import { datasetFromRecords } from '../../utils/csvParser';
 import Orb from '../Orb';
@@ -17,7 +18,8 @@ import Orb from '../Orb';
  */
 export const StudioDataContext = createContext<{
   open: (ds: Dataset) => void;
-  replace: (ds: Dataset, summary: string) => void;
+  /** With `operation`, the version records the step that made it (its settings and code). */
+  replace: (ds: Dataset, summary: string, operation?: AppliedOperation) => void;
 } | null>(null);
 
 const PAGE = 10_000;

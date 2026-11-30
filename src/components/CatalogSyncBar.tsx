@@ -10,6 +10,7 @@ import { engine, type CatalogLineage, type CatalogVersion } from '../engine/clie
 import { ORIGIN, acknowledge, activeCatalogName, expectRemoteVersion, getSyncState, onRemoteChange, onSyncState, type RemoteChange, type SyncState } from '../engine/catalogSync';
 import { onCatalogEvents } from '../engine/live';
 import { requestOpenNotebook } from '../notebook/navigation';
+import { applyOperation, applyOperations, type AppliedOperation } from '../operations/registry';
 import { StudioDataContext, loadEngineDataset } from './engine/UseEngineDataset';
 import Orb from './Orb';
 
@@ -52,6 +53,38 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
     const offSync = onSyncState(s => { if (s.state === 'synced') check(); });
     return () => { if (t) clearTimeout(t); offEvents(); offSync(); };
   }, []);
+  // Merge: their version, with this screen's own steps re-applied on top (each still its own version).
+  const [clash, setClash] = useState<string | null>(null);
+  const mergeable = conflictSteps(sync);
+  const merge = async () => {
+    if (sync.state !== 'conflict' || !studio || !mergeable) return;
+    const { name, head } = sync;
+    setBusy(true); setError(null); setClash(null);
+    try {
+      const v = await engine.catalog.dataset(name, head) as CatalogVersion;
+      const theirs = await loadEngineDataset(v.datasetId, name, v.rows ?? undefined);
+      // Try first: nothing changes unless every step fits their version.
+      try { applyOperations(theirs, mergeable.map(p => p.operation)); }
+      catch (err) {
+        const failed = mergeable.find((_, i) => { try { applyOperations(theirs, mergeable.slice(0, i + 1).map(p => p.operation)); return false; } catch { return true; } });
+        setClash(`Your step “${failed?.label ?? 'change'}” doesn't fit their version: ${(err as Error).message} Load theirs, or keep yours.`);
+        return;
+      }
+      expectRemoteVersion(name, head);
+      studio.replace(theirs, `Loaded version ${head} of ${name}${v.label ? `: ${v.label}` : ''}`);
+      acknowledge(name, head);
+      let cur = theirs;
+      for (const p of mergeable) {
+        cur = applyOperation(cur, p.operation.op, p.operation.params as never).dataset;
+        studio.replace(cur, `${p.label} (re-applied on version ${head})`, p.operation);
+      }
+    } catch (err) {
+      setError((err as Error)?.message || 'Could not merge.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const updateBehind = async () => {
     if (!behind) return;
     if (!behind.refreshable) { if (behind.notebook) requestOpenNotebook({ id: behind.notebook, kind: 'jupyter', runAll: true }); return; }
@@ -62,7 +95,8 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
   };
 
   useEffect(() => onRemoteChange(setRemote), []);
-  useEffect(() => onSyncState(setSync), []);
+  // A conflict says more than "a newer version exists": it takes the bar's place.
+  useEffect(() => onSyncState(s => { setSync(s); if (s.state === 'conflict') setRemote(null); }), []);
   const toggleAuto = (on: boolean) => {
     setAuto(on);
     try { localStorage.setItem(AUTO_KEY, on ? '1' : '0'); } catch { /* remembered for this visit only */ }
@@ -161,10 +195,20 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
             <span className="text-label flex-1 min-w-[14rem]">
               {remote
                 ? <>A newer version of <b>{remote.name}</b> was made in {WHERE[remote.surface] ?? 'another screen'}{remote.label ? <> · “{remote.label}”</> : null} (version {remote.version}).</>
-                : conflict?.message}
+                : <>
+                    <b>{conflict!.name}</b> changed while you worked on it.
+                    {conflict!.theirs && <> Theirs: version {conflict!.head} “{conflict!.theirs.label}” ({WHERE[conflict!.theirs.surface] ?? 'another screen'}{conflict!.theirs.actor ? `, ${conflict!.theirs.actor}` : ''}).</>}
+                    {conflict!.pending?.length ? <> Yours: {conflict!.pending.map(p => `“${p.label}”`).join(', ')}.</> : null}
+                    {(conflict!.pending?.length ?? 0) > 0 && !mergeable ? <> Your change isn’t a recorded step, so it can’t be re-applied on theirs.</> : null}
+                  </>}
             </span>
+            {conflict && !remote && mergeable && (
+              <button type="button" className="btn btn-sm btn-primary" onClick={() => void merge()} disabled={busy} aria-busy={busy} data-agent="sync-merge">
+                Apply mine on top
+              </button>
+            )}
             <button type="button" className="btn btn-sm btn-primary" onClick={load} disabled={busy} aria-busy={busy} data-agent="sync-load-latest">
-              {busy ? <><Orb state="connecting" onAccent label="Loading" /> Loading…</> : 'Load it'}
+              {busy ? <><Orb state="connecting" onAccent label="Loading" /> Loading…</> : conflict && !remote ? 'Load theirs' : 'Load it'}
             </button>
             {conflict && !remote && (
               <button type="button" className="btn btn-sm btn-secondary" onClick={onKeepMine} data-agent="sync-keep-mine">Keep mine</button>
@@ -173,10 +217,17 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
             {remote && (
               <button type="button" className="btn btn-icon w-8 h-8" aria-label="Not now" onClick={() => setRemote(null)}><X className="w-4 h-4" /></button>
             )}
+            {clash && <p className="w-full text-xs text-orange">{clash}</p>}
             {error && <p className="w-full text-xs text-red">{error}</p>}
           </div>
         </motion.div>
       )}
     </AnimatePresence>
   );
+}
+
+/** This screen's steps waiting in a conflict, when every one is a recorded step (so it can be re-applied). */
+function conflictSteps(sync: SyncState): Array<{ label: string; operation: AppliedOperation }> | null {
+  if (sync.state !== 'conflict' || !sync.pending?.length) return null;
+  return sync.pending.every(p => p.operation) ? sync.pending as Array<{ label: string; operation: AppliedOperation }> : null;
 }
