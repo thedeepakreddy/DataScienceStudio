@@ -93,7 +93,7 @@ function storedOutputs(outputs: JupyterOutput[] = []): JupyterOutput[] {
   return out;
 }
 
-export function toJupyterIpynb(language: KernelLanguage, cells: JupyterCell[]): Record<string, unknown> {
+export function toJupyterIpynb(language: KernelLanguage, cells: JupyterCell[], opts: { reactive?: boolean } = {}): Record<string, unknown> {
   const k = KERNELS[language];
   return {
     nbformat: 4,
@@ -101,7 +101,7 @@ export function toJupyterIpynb(language: KernelLanguage, cells: JupyterCell[]): 
     metadata: {
       kernelspec: { name: k.name, display_name: k.display_name, language: k.language },
       language_info: { name: language === 'python' ? 'python' : 'R', file_extension: k.file_extension },
-      studio: { format: 1 },
+      studio: { format: 1, ...(opts.reactive ? { reactive: true } : {}) },
     },
     cells: cells.map(c => c.kind === 'text'
       ? { cell_type: 'markdown', id: c.id, source: c.source, metadata: {} }
@@ -124,6 +124,9 @@ export function toJupyterIpynb(language: KernelLanguage, cells: JupyterCell[]): 
 }
 
 /** The notebook's language from its kernel (anything not R is Python). */
+/** Whether the notebook re-runs its cells by itself when a table they use changes. */
+export const reactiveOf = (nb: Record<string, any>): boolean => nb?.metadata?.studio?.reactive === true;
+
 export function languageOf(nb: Record<string, any>): KernelLanguage {
   const lang = String(nb?.metadata?.kernelspec?.language ?? nb?.metadata?.language_info?.name ?? '').toLowerCase();
   return lang === 'r' ? 'r' : 'python';

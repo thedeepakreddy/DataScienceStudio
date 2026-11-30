@@ -10,7 +10,7 @@ import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } 
 import { ORIGIN, activeCatalogName, getSyncState } from '../../engine/catalogSync';
 import { apiFetch } from '../../utils/api';
 import { runBrowserSql } from '../../utils/duckdbBrowser';
-import { checkReadOnly, chooseWhere, fromIpynb, newCell, staleReads, tablesIn, toCsv, toIpynb, type LocalTable, type NotebookCell } from '../../notebook/model';
+import { checkReadOnly, chooseWhere, fromIpynb, newCell, reactiveCells, staleReads, tablesIn, toCsv, toIpynb, type LocalTable, type NotebookCell } from '../../notebook/model';
 import Orb from '../Orb';
 import WhatChanged from './WhatChanged';
 import LineagePanel from './LineagePanel';
@@ -35,7 +35,9 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   const [catalog, setCatalog] = useState<CatalogDataset[] | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [notebooks, setNotebooks] = useState<StoredNotebookMeta[]>([]);
-  const [nb, setNb] = useState<{ id: string | null; name: string; revision: number; cells: NotebookCell[] }>({ id: null, name: 'Untitled notebook', revision: 0, cells: [] });
+  const [nb, setNb] = useState<{ id: string | null; name: string; revision: number; cells: NotebookCell[]; reactive?: boolean }>({ id: null, name: 'Untitled notebook', revision: 0, cells: [] });
+  /** Versions this notebook saved (name → version): never a reason to re-run its own cells. */
+  const [ownSaves, setOwnSaves] = useState<Record<string, number>>({});
   const [save, setSave] = useState<'saved' | 'saving' | 'unsaved' | 'conflict' | 'error'>('saved');
   const [columns, setColumns] = useState<Columns>({});
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -74,7 +76,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   // ---- open the latest notebook, or start one ----
   const openNotebook = async (id: string, _quiet = false) => {
     const got = await engine.notebooks.get(id);
-    setNb({ id: got.id, name: got.name, revision: got.revision, cells: fromIpynb(got.notebook) });
+    setNb({ id: got.id, name: got.name, revision: got.revision, cells: fromIpynb(got.notebook), reactive: (got.notebook as any)?.metadata?.studio?.reactive === true });
     setSave('saved');
     dirty.current = false;
   };
@@ -144,7 +146,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
       dirty.current = false;
       setSave('saving');
       try {
-        const doc = toIpynb(nb.cells);
+        const doc = toIpynb(nb.cells, { reactive: nb.reactive });
         const meta = nb.id
           ? await engine.notebooks.save(nb.id, nb.name, doc, nb.revision, NB_ORIGIN)
           : await engine.notebooks.create(nb.name, doc, NB_ORIGIN);
@@ -198,6 +200,26 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
       setRunning(r => ({ ...r, [cell.id]: false }));
     }
   };
+
+  // ---- reactive cells: re-run the cells that read a table changed elsewhere ----
+  const affected = useMemo(() => reactiveCells(nb.cells, heads, ownSaves).filter(c => !c.author || c.author.approved), [nb.cells, heads, ownSaves]);
+  const rerunAffected = async () => { for (const c of affected) await runCell(c); };
+  const autoTried = useRef<{ at: number[]; tried: Set<string> }>({ at: [], tried: new Set() });
+  useEffect(() => {
+    if (!nb.reactive || !affected.length || Object.values(running).some(Boolean)) return;
+    const key = affected.map(c => `${c.id}:${Object.keys(c.output?.read ?? {}).map(n => heads[n]).join(',')}`).join('|');
+    if (autoTried.current.tried.has(key)) return;
+    const t = setTimeout(() => {
+      const now = Date.now();
+      autoTried.current.at = autoTried.current.at.filter(x => now - x < 60_000);
+      if (autoTried.current.at.length >= 3) return;          // the tables keep changing: wait for the person
+      autoTried.current.at.push(now);
+      autoTried.current.tried.add(key);
+      void rerunAffected();
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nb.reactive, affected, running]);
 
   const runAll = async () => {
     for (const c of nb.cells) if (c.kind === 'sql' && (!c.author || c.author.approved)) await runCell(c);
@@ -255,6 +277,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
       r = await engine.catalog.query(body(now.head));
     }
     await refreshCatalog();
+    setOwnSaves(o => ({ ...o, [r.saved!.name]: r.saved!.version }));
     return r.saved!;
   };
 
@@ -354,6 +377,19 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
         {/* Cells */}
         <div className="flex-[999_1_560px] min-w-0 space-y-3.5">
           {showLineage && <LineagePanel origin={NB_ORIGIN} onClose={() => setShowLineage(false)} />}
+          {affected.length > 0 && !Object.values(running).some(Boolean) && (
+            <div role="status" className="rounded-2xl bg-orange/10 px-4 py-3 flex flex-wrap items-center gap-3 text-sm" data-agent="notebook-reactive">
+              <RefreshCw className="w-4 h-4 text-orange shrink-0" />
+              <span className="flex-1 min-w-[16rem] text-label">
+                {affected.length} cell{affected.length === 1 ? '' : 's'} read{affected.length === 1 ? 's' : ''} a table that changed elsewhere.
+              </span>
+              <button type="button" className={PRIMARY} data-agent="notebook-rerun-affected" onClick={() => void rerunAffected()}>Re-run {affected.length === 1 ? 'it' : 'them'}</button>
+              <label className="inline-flex items-center gap-1.5 text-[13px] text-label-2 cursor-pointer select-none">
+                <input type="checkbox" className="accent-[var(--blue)]" checked={!!nb.reactive} data-agent="notebook-reactive-auto"
+                  onChange={e => { const on = e.target.checked; dirty.current = true; setSave('unsaved'); setNb(n => ({ ...n, reactive: on })); }} /> Re-run automatically
+              </label>
+            </div>
+          )}
           {changes && changes.cell === null && (
             <WhatChanged name={changes.name} from={changes.from} to={changes.to} language="sql" onClose={() => setChanges(null)} />
           )}

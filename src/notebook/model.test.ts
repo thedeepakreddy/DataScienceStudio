@@ -66,3 +66,15 @@ describe('column types', () => {
     expect(['Utf8', 'Float64', 'Int64', 'Bool', 'Uint32', 'Date32<DAY>'].map(sqlType)).toEqual(['VARCHAR', 'DOUBLE', 'BIGINT', 'BOOLEAN', 'UINTEGER', 'DATE']);
   });
 });
+
+describe('reactive SQL cells', () => {
+  it('re-runs cells that read a table changed elsewhere, never because of its own saves or kept versions', async () => {
+    const { reactiveCells } = await import('./model');
+    const out = (read: Record<string, number>) => ({ columns: [], types: [], rows: [], truncated: false, read, ms: 1, where: 'cloud' as const, ranAt: '' });
+    const a = { ...newCell('sql', 'SELECT * FROM sales'), output: out({ sales: 2 }) };
+    const b = { ...newCell('sql', 'SELECT * FROM sales'), output: out({ sales: 2 }), pins: { sales: 2 } };
+    const c = { ...newCell('sql', 'SELECT * FROM regions'), output: out({ regions: 1 }) };
+    expect(reactiveCells([a, b, c], { sales: 3, regions: 1 }).map(x => x.id)).toEqual([a.id]);
+    expect(reactiveCells([a, b, c], { sales: 3, regions: 1 }, { sales: 3 })).toEqual([]);   // this notebook saved v3
+  });
+});

@@ -51,11 +51,11 @@ export function newCell(kind: CellKind, source = ''): NotebookCell {
 // ------------------------------------------------------------------ Jupyter format
 type IpynbCell = { cell_type: 'code' | 'markdown'; source: string | string[]; metadata?: Record<string, any>; outputs?: unknown[]; execution_count?: number | null; id?: string };
 
-export function toIpynb(cells: NotebookCell[]): Record<string, unknown> {
+export function toIpynb(cells: NotebookCell[], opts: { reactive?: boolean } = {}): Record<string, unknown> {
   return {
     nbformat: 4,
     nbformat_minor: 5,
-    metadata: { kernelspec: KERNEL, language_info: { name: 'sql' }, studio: { format: 1 } },
+    metadata: { kernelspec: KERNEL, language_info: { name: 'sql' }, studio: { format: 1, ...(opts.reactive ? { reactive: true } : {}) } },
     cells: cells.map(c => c.kind === 'text'
       ? { cell_type: 'markdown', id: c.id, source: c.source, metadata: {} }
       : {
@@ -125,6 +125,15 @@ export function chooseWhere(tables: string[], local: LocalTable | null, heads: R
 }
 
 export interface Staleness { name: string; from: number; to: number }
+
+/**
+ * Reactive SQL cells: the cells to run again because a table they read changed elsewhere.
+ * Versions this notebook saved itself (`own`, name → version) don't count, so a cell that
+ * reads the table another cell saves to never sets itself off.
+ */
+export function reactiveCells(cells: NotebookCell[], heads: Record<string, number>, own: Record<string, number> = {}): NotebookCell[] {
+  return cells.filter(c => c.kind === 'sql' && staleReads(c, heads).some(s => own[s.name] !== s.to));
+}
 
 /** Tables whose current version moved on since the cell read them (pinned tables never go stale). */
 export function staleReads(cell: NotebookCell, heads: Record<string, number>): Staleness[] {

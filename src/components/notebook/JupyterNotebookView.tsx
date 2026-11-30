@@ -13,7 +13,7 @@ import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } 
 import { ORIGIN, activeCatalogName } from '../../engine/catalogSync';
 import { apiFetch } from '../../utils/api';
 import {
-  KERNELS, cellsToReplay, errorText, fromJupyterIpynb, saveConflict, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi, toJupyterIpynb,
+  KERNELS, cellsToReplay, errorText, fromJupyterIpynb, reactiveOf, saveConflict, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi, toJupyterIpynb,
   type JupyterCell, type JupyterOutput, type KernelLanguage, type Staleness,
 } from '../../notebook/jupyter';
 import { KernelApiError, kernels } from '../../notebook/kernelClient';
@@ -22,6 +22,7 @@ import WhatChanged from './WhatChanged';
 import LineagePanel from './LineagePanel';
 import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
+import { changedElsewhere, dependentCells } from '../../notebook/reactive';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
 /** The notebook's own origin: its saves are announced to the studio like any other screen's. */
@@ -32,7 +33,7 @@ const KERNEL_KEY = 'studio.kernel.'; // sessionStorage: which kernel a notebook 
 type KernelState =
   | { state: 'none' } | { state: 'starting' } | { state: 'idle' | 'busy'; id: string }
   | { state: 'unavailable'; message: string; code?: string };
-type Nb = { id: string | null; name: string; revision: number; language: KernelLanguage; cells: JupyterCell[] };
+type Nb = { id: string | null; name: string; revision: number; language: KernelLanguage; cells: JupyterCell[]; reactive?: boolean };
 
 const untitled = (language: KernelLanguage, table: string | null): Nb =>
   ({ id: null, name: 'Untitled notebook', revision: 0, language, cells: starterCells(language, table) });
@@ -138,7 +139,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     const language = languageOf(got.notebook);
     // Set at once (not after the next render), so a run started right after opening uses this notebook.
     nbIdRef.current = got.id; revisionRef.current = got.revision; langRef.current = language;
-    setNb({ id: got.id, name: got.name, revision: got.revision, language, cells });
+    setNb({ id: got.id, name: got.name, revision: got.revision, language, cells, reactive: reactiveOf(got.notebook) });
     setSave('saved');
     dirty.current = false;
     if (quiet) return cells;
@@ -187,7 +188,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   };
 
   // ---- autosave (revision-checked: never overwrites a save made elsewhere) ----
-  const change = (fn: (cells: JupyterCell[]) => JupyterCell[], patch: Partial<Pick<Nb, 'name' | 'language'>> = {}) => {
+  const change = (fn: (cells: JupyterCell[]) => JupyterCell[], patch: Partial<Pick<Nb, 'name' | 'language' | 'reactive'>> = {}) => {
     dirty.current = true;
     setSave('unsaved');
     setNb(n => ({ ...n, ...patch, cells: fn(n.cells) }));
@@ -200,7 +201,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
       dirty.current = false;
       setSave('saving');
       try {
-        const doc = toJupyterIpynb(nb.language, nb.cells);
+        const doc = toJupyterIpynb(nb.language, nb.cells, { reactive: nb.reactive });
         const meta = nb.id
           ? await engine.notebooks.save(nb.id, nb.name, doc, nb.revision, NB_ORIGIN)
           : await engine.notebooks.create(nb.name, doc, NB_ORIGIN);
@@ -301,6 +302,36 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // ---- reactive cells: re-run the cells that use a table changed elsewhere ----
+  const elsewhere = useMemo(() => changedElsewhere(nb.cells, heads), [nb.cells, heads]);
+  const affected = useMemo(() => dependentCells(nb.cells, elsewhere.map(e => e.name), nb.language), [nb.cells, elsewhere, nb.language]);
+  const rerunAffected = async () => {
+    const k = kernelRef.current;
+    if (k.state === 'idle' || k.state === 'busy') return runMany(affected);
+    // A new kernel has none of the earlier variables: run from the top to the last affected cell.
+    const last = nb.cells.findIndex(c => c.id === affected[affected.length - 1]?.id);
+    return runMany(nb.cells.slice(0, last + 1));
+  };
+  const autoRuns = useRef<{ at: number[]; tried: Set<string> }>({ at: [], tried: new Set() });
+  useEffect(() => {
+    if (!nb.reactive || !elsewhere.length || !affected.length || running !== null || queue.length || kernel.state === 'unavailable' || kernel.state === 'starting') return;
+    const key = `${nb.id}:${elsewhere.map(e => `${e.name}@${e.to}`).join(',')}`;
+    if (autoRuns.current.tried.has(key)) return;            // tried once for this change: never loop on a failing cell
+    const t = setTimeout(() => {
+      const now = Date.now();
+      autoRuns.current.at = autoRuns.current.at.filter(x => now - x < 60_000);
+      if (autoRuns.current.at.length >= 3) {
+        setNotice('Automatic re-runs paused: the tables kept changing (three times in a minute). Use “Re-run them” when ready.');
+        return;
+      }
+      autoRuns.current.at.push(now);
+      autoRuns.current.tried.add(key);
+      void rerunAffected();
+    }, 800);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nb.reactive, nb.id, elsewhere, affected, running, queue.length, kernel.state]);
+
   const interrupt = async () => {
     stopAll.current = true;
     const cur = kernelRef.current;
@@ -366,7 +397,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
 
   // ---- Jupyter files in and out ----
   const download = () => {
-    const blob = new Blob([JSON.stringify(toJupyterIpynb(nb.language, nb.cells), null, 1)], { type: 'application/x-ipynb+json' });
+    const blob = new Blob([JSON.stringify(toJupyterIpynb(nb.language, nb.cells, { reactive: nb.reactive }), null, 1)], { type: 'application/x-ipynb+json' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = `${nb.name.replace(/[^\w .-]+/g, '').trim() || 'notebook'}.ipynb`;
@@ -407,6 +438,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   }
 
   const busy = running !== null || queue.length > 0;
+  const cellNo = (c: JupyterCell) => c.executionCount ?? nb.cells.indexOf(c) + 1;
   const live = kernel.state === 'idle' || kernel.state === 'busy';
 
   return (
@@ -532,6 +564,19 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
 
         <div className="flex-[999_1_560px] min-w-0 space-y-3.5">
           {showLineage && <LineagePanel origin={NB_ORIGIN} runNotebook={runNotebook} onClose={() => setShowLineage(false)} />}
+          {elsewhere.length > 0 && affected.length > 0 && !busy && (
+            <div role="status" className="rounded-2xl bg-orange/10 px-4 py-3 flex flex-wrap items-center gap-3 text-sm" data-agent="jupyter-reactive">
+              <RefreshCw className="w-4 h-4 text-orange shrink-0" />
+              <span className="flex-1 min-w-[16rem] text-label">
+                {elsewhere.map(e => `${e.name} v${e.from} → v${e.to}`).join(', ')} changed elsewhere. {affected.length} cell{affected.length === 1 ? '' : 's'} use{affected.length === 1 ? 's' : ''} it, directly or through {affected.length === 1 ? 'its' : 'their'} variables: {affected.map(c => `[${cellNo(c)}]`).join(' ')}.
+              </span>
+              <button type="button" className={PRIMARY} data-agent="jupyter-rerun-affected" onClick={() => void rerunAffected()}>Re-run them</button>
+              <label className="inline-flex items-center gap-1.5 text-[13px] text-label-2 cursor-pointer select-none">
+                <input type="checkbox" className="accent-[var(--blue)]" checked={!!nb.reactive} data-agent="jupyter-reactive-auto"
+                  onChange={e => change(cs => cs, { reactive: e.target.checked })} /> Re-run automatically
+              </label>
+            </div>
+          )}
           {changes && changes.cell === null && (
             <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
               onInsert={code => { change(cs => [newJupyterCell('code', code), ...cs]); setChanges(null); }} onClose={() => setChanges(null)} />
