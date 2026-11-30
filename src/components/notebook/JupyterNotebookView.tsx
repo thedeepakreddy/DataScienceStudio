@@ -6,7 +6,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Cpu, Download, FileUp, Play, Plus, RefreshCw, RotateCcw, Send, Square,
-  Table as TableIcon, Trash2, Wand2, X,
+  Table as TableIcon, Trash2, Wand2, Workflow, X,
 } from 'lucide-react';
 import type { Dataset } from '../../types';
 import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } from '../../engine/client';
@@ -19,6 +19,8 @@ import {
 import { KernelApiError, kernels } from '../../notebook/kernelClient';
 import Orb from '../Orb';
 import WhatChanged from './WhatChanged';
+import LineagePanel from './LineagePanel';
+import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
@@ -62,6 +64,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   const [askError, setAskError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
   /** "What changed" open for a table (below a cell, or at the top from the tables list). */
+  const [showLineage, setShowLineage] = useState(false);
   const [changes, setChanges] = useState<{ name: string; from: number | null; to?: number; cell: string | null } | null>(null);
   const dirty = useRef(false);
   // The kernel as of now (state updates land later), for the async run loop.
@@ -128,13 +131,17 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
 
   // ---- open the latest Python or R notebook, or start one ----
   /** Opens a notebook. `quiet`: the same notebook, saved elsewhere, reloaded in place (the kernel keeps running). */
-  const openNotebook = async (id: string, quiet = false) => {
+  const openNotebook = async (id: string, quiet = false): Promise<JupyterCell[]> => {
     if (!quiet) await stopKernel();
     const got = await engine.notebooks.get(id);
-    setNb({ id: got.id, name: got.name, revision: got.revision, language: languageOf(got.notebook), cells: fromJupyterIpynb(got.notebook) });
+    const cells = fromJupyterIpynb(got.notebook);
+    const language = languageOf(got.notebook);
+    // Set at once (not after the next render), so a run started right after opening uses this notebook.
+    nbIdRef.current = got.id; revisionRef.current = got.revision; langRef.current = language;
+    setNb({ id: got.id, name: got.name, revision: got.revision, language, cells });
     setSave('saved');
     dirty.current = false;
-    if (quiet) return;
+    if (quiet) return cells;
     // Reconnect to the kernel this notebook was using before a reload, if it's still running.
     const prev = ssGet(KERNEL_KEY + id);
     if (prev) {
@@ -142,12 +149,14 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
       if (alive) setKernel({ state: alive.status, id: alive.id });
       else forgetKernel(id);
     }
+    return cells;
   };
 
   // The open notebook, for events that arrive between renders.
   const nbIdRef = useRef<string | null>(null);
   const revisionRef = useRef(0);
-  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; });
+  const langRef = useRef<KernelLanguage>('python');
+  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; langRef.current = nb.language; });
   useLiveCatalog(() => void refreshCatalog(), {
     origin: NB_ORIGIN,
     onNotebookSaved: e => {
@@ -164,17 +173,6 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     dirty.current = true; // saved once something is in it
   };
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const list = (await engine.notebooks.list()).filter(n => n.language === 'python' || n.language === 'r');
-        setNotebooks(list);
-        if (list[0]) { await openNotebook(list[0].id); return; }
-      } catch { /* engine away: a local draft */ }
-      setNb(untitled('python', activeCatalogName()));
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const deleteNotebook = async () => {
     await stopKernel();
@@ -226,7 +224,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     setRunning(cell.id);
     setNotice(null);
     try {
-      const id = await ensureKernel(nb.language, nb.id);
+      const id = await ensureKernel(langRef.current, nbIdRef.current);
       setKernel({ state: 'busy', id });
       const r = await kernels.execute(id, cell.source, { notebook: nbIdRef.current, cell: cell.id });
       const now = kernelRef.current;
@@ -242,7 +240,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
       if (e.code === 'not_found' && !retried) {
         // The kernel stopped (idle, or the server restarted): start a fresh one and run again.
         setKernel({ state: 'none' });
-        forgetKernel(nb.id);
+        forgetKernel(nbIdRef.current);
         setNotice('The previous kernel had stopped, so a new one started. Variables from earlier cells are gone: run them again if this cell needs them.');
         return runCell(cell, true);
       }
@@ -255,18 +253,53 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     }
   };
 
-  const runMany = async (cells: JupyterCell[]) => {
+  /** Runs cells in order; true when every one ran without an error. */
+  const runMany = async (cells: JupyterCell[]): Promise<boolean> => {
     stopAll.current = false;
     const todo = cells.filter(c => c.kind === 'code' && (!c.author || c.author.approved));
     setQueue(todo.map(c => c.id));
+    let all = true;
     for (const c of todo) {
-      if (stopAll.current) break;
+      if (stopAll.current) { all = false; break; }
       const ok = await runCell(c);
       setQueue(q => q.filter(x => x !== c.id));
-      if (!ok) break; // as in Jupyter: stop at the first error
+      if (!ok) { all = false; break; } // as in Jupyter: stop at the first error
     }
     setQueue([]);
+    return all;
   };
+
+  /** Opens a stored notebook and runs it top to bottom (Lineage's "Update all downstream"). */
+  const runNotebook = async (id: string): Promise<boolean> => runMany(await openNotebook(id));
+
+  /** "Open this notebook" from elsewhere (Lineage, the studio): open it, then run it or show the cell. */
+  const handleOpenRequest = async (): Promise<boolean> => {
+    const req = takeOpenRequest('jupyter');
+    if (!req) return false;
+    const cells = await openNotebook(req.id);
+    if (req.runAll) void runMany(cells);
+    else if (req.cell) setTimeout(() => document.getElementById(`code-${req.cell}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+    return true;
+  };
+  useEffect(() => {
+    const on = () => { void handleOpenRequest(); };
+    window.addEventListener(OPEN_NOTEBOOK_EVENT, on);
+    return () => window.removeEventListener(OPEN_NOTEBOOK_EVENT, on);
+  });
+
+  // Open the latest notebook (or the one asked for), or start one.
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = (await engine.notebooks.list()).filter(n => n.language === 'python' || n.language === 'r');
+        setNotebooks(list);
+        if (await handleOpenRequest()) return;
+        if (list[0]) { await openNotebook(list[0].id); return; }
+      } catch { /* engine away: a local draft */ }
+      setNb(untitled('python', activeCatalogName()));
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const interrupt = async () => {
     stopAll.current = true;
@@ -431,6 +464,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
         <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-add-text" onClick={() => change(cs => [...cs, newJupyterCell('text')])}><Plus className="w-3.5 h-3.5" /> Text</button>
         <span className="flex-1" />
         {busy && <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-interrupt" onClick={() => void interrupt()}><Square className="w-3.5 h-3.5 fill-current" /> Stop</button>}
+        <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-lineage" aria-pressed={showLineage} onClick={() => setShowLineage(v => !v)}><Workflow className="w-3.5 h-3.5" /> Lineage</button>
         <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-restart" onClick={() => void restart()} disabled={!live}><RotateCcw className="w-3.5 h-3.5" /> Restart</button>
         <button type="button" className={PRIMARY} data-agent="jupyter-run-all" onClick={() => void runMany(nb.cells)} disabled={busy}><Play className="w-3.5 h-3.5 fill-current" /> Run all</button>
       </div>
@@ -497,6 +531,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
         </aside>
 
         <div className="flex-[999_1_560px] min-w-0 space-y-3.5">
+          {showLineage && <LineagePanel origin={NB_ORIGIN} runNotebook={runNotebook} onClose={() => setShowLineage(false)} />}
           {changes && changes.cell === null && (
             <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
               onInsert={code => { change(cs => [newJupyterCell('code', code), ...cs]); setChanges(null); }} onClose={() => setChanges(null)} />

@@ -6,8 +6,10 @@
 import React, { useContext, useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AlertTriangle, RefreshCw, X } from 'lucide-react';
-import { engine, type CatalogVersion } from '../engine/client';
-import { acknowledge, expectRemoteVersion, getSyncState, onRemoteChange, onSyncState, type RemoteChange, type SyncState } from '../engine/catalogSync';
+import { engine, type CatalogLineage, type CatalogVersion } from '../engine/client';
+import { ORIGIN, acknowledge, activeCatalogName, expectRemoteVersion, getSyncState, onRemoteChange, onSyncState, type RemoteChange, type SyncState } from '../engine/catalogSync';
+import { onCatalogEvents } from '../engine/live';
+import { requestOpenNotebook } from '../notebook/navigation';
 import { StudioDataContext, loadEngineDataset } from './engine/UseEngineDataset';
 import Orb from './Orb';
 
@@ -29,6 +31,35 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
   const [error, setError] = useState<string | null>(null);
   const [auto, setAuto] = useState(readAuto);
   const [loaded, setLoaded] = useState<RemoteChange | null>(null);
+  // Lineage: the table on screen was made from others that have changed since.
+  const [behind, setBehind] = useState<CatalogLineage['tables'][number] | null>(null);
+  const [updating, setUpdating] = useState(false);
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | null = null;
+    const check = () => {
+      if (t) clearTimeout(t);
+      t = setTimeout(async () => {
+        const name = activeCatalogName();
+        if (!name) { setBehind(null); return; }
+        try {
+          const lin = await engine.catalog.lineage();
+          const mine = lin.tables.find(x => x.name === name);
+          setBehind(mine && mine.outOfDate ? mine : null);
+        } catch { /* engine away: nothing to say */ }
+      }, 400);
+    };
+    const offEvents = onCatalogEvents(events => { if (events.some(e => e.kind.startsWith('dataset.'))) check(); });
+    const offSync = onSyncState(s => { if (s.state === 'synced') check(); });
+    return () => { if (t) clearTimeout(t); offEvents(); offSync(); };
+  }, []);
+  const updateBehind = async () => {
+    if (!behind) return;
+    if (!behind.refreshable) { if (behind.notebook) requestOpenNotebook({ id: behind.notebook, kind: 'jupyter', runAll: true }); return; }
+    setUpdating(true); setError(null);
+    try { await engine.catalog.refresh(behind.name, { base: behind.head, origin: `${ORIGIN}-lineage` }); setBehind(null); }
+    catch (err) { setError((err as Error).message); }
+    finally { setUpdating(false); }
+  };
 
   useEffect(() => onRemoteChange(setRemote), []);
   useEffect(() => onSyncState(setSync), []);
@@ -77,6 +108,27 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
       Always load automatically
     </label>
   );
+
+  if (behind && !remote && !conflict && !loaded) {
+    const changed = behind.staleInputs.map(x => `${x.name} v${x.used} → v${x.now}`).concat(behind.upstreamOutOfDate.map(n => `${n} (out of date itself)`));
+    return (
+      <div role="status" className="mx-auto max-w-[1400px] px-4 sm:px-6 pt-4">
+        <div className="rounded-2xl px-4 py-3 flex flex-wrap items-center gap-3 text-sm bg-orange/10">
+          <AlertTriangle className="w-4 h-4 text-orange shrink-0" />
+          <span className="text-label flex-1 min-w-[14rem]">
+            <b>{behind.name}</b> was made from tables that have changed since: {changed.join(', ')}.
+          </span>
+          {(behind.refreshable || behind.notebook) && (
+            <button type="button" className="btn btn-sm btn-primary" onClick={() => void updateBehind()} disabled={updating} aria-busy={updating} data-agent="sync-update-from-inputs">
+              {updating ? <><Orb state="working" onAccent label="Updating" /> Updating…</> : behind.refreshable ? 'Update' : 'Open its notebook'}
+            </button>
+          )}
+          <button type="button" className="btn btn-icon w-8 h-8" aria-label="Not now" onClick={() => setBehind(null)}><X className="w-4 h-4" /></button>
+          {error && <p className="w-full text-xs text-red">{error}</p>}
+        </div>
+      </div>
+    );
+  }
 
   if (loaded && !remote && !conflict) {
     return (

@@ -63,6 +63,7 @@ import AgentCursorLayer from './components/AgentCursorLayer';
 import SwarmTakeover from './components/SwarmTakeover';
 import { useSwarm } from './swarm/useSwarm';
 import { OPEN_STEP_EVENT, RUN_LOGGED_EVENT } from './swarm/interaction';
+import { OPEN_NOTEBOOK_EVENT, type OpenNotebookRequest } from './notebook/navigation';
 import { runSandboxedDatasetJs } from './utils/sandbox';
 import { datasetFromRecords } from './utils/csvParser';
 import type { RuntimePort } from './swarm/runtime';
@@ -236,9 +237,21 @@ export default function App() {
   const [accountOpen, setAccountOpen] = useState(false);
   // The notebooks (switches beside the step bar) open in place of the step content; the
   // steps stay mounted underneath, and each notebook stays mounted once opened.
-  const [notebook, setNotebook] = useState<'jupyter' | 'sql' | null>(null);
+  const [notebook, setNotebookState] = useState<'jupyter' | 'sql' | null>(null);
   const [notebooksVisited, setNotebooksVisited] = useState<{ jupyter?: boolean; sql?: boolean }>({});
-  useEffect(() => { if (notebook) setNotebooksVisited(v => (v[notebook] ? v : { ...v, [notebook]: true })); }, [notebook]);
+  /** Shows a notebook (or the steps, with null); a notebook stays mounted once opened, so its kernel and work survive. */
+  const setNotebook = useCallback((kind: 'jupyter' | 'sql' | null) => {
+    setNotebookState(kind);
+    if (kind) setNotebooksVisited(v => (v[kind] ? v : { ...v, [kind]: true }));
+  }, []);
+  // Lineage and other screens can open a notebook, or a step (which leaves the notebooks).
+  useEffect(() => {
+    const onNotebook = (e: Event) => { const kind = (e as CustomEvent<OpenNotebookRequest>).detail?.kind; if (kind) setNotebook(kind); };
+    const onStep = () => setNotebook(null);
+    window.addEventListener(OPEN_NOTEBOOK_EVENT, onNotebook);
+    window.addEventListener(OPEN_STEP_EVENT, onStep);
+    return () => { window.removeEventListener(OPEN_NOTEBOOK_EVENT, onNotebook); window.removeEventListener(OPEN_STEP_EVENT, onStep); };
+  }, [setNotebook]);
   const [signInProblem, setSignInProblem] = useState<string | null>(() => describeSignInProblem(new URLSearchParams(window.location.search).get('signin')));
   useEffect(() => {
     void fetchSession().then(setSession);

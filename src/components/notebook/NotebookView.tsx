@@ -4,7 +4,7 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Database, Download, Lock, Play, Plus, RefreshCw, Send, Table as TableIcon, Trash2, Wand2, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Database, Download, Lock, Play, Plus, RefreshCw, Send, Table as TableIcon, Trash2, Wand2, Workflow, X } from 'lucide-react';
 import type { Dataset } from '../../types';
 import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } from '../../engine/client';
 import { ORIGIN, activeCatalogName, getSyncState } from '../../engine/catalogSync';
@@ -13,6 +13,8 @@ import { runBrowserSql } from '../../utils/duckdbBrowser';
 import { checkReadOnly, chooseWhere, fromIpynb, newCell, staleReads, tablesIn, toCsv, toIpynb, type LocalTable, type NotebookCell } from '../../notebook/model';
 import Orb from '../Orb';
 import WhatChanged from './WhatChanged';
+import LineagePanel from './LineagePanel';
+import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
@@ -43,6 +45,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   const [askError, setAskError] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [showLineage, setShowLineage] = useState(false);
   const [changes, setChanges] = useState<{ name: string; from: number | null; to?: number; cell: string | null } | null>(null);
   const dirty = useRef(false);
 
@@ -80,6 +83,33 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   const nbIdRef = useRef<string | null>(null);
   const revisionRef = useRef(0);
   useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; });
+  /** "Open this notebook" from elsewhere (Lineage, the studio): open it and show the cell. */
+  const handleOpenRequest = async (): Promise<boolean> => {
+    const req = takeOpenRequest('sql');
+    if (!req) return false;
+    await openNotebook(req.id);
+    if (req.cell) setTimeout(() => document.getElementById(`sql-${req.cell}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 300);
+    return true;
+  };
+  useEffect(() => {
+    const on = () => { void handleOpenRequest(); };
+    window.addEventListener(OPEN_NOTEBOOK_EVENT, on);
+    return () => window.removeEventListener(OPEN_NOTEBOOK_EVENT, on);
+  });
+
+  // Open the latest notebook (or the one asked for), or start one.
+  useEffect(() => {
+    (async () => {
+      try {
+        const list = (await engine.notebooks.list()).filter(n => (n.language ?? 'sql') === 'sql');
+        setNotebooks(list);
+        if (await handleOpenRequest()) return;
+        if (list[0]) { await openNotebook(list[0].id); return; }
+      } catch { /* engine away: start a local draft */ }
+      const first = activeCatalogName();
+      setNb({ id: null, name: 'Untitled notebook', revision: 0, cells: [newCell('sql', first ? `SELECT *\nFROM ${first}\nLIMIT 100` : '')] });
+    })();
+  }, []);
   useLiveCatalog(() => void refreshCatalog(), {
     origin: NB_ORIGIN,
     onNotebookSaved: e => {
@@ -89,17 +119,6 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
     },
   });
 
-  useEffect(() => {
-    (async () => {
-      try {
-        const list = (await engine.notebooks.list()).filter(n => (n.language ?? 'sql') === 'sql');
-        setNotebooks(list);
-        if (list[0]) { await openNotebook(list[0].id); return; }
-      } catch { /* engine away: start a local draft */ }
-      const first = activeCatalogName();
-      setNb({ id: null, name: 'Untitled notebook', revision: 0, cells: [newCell('sql', first ? `SELECT *\nFROM ${first}\nLIMIT 100` : '')] });
-    })();
-  }, []);
 
 
   const deleteNotebook = async () => {
@@ -265,6 +284,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
             : <button type="button" className="btn btn-icon w-[30px] h-[30px]" aria-label="Delete this notebook" onClick={() => setConfirmDelete(true)}><Trash2 className="w-4 h-4" /></button>}
           <button type="button" className="btn btn-sm btn-secondary" data-agent="notebook-add-sql" onClick={() => change(cs => [...cs, newCell('sql')])}><Plus className="w-3.5 h-3.5" /> SQL</button>
           <button type="button" className="btn btn-sm btn-secondary" data-agent="notebook-add-text" onClick={() => change(cs => [...cs, newCell('text')])}><Plus className="w-3.5 h-3.5" /> Text</button>
+          <button type="button" className="btn btn-sm btn-secondary" data-agent="notebook-lineage-open" aria-pressed={showLineage} onClick={() => setShowLineage(v => !v)}><Workflow className="w-3.5 h-3.5" /> Lineage</button>
           <button type="button" className={PRIMARY} data-agent="notebook-run-all" onClick={() => void runAll()}><Play className="w-3.5 h-3.5 fill-current" /> Run all</button>
         </div>
       </div>
@@ -316,6 +336,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
 
         {/* Cells */}
         <div className="flex-[999_1_560px] min-w-0 space-y-3.5">
+          {showLineage && <LineagePanel origin={NB_ORIGIN} onClose={() => setShowLineage(false)} />}
           {changes && changes.cell === null && (
             <WhatChanged name={changes.name} from={changes.from} to={changes.to} language="sql" onClose={() => setChanges(null)} />
           )}

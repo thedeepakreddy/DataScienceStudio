@@ -12,7 +12,7 @@ import { fallbackPollMs, onCatalogEvents, onLive } from '../engine/live';
  * anywhere in the workspace (over the live channel), when the tab is shown again, and as a
  * slow safety check by itself. `onNotebookSaved` hears about notebooks saved elsewhere.
  */
-export function useLiveCatalog(refresh: () => void, opts: { origin?: string; onNotebookSaved?: (e: CatalogEvent) => void } = {}) {
+export function useLiveCatalog(refresh: () => void, opts: { origin?: string; onNotebookSaved?: (e: CatalogEvent) => void; alsoOn?: string[] } = {}) {
   const latest = useRef({ refresh, ...opts });
   useEffect(() => { latest.current = { refresh, ...opts }; });
 
@@ -26,7 +26,8 @@ export function useLiveCatalog(refresh: () => void, opts: { origin?: string; onN
     };
     loop();
     const offEvents = onCatalogEvents(events => {
-      if (events.some(e => e.kind.startsWith('dataset.') || e.kind === 'run.finished')) soon();
+      const also = latest.current.alsoOn ?? [];
+      if (events.some(e => e.kind.startsWith('dataset.') || e.kind === 'run.finished' || also.includes(e.kind))) soon();
       for (const e of events) {
         if (e.kind === 'notebook.saved' && e.origin !== latest.current.origin) latest.current.onNotebookSaved?.(e);
       }

@@ -203,6 +203,20 @@ export interface CatalogHistory {
   undone: CatalogVersion[];
   complete: boolean;
 }
+/** What each table was made from, and what is out of date. */
+export interface CatalogLineage {
+  seq: number;
+  /** Tables, inputs first: the order to update them in. */
+  order: string[];
+  tables: Array<{
+    name: string; head: number; label?: string; surface?: CatalogSurface; actor?: string | null; codeLanguage?: 'sql' | 'python' | 'r' | null;
+    inputs: Record<string, number>; staleInputs: Array<{ name: string; used: number; now: number }>; upstreamOutOfDate: string[];
+    outOfDate: boolean; notebook: string | null; cell: string | null; refreshable: boolean;
+  }>;
+  models: Array<{ id: string; name?: string | null; version?: number | null; stage?: string; table: string; trainedOn: number; now: number; outOfDate: boolean }>;
+  notebooks: Array<{ id: string; name: string; language: 'sql' | 'python' | 'r'; reads: string[]; outOfDateCells: number; cells: string[] }>;
+  outOfDate: string[];
+}
 export type CatalogSurface = 'studio' | 'notebook' | 'agent' | 'api' | 'schedule';
 /** A named dataset: every version, and which one is current (head). */
 export interface CatalogDataset {
@@ -421,6 +435,8 @@ export const CLIENT_ROUTES = {
   'catalog.dataset': 'GET /v2/catalog/datasets/{name}',
   'catalog.downloadUrl': 'GET /v2/catalog/datasets/{name}/data',
   'catalog.history': 'GET /v2/catalog/datasets/{name}/history',
+  'catalog.lineage': 'GET /v2/catalog/lineage',
+  'catalog.refresh': 'POST /v2/catalog/datasets/{name}/refresh',
   'catalog.addVersion': 'POST /v2/catalog/datasets/{name}/versions',
   'catalog.setHead': 'POST /v2/catalog/datasets/{name}/head',
   'catalog.changes': 'GET /v2/catalog/changes',
@@ -606,6 +622,11 @@ export function createEngineClient(options: EngineClientOptions = {}) {
       /** What changed from version `from` to `to` (default: the current one), with each step's code. */
       history: (name: string, from?: number | null, to?: number) =>
         call<CatalogHistory>('GET', `/catalog/datasets/${enc(name)}/history${query({ from: from ?? undefined, to })}`),
+      /** What every table was made from, and what is out of date (tables, models, notebook cells). */
+      lineage: () => call<CatalogLineage>('GET', '/catalog/lineage'),
+      /** Makes a SQL-made table again from the latest versions of its inputs. */
+      refresh: (name: string, body: { base?: number; origin?: string } = {}) =>
+        call<{ name: string; version: number; datasetId: string; rows?: number; read: Record<string, number>; label: string }>('POST', `/catalog/datasets/${enc(name)}/refresh`, body),
       /** A link that downloads a whole table (the latest version, or the one named) as CSV or Parquet. */
       downloadUrl: (name: string, opts: { version?: number; format?: 'csv' | 'parquet' } = {}) =>
         `${base}/catalog/datasets/${enc(name)}/data${query({ version: opts.version, format: opts.format ?? 'csv' })}`,
