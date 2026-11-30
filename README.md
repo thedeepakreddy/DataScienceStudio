@@ -17,7 +17,7 @@
 - [Your work is saved, versioned and reproducible](#your-work-is-saved-versioned-and-reproducible)
 - [Beginner and Expert modes](#beginner-and-expert-modes)
 - [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
-- [Notebook (SQL and text cells)](#notebook-sql-and-text-cells)
+- [Notebooks: Jupyter (Python and R) and SQL](#notebooks-jupyter-python-and-r-and-sql)
 - [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
 - [Accounts, privacy and security](#accounts-privacy-and-security)
 - [Architecture](#architecture)
@@ -80,7 +80,7 @@ A typical project moves between several tools, exporting and re-importing the da
 
 **Do it yourself, or let the agents automate it.** Every step has its own controls: you write the SQL, pick the test, choose the model and drag the charts. Or describe the goal in the **Ask AI** chat and the agent team runs the same steps on your page, checks the results, and can be undone in one click. Work you repeat can be saved as a pipeline and scheduled (Model → Automate).
 
-The studio doesn't try to be a full database client or a general-purpose notebook: SQL here is read-only and works on your imported data, and custom code runs as sandboxed JavaScript transforms. When you need Python, export the script or notebook.
+The studio doesn't try to be a full database client: SQL here is read-only and works on your project's tables. When you want code, the **Jupyter Notebook** runs Python or R on the same tables, and what it saves is back in the studio at once (see [Notebooks](#notebooks-jupyter-python-and-r-and-sql)).
 
 ---
 
@@ -280,19 +280,33 @@ The agents work in both.
 
 ---
 
-## Notebook (SQL and text cells)
+## Notebooks: Jupyter (Python and R) and SQL
 
-The **Notebook** button in the toolbar opens a notebook that works on the same, current data as every step, usable from any step:
+Two switches at the right end of the step bar, **Jupyter Notebook** and **SQL Notebook**, open the notebooks from any step; a step button brings you back to where you were. Both work on the same, current tables as the studio and the agents, so you can do the whole job in a notebook, in the steps, or both.
+
+### Jupyter Notebook (Python or R)
+
+- **Real Jupyter kernels in the cloud.** Each notebook is Python 3 or R, run by ipykernel or IRkernel on the notebook kernel service (`kernel_service/`), with pandas, NumPy, SciPy, statsmodels, scikit-learn, LightGBM, matplotlib, seaborn and plotly, or dplyr, tidyr, readr, data.table and ggplot2. Variables carry from cell to cell; **Run all** stops at the first error; **Stop** interrupts a cell and **Restart** clears the kernel.
+- **The project's tables, by name.** `studio.table("sales")` (R: `studio::table("sales")`) loads the latest version, or `version=4`; `studio.sql("SELECT …")` runs read-only DuckDB SQL over every table; `studio.tables()` lists them. **Insert** in the side panel writes the line for you.
+- **Saves are versions the studio sees at once.** `studio.save(df, "sales", "Removed test rows")` saves a new version. It builds on the version the notebook read, and if someone changed the table since, it is refused (with `force=True` to replace on purpose). The studio, the SQL Notebook and the agents see it straight away.
+- **The engine's analyses from code.** `studio.run("ml.automl", table="sales", target="churned")` runs any of the 66 analyses and returns its full result.
+- **Cells know their data.** Each cell shows which table versions it used and saved, and says when one moved on since it ran (*Re-run on the latest*).
+- **Outputs:** text, tables (pandas and R data frames), charts (PNG), and HTML in a sandboxed frame that can't reach the studio or its cookies.
+- **The agents write and fix code.** Ask in plain English and the Data Scientist writes a cell, which runs only after you approve it. A failed cell offers **Fix it**, shown before and after. The AI writes code; every number comes from running it.
+- **Jupyter files.** Notebooks are saved on the engine as real `.ipynb` files with their outputs (revision-checked, so two people can't overwrite each other). **Download** gives the `.ipynb` file to open in Jupyter, and you can open any `.ipynb` from your computer.
+- **Isolation.** Every kernel runs as its own unprivileged user with a memory cap, a time limit per cell (10 minutes by default) and its own folder, and holds a short-lived key that opens only its own workspace on the engine: never the engine's token, never another workspace. A workspace runs at most two kernels at once; an idle kernel stops after 30 minutes.
+
+### SQL Notebook
 
 - **Every table in the project, by name.** `SELECT … FROM customer_churn JOIN segments …`: each dataset in the project is a table, always at its latest version (or a version you keep on purpose). The side panel lists the tables, their versions and columns.
 - **Small data in the browser, large data in the cloud.** A query that only reads the data the studio already holds runs in your browser with DuckDB (WebAssembly, loaded from the studio's own server on first use); anything else runs on the engine with the same SQL. Each cell says where it ran and which version of each table it read.
 - **Read-only, and safe.** One `SELECT` (or `WITH … SELECT`) per cell; no writes, files or extensions.
 - **Save as dataset.** Saves the full result as a new version of a table (an existing name builds on its latest version; nothing is overwritten). It appears in the studio straight away, which offers to load it.
 - **Stale cells.** When the studio, an agent or another notebook changes a table a cell read, the cell says so: *Re-run on the latest* or *Keep v4*.
-- **The agents write and fix SQL.** Ask in plain English and the SQL Analyst writes a cell, which runs only after you approve it. A failed cell offers **Fix it**: the change is shown before and after, applied only if you choose (at most three tries). The AI writes SQL; every number comes from running it.
-- **Saved on the engine** in Jupyter (`.ipynb`) format, per workspace, with revision checks so two people can't overwrite each other's work.
+- **The agents write and fix SQL.** Ask in plain English and the SQL Analyst writes a cell, which runs only after you approve it. **Fix it** works as in the Jupyter Notebook (at most three tries).
+- **Saved on the engine** in Jupyter (`.ipynb`) format, per workspace, with revision checks.
 
-Explore's SQL box and the agents' SQL use the same DuckDB SQL. Python and R cells come next (see the notebook plan).
+Explore's SQL box and the agents' SQL use the same DuckDB SQL.
 
 ---
 
@@ -357,6 +371,12 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 │  Classic: /train /predict /eda /forecast /stats/* /monitor/drift        │
 │  scikit-learn · XGBoost · LightGBM · CatBoost · statsmodels · SciPy ·   │
 │  SHAP · Optuna · DuckDB · pandas · NumPy · sentence-transformers        │
+└───────────────▲─────────────────────────────────────────────────────────┘
+                │ workspace key (one workspace, short-lived)
+┌───────────────┴──────── Notebook kernels (kernel_service/) ─────────────┐
+│  Python (ipykernel) and R (IRkernel), one unprivileged user, memory cap │
+│  and folder per kernel; `studio` helper for tables, SQL, saves and runs │
+│  Only the studio's server calls it (/api/kernel/*, X-Kernel-Token)      │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -377,7 +397,7 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 | Compute service | Python 3.13, FastAPI, scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels, SciPy, SHAP, Optuna, DuckDB, pandas, NumPy; deployed on Google Cloud Run |
 | Reports | jsPDF, html-to-image (charts in the PDF), generated Jupyter notebooks |
 | Testing | Vitest (frontend), pytest (ML service) |
-| CI | GitHub Actions: typecheck, unit tests, ESLint, build, ruff, pytest |
+| CI | GitHub Actions: typecheck, unit tests, ESLint, build, ruff, pytest, notebook kernels (Python and R) |
 | Containers | Docker, docker-compose |
 
 ---
@@ -386,8 +406,9 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 
 | Suite | What it covers |
 |---|---|
-| **Vitest (~210 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, and the agent swarm (described below) |
-| **pytest (~190 tests)** | Real metric ranges, EDA cross-checked against independent pandas computation, statistics against reference values (Cohen's tables, SciPy, scikit-learn, pingouin), forecast backtests, same-seed reproducibility, agent functions |
+| **Vitest (~280 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, the notebooks' models (Jupyter format, stale cells), and the agent swarm (described below) |
+| **pytest (~220 tests)** | Real metric ranges, EDA cross-checked against independent pandas computation, statistics against reference values (Cohen's tables, SciPy, scikit-learn, pingouin), forecast backtests, same-seed reproducibility, agent functions, workspaces and workspace keys |
+| **Kernel tests** | Real Python and R kernels against a real engine: reading and saving versions, refused stale saves, engine analyses from code, timeouts, limits, and that a kernel can't reach another workspace |
 
 The Vitest suite checks the agent swarm in detail:
 - the planner, runtime, approvals, reviews and self-healing,
@@ -436,6 +457,18 @@ Start the studio in another:
 npm run dev        # http://localhost:3000
 ```
 
+For the Jupyter Notebook (Python and R), start the kernel service in a third terminal, with a key shared with the engine (start the engine with the same `ENGINE_WORKSPACE_KEY`):
+
+```bash
+export ENGINE_WORKSPACE_KEY=$(openssl rand -hex 32) KERNEL_TOKEN=dev-kernel-token
+cd kernel_service
+pip install -r requirements.txt          # R kernels also need R and IRkernel (see kernel_service/Dockerfile)
+ENGINE_URL=http://127.0.0.1:8000 uvicorn app:app --port 8090
+# and start the studio with: KERNEL_SERVICE_URL=http://127.0.0.1:8090 KERNEL_TOKEN=dev-kernel-token npm run dev
+```
+
+Without it, everything else works and the Jupyter Notebook says that Python and R aren't set up.
+
 The server finds the ML service in this order:
 1. `ML_SERVICE_URL`, if set.
 2. Otherwise a service on `127.0.0.1:8000`.
@@ -447,7 +480,7 @@ The server finds the ML service in this order:
 GEMINI_API_KEY=your_gemini_api_key docker compose up --build
 ```
 
-The studio is at `http://localhost:3000` and the ML service at `http://localhost:8000`. The containers talk to each other through `ML_SERVICE_URL=http://ml-service:8000`.
+The studio is at `http://localhost:3000` and the ML service at `http://localhost:8000`. The containers talk to each other through `ML_SERVICE_URL=http://ml-service:8000`. For Python and R notebooks, also pass `ENGINE_WORKSPACE_KEY` and `KERNEL_TOKEN` (each `openssl rand -hex 32`); the `kernels` container then runs them.
 
 ---
 
@@ -458,8 +491,11 @@ The studio and the engine both run on Google Cloud Run, in the same project and 
 ```bash
 git clone https://github.com/thedeepakreddy/DataScienceStudio.git && cd DataScienceStudio
 SKIP_RENDER=1 PROJECT_ID=<your-project> bash scripts/deploy_engine_cloudrun.sh   # the engine
+PROJECT_ID=<your-project> bash scripts/deploy_kernels_cloudrun.sh                 # Python and R notebooks (optional)
 PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh                  # the studio
 ```
+
+`deploy_kernels_cloudrun.sh` deploys `kernel_service/` as `askdeepakai-kernels` (one instance, 8 GB, up to three kernels at once; `KERNEL_MAX_TOTAL` and `MEMORY` change that), generates its token and the shared workspace key in Secret Manager, and gives the engine the key. The studio script then connects to it on its own (`KERNEL_SERVICE_URL`, `KERNEL_TOKEN`). Skip it and the SQL Notebook and everything else still work.
 
 `deploy_studio_cloudrun.sh` builds the root `Dockerfile` with Cloud Build and deploys it as the `askdeepakai-studio` service. It:
 
@@ -516,6 +552,8 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── utils/                Parsers, SQL safety, statistics helpers, storage, AI key
 │   └── index.css             Tailwind v4 theme, agent colours, animations
 ├── mlops_service/            Python FastAPI engine (engine/capabilities/*) + pytest suite
+├── kernel_service/           Notebook kernels (Python and R), the `studio` helper for
+│                             Python and R, sandboxed launcher, tests
 ├── docs/
 │   ├── SWARM.md              How the agent team works; how to add a feature for agents
 │   ├── ENGINE_CAPABILITIES.md  Every engine analysis and its parameters (generated)
@@ -538,6 +576,7 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 - **Free hosting:** the ML service sleeps when idle and has little memory, so very large datasets or training many models at once can be slow.
 - **Database and API imports** are copies taken when you import; to refresh them, re-import (Model → Automate can re-import on a schedule for public sources).
 - **Tableau and Power BI imports rebuild the essentials, not a pixel copy:** formatting, maps, parameters, table calculations, level-of-detail expressions and complex DAX aren't carried over, and old `.tde` extracts and live connections can't be read. The conversion report says exactly what came across.
+- **Notebook kernels run on one server.** Kernels live in the kernel service's single instance (three at once by default, two per workspace), and stop when idle or when the service restarts; a cell can then be run again on a fresh kernel. Code in a kernel can reach the internet (to install a package, for example), but only its own workspace on the engine. Serving many people at once needs a kernel per container (see [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md)).
 - **AI features need an AI key:** ARC first (the owner's `ARC_API_KEY` or your own ARC key), with a Gemini key as the backup. Everything else works without one.
 
 ---
@@ -548,6 +587,7 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 - [`docs/ENGINE_CAPABILITIES.md`](docs/ENGINE_CAPABILITIES.md): all 65 engine analyses with their parameters.
 - [`docs/STUDIO_AUDIT.md`](docs/STUDIO_AUDIT.md): what was audited, removed and rebuilt, phase by phase.
 - [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md): workspaces, single sign-on, security settings and enterprise readiness.
+- [`kernel_service/README.md`](kernel_service/README.md): the notebook kernels, the `studio` helper for Python and R, and how kernels are kept apart.
 - [`CASE_STUDY.md`](CASE_STUDY.md): what was hard to build.
 
 <details>

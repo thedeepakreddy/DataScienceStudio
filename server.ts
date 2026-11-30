@@ -1451,6 +1451,67 @@ Return strict JSON with exactly this structure:
   }
 });
 
+// Code assistant for the Jupyter Notebook (Python and R): writes a cell from a request, or
+// fixes one that failed. It writes code only; the numbers come from running it in the kernel.
+app.post('/api/code-assistant', async (req, res) => {
+  const { language, question, tables, context, fix } = req.body || {};
+  if (language !== 'python' && language !== 'r') return res.status(400).json({ error: 'language must be python or r.' });
+  if (!aiKeyAvailable()) {
+    return res.status(503).json({ error: 'Writing code needs an AI key. Add one under your account (AI keys), or write the cell yourself.' });
+  }
+  const lib = language === 'python'
+    ? `Python 3 with pandas, numpy, scipy, statsmodels, scikit-learn, lightgbm, matplotlib, seaborn and plotly. The project's data comes from the \`studio\` module (already importable):
+  import studio
+  df = studio.table("name")                 # a table as a pandas DataFrame (latest version; version=N for an older one)
+  studio.tables()                           # every table with its current version
+  studio.sql("SELECT ... FROM name")        # read-only DuckDB SQL over the tables, as a DataFrame
+  studio.save(df, "name", "what changed")   # saves a new version that the studio sees at once
+  studio.run("capability", table="name", **params)  # runs one of the engine's analyses
+Show charts with matplotlib (plt.show()) or plotly.`
+    : `R 4 with dplyr, tidyr, readr, data.table, ggplot2, httr and jsonlite. The project's data comes from the \`studio\` package (already installed):
+  df <- studio::table("name")               # a table as a data.frame (latest version; version = N for an older one)
+  studio::tables()                          # every table with its current version
+  studio::sql("SELECT ... FROM name")       # read-only DuckDB SQL over the tables, as a data.frame
+  studio::save(df, "name", "what changed")  # saves a new version that the studio sees at once
+  studio::run("capability", table = "name", ...)  # runs one of the engine's analyses
+Draw charts with ggplot2 (print the plot).`;
+  const tableLines = Array.isArray(tables)
+    ? tables.slice(0, 40).map((t: any) => `- ${String(t?.name ?? '').slice(0, 80)} (version ${Number(t?.version) || '?'}): ${
+      Array.isArray(t?.columns) ? t.columns.slice(0, 80).map((c: any) => String(c).slice(0, 60)).join(', ') : 'columns unknown'}`).join('\n')
+    : '';
+  const earlier = Array.isArray(context) ? context.slice(-6).map((c: any) => String(c ?? '').slice(0, 2000)).join('\n# ---\n') : '';
+  const task = fix && typeof fix.code === 'string'
+    ? `This cell failed:\n${String(fix.code).slice(0, 8000)}\nError:\n${String(fix.error ?? '').slice(0, 3000)}\nReturn the corrected cell, changing as little as possible, and explain the fix in one or two sentences.`
+    : `Write one notebook cell that does this: ${String(question ?? '').slice(0, 2000)}`;
+  const prompt = `You write code for a data science notebook.
+Language: ${lib}
+Tables in this project:
+${tableLines || '(none yet)'}
+${earlier ? `Earlier cells in this notebook (their variables exist):\n${earlier}\n` : ''}
+${task}
+
+Rules: only use tables and columns listed above. Never type numbers, results or data into the code as if they were findings: compute them. Don't install packages. Keep the cell short and readable, with a comment only where it helps.
+Return strict JSON: {"code": "...", "explanation": "..."} where explanation is one or two plain sentences.`;
+  try {
+    const aiResponse = await generateContentWithRetry(getGeminiClient(), {
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: { code: { type: Type.STRING }, explanation: { type: Type.STRING } },
+          required: ['code', 'explanation'],
+        },
+      },
+    });
+    const out = JSON.parse(aiResponse.text || '{}');
+    return res.json({ code: String(out.code ?? ''), explanation: String(out.explanation ?? '') });
+  } catch (err: any) {
+    console.error('[studio] Code assistant error:', err?.message || err);
+    return res.status(503).json({ error: 'Writing code is unavailable right now (the AI model is likely busy). Try again in a moment.' });
+  }
+});
+
 // MODULE 2: Deep Quality Audit
 app.post('/api/deep-quality-audit', async (req, res) => {
   const { auditSummary } = req.body || {};
@@ -2509,6 +2570,55 @@ app.all('/api/engine/*', async (req, res) => {
     const timedOut = err?.name === 'AbortError';
     return res.status(timedOut ? 504 : 503).json({
       error: timedOut ? 'The engine took too long to answer.' : 'The analysis engine is unavailable right now.',
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+});
+
+// Notebook kernels (Python and R, for the Jupyter Notebook): /api/kernel/<path> is passed to the
+// kernel service with its token, the visitor's workspace and who acted. Only these paths exist,
+// so the browser can't reach anything else there. Cells can run for minutes; the client sends
+// X-Async-Job so the background-job layer above holds the result.
+const KERNEL_SERVICE_URL = (process.env.KERNEL_SERVICE_URL || '').replace(/\/+$/, '');
+const KERNEL_TOKEN = process.env.KERNEL_TOKEN || '';
+const KERNEL_PATHS = /^(info|sessions|sessions\/k_[a-f0-9]{16}(\/(execute|interrupt|restart))?)$/;
+const KERNEL_PROXY_TIMEOUT_MS = 65 * 60 * 1000; // the longest a cell may run (1 h), plus a margin
+app.all('/api/kernel/*', async (req, res) => {
+  const tail = req.originalUrl.replace(/^\/api\/kernel\/?/, '').split('?')[0];
+  if (!KERNEL_PATHS.test(tail)) return res.status(404).json({ error: 'Unknown notebook kernel path.' });
+  if (!KERNEL_SERVICE_URL || !KERNEL_TOKEN) {
+    return res.status(503).json({
+      error: 'Python and R notebooks aren\'t set up on this deployment (KERNEL_SERVICE_URL). The SQL Notebook works without them.',
+      code: 'kernels_not_configured',
+    });
+  }
+  if (!req.workspace) return res.status(400).json({ error: 'No workspace for this visitor.' });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), KERNEL_PROXY_TIMEOUT_MS);
+  try {
+    const hasBody = !['GET', 'HEAD'].includes(req.method);
+    const upstream = await fetch(`${KERNEL_SERVICE_URL}/${tail}`, {
+      method: req.method,
+      headers: {
+        'X-Kernel-Token': KERNEL_TOKEN,
+        'X-Engine-Tenant': req.workspace,
+        ...(req.session?.kind === 'user' && req.session.email ? { 'X-Engine-User': req.session.email } : {}),
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+      signal: controller.signal,
+    });
+    const text = await upstream.text();
+    let parsed: unknown = null;
+    try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { error: text.slice(0, 500) }; }
+    return res.status(upstream.status).json(parsed);
+  } catch (err: any) {
+    console.error('[studio] /api/kernel proxy failed:', err?.message || err);
+    const timedOut = err?.name === 'AbortError';
+    return res.status(timedOut ? 504 : 503).json({
+      error: timedOut ? 'The notebook kernel took too long to answer.' : 'The notebook kernels are unavailable right now.',
+      code: timedOut ? 'kernel_timeout' : 'kernels_unavailable',
     });
   } finally {
     clearTimeout(timeoutId);

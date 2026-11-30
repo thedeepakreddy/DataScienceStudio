@@ -13,6 +13,7 @@ import {
   Github,
   History,
   NotebookPen,
+  Database,
   Users,
   Linkedin,
   Mail,
@@ -70,6 +71,7 @@ import { describeChange } from './utils/describeChange';
 import { usageAnalyticsAllowed } from './utils/privacy';
 import CatalogSyncBar from './components/CatalogSyncBar';
 import NotebookView from './components/notebook/NotebookView';
+import JupyterNotebookView from './components/notebook/JupyterNotebookView';
 import { followCatalog, syncActiveVersion } from './engine/catalogSync';
 import type { AppliedOperation } from './operations/registry';
 import {
@@ -232,10 +234,11 @@ export default function App() {
   // Who this browser is signed in as, and its private workspace (see AccountSheet).
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
-  // The notebook opens in place of the step content (the steps stay mounted underneath).
-  const [notebookOpen, setNotebookOpen] = useState(false);
-  const [notebookVisited, setNotebookVisited] = useState(false);
-  useEffect(() => { if (notebookOpen) setNotebookVisited(true); }, [notebookOpen]);
+  // The notebooks (switches beside the step bar) open in place of the step content; the
+  // steps stay mounted underneath, and each notebook stays mounted once opened.
+  const [notebook, setNotebook] = useState<'jupyter' | 'sql' | null>(null);
+  const [notebooksVisited, setNotebooksVisited] = useState<{ jupyter?: boolean; sql?: boolean }>({});
+  useEffect(() => { if (notebook) setNotebooksVisited(v => (v[notebook] ? v : { ...v, [notebook]: true })); }, [notebook]);
   const [signInProblem, setSignInProblem] = useState<string | null>(() => describeSignInProblem(new URLSearchParams(window.location.search).get('signin')));
   useEffect(() => {
     void fetchSession().then(setSession);
@@ -787,18 +790,6 @@ export default function App() {
 
             <button
               type="button"
-              data-agent="nav-notebook"
-              onClick={() => setNotebookOpen(o => !o)}
-              className={`btn btn-icon hidden sm:inline-flex ${notebookOpen ? 'bg-blue/12 text-blue' : ''}`}
-              aria-pressed={notebookOpen}
-              aria-label="Notebook: SQL on every table in this project"
-              title="Notebook"
-            >
-              <NotebookPen className="w-[18px] h-[18px]" />
-            </button>
-
-            <button
-              type="button"
               onClick={() => setHistoryOpen(true)}
               className="btn btn-icon hidden sm:inline-flex"
               aria-label="History of versions and runs"
@@ -821,7 +812,6 @@ export default function App() {
             <MoreMenu
               items={[
                 { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[380px]:hidden' },
-                { label: notebookOpen ? 'Close the notebook' : 'Notebook', icon: <NotebookPen className="w-4 h-4" />, onSelect: () => setNotebookOpen(o => !o) },
                 { label: 'History', icon: <History className="w-4 h-4" />, onSelect: () => setHistoryOpen(true) },
                 { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
               ]}
@@ -847,11 +837,12 @@ export default function App() {
 
       {/* Stage bar: the seven-step workflow. Stays in view while the page scrolls. */}
       <div className="material sticky top-0 z-40 border-b border-separator">
-        <div ref={stageBarRef} className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 overflow-x-auto scrollbar-none">
-          <nav className="flex w-max mx-auto p-[3px] rounded-[11px] bg-fill" aria-label="Workflow steps">
+        <div ref={stageBarRef} className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 overflow-x-auto scrollbar-none flex items-center gap-4">
+          <div className="hidden xl:block flex-1" aria-hidden="true" />
+          <nav className="flex w-max shrink-0 mx-auto xl:mx-0 p-[3px] rounded-[11px] bg-fill" aria-label="Workflow steps">
             {STAGE_ORDER.map((id, idx) => {
               const stage = STAGES[id];
-              const isSelected = activeTab === id;
+              const isSelected = activeTab === id && !notebook;
               const isLocked = id !== 'ingest' && !activeDataset;
               const isDone = stageComplete[id];
 
@@ -860,7 +851,7 @@ export default function App() {
                   key={id}
                   type="button"
                   data-agent={`nav-${id}`}
-                  onClick={() => { setNotebookOpen(false); setActiveTab(id); }}
+                  onClick={() => { setNotebook(null); setActiveTab(id); }}
                   disabled={isLocked}
                   aria-current={isSelected ? 'step' : undefined}
                   title={isLocked ? 'Import a dataset first' : stage.title}
@@ -888,6 +879,24 @@ export default function App() {
               );
             })}
           </nav>
+          {/* The notebooks: one joined pill in the corner, separate from the steps. */}
+          <div className="flex-1 flex justify-end">
+            <nav className="flex w-max shrink-0 p-[3px] rounded-[11px] bg-fill" aria-label="Notebooks">
+              {([['jupyter', 'Jupyter Notebook', NotebookPen], ['sql', 'SQL Notebook', Database]] as const).map(([kind, label, Icon]) => {
+                const on = notebook === kind;
+                return (
+                  <button key={kind} type="button" data-agent={`nav-notebook-${kind}`} aria-pressed={on}
+                    onClick={() => setNotebook(on ? null : kind)}
+                    title={kind === 'jupyter' ? 'Python and R on the project’s data' : 'SQL on every table in the project'}
+                    className={`flex items-center gap-2 h-8 px-3 rounded-[8px] text-xs font-medium whitespace-nowrap ${on
+                      ? 'bg-raised text-label shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong'
+                      : 'text-label-2 hover:text-label'}`}>
+                    <Icon className="w-4 h-4" />{label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
         </div>
       </div>
 
@@ -1008,9 +1017,10 @@ export default function App() {
           </div>
         )}
 
-        {notebookVisited && <div hidden={!notebookOpen}><NotebookView dataset={activeDataset} /></div>}
+        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'}><JupyterNotebookView dataset={activeDataset} /></div>}
+        {notebooksVisited.sql && <div hidden={notebook !== 'sql'}><NotebookView dataset={activeDataset} /></div>}
 
-        <div hidden={notebookOpen}>
+        <div hidden={!!notebook}>
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}

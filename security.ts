@@ -49,13 +49,13 @@ export class RateLimiter {
 /** Routes that call an AI model (each one costs a model call). */
 export const AI_ROUTES = [
   /^\/api\/analyze-dataset$/, /^\/api\/pipeline-intelligence$/, /^\/api\/model-narrative$/, /^\/api\/eda\/narrative$/,
-  /^\/api\/sql-assistant$/, /^\/api\/deep-quality-audit$/, /^\/api\/hypothesis-lab\/(generate|interpret)$/, /^\/api\/swarm\//,
+  /^\/api\/sql-assistant$/, /^\/api\/code-assistant$/, /^\/api\/deep-quality-audit$/, /^\/api\/hypothesis-lab\/(generate|interpret)$/, /^\/api\/swarm\//,
   /^\/api\/agent\/run$/, /^\/api\/ab-test-interpreter$/, /^\/api\/model-explainer$/, /^\/api\/executive-pdf-report$/,
   /^\/api\/etl-script-generator$/, /^\/api\/dashboard\//, /^\/api\/ai\/(test-key|refresh-models)$/,
 ];
 /** Routes that start real computation on the engine. */
 export const HEAVY_ROUTES = [/^\/api\/engine\/(run|pipelines)\//, /^\/api\/engine\/pipelines\/run$/, /^\/api\/train$/, /^\/api\/engine\/datasets\/upload$/,
-  /^\/api\/engine\/models\/[^/]+\/predict$/];
+  /^\/api\/engine\/models\/[^/]+\/predict$/, /^\/api\/kernel\/sessions(\/[^/]+\/restart)?$/];
 /** Polling a job's progress doesn't count against the limits. */
 const EXEMPT = [/^\/api\/jobs\//, /^\/api\/engine\/jobs\/[^/]+$/, /^\/api\/auth\//];
 

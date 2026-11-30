@@ -240,6 +240,8 @@ export interface CatalogQueryResult {
 export interface StoredNotebookMeta {
   id: string;
   name: string;
+  /** The notebook's kind: a SQL Notebook, or a Jupyter Notebook in Python or R. */
+  language?: 'sql' | 'python' | 'r';
   revision: number;
   updatedAt: string;
   updatedBy?: string | null;
@@ -395,6 +397,7 @@ export const CLIENT_ROUTES = {
   audit: 'GET /v2/audit',
   'catalog.get': 'GET /v2/catalog',
   'catalog.dataset': 'GET /v2/catalog/datasets/{name}',
+  'catalog.downloadUrl': 'GET /v2/catalog/datasets/{name}/data',
   'catalog.addVersion': 'POST /v2/catalog/datasets/{name}/versions',
   'catalog.setHead': 'POST /v2/catalog/datasets/{name}/head',
   'catalog.changes': 'GET /v2/catalog/changes',
@@ -577,6 +580,9 @@ export function createEngineClient(options: EngineClientOptions = {}) {
       get: () => call<{ seq: number; datasets: CatalogDataset[] }>('GET', '/catalog'),
       dataset: (name: string, version?: number) =>
         call<CatalogDataset | CatalogVersion>('GET', `/catalog/datasets/${enc(name)}${query({ version })}`),
+      /** A link that downloads a whole table (the latest version, or the one named) as CSV or Parquet. */
+      downloadUrl: (name: string, opts: { version?: number; format?: 'csv' | 'parquet' } = {}) =>
+        `${base}/catalog/datasets/${enc(name)}/data${query({ version: opts.version, format: opts.format ?? 'csv' })}`,
       /** Records a new version; refused with 409 version_conflict when `base` is no longer the head. */
       addVersion: (name: string, body: CatalogVersionBody) => call<CatalogVersion>('POST', `/catalog/datasets/${enc(name)}/versions`, body),
       setHead: (name: string, body: { version: number; base: number | null; reason?: string; surface?: CatalogSurface; origin?: string; force?: boolean }) =>

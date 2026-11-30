@@ -211,6 +211,29 @@ through the studio at `/api/engine/…`, which passes requests through to
 | `ENGINE_REQUIRE_TENANT` | 0 | 1 = every `/v2` request must name its workspace in `X-Engine-Tenant` (the deploy script sets it). Each workspace's datasets, models, runs, jobs, schedules and audit log are stored apart. |
 | `ENGINE_TENANT_MAX_MB` | none | Storage quota per workspace (the deploy script sets 1024). |
 | `ENGINE_ANON_TTL_DAYS` | 30 | Workspaces named `anon-…` are erased after this many days without activity (0 = never). |
+| `ENGINE_WORKSPACE_KEY` | unset (off) | 32+ characters, shared with the notebook kernel service: the engine accepts `X-Workspace-Token` keys signed with it, each for one workspace, `/v2` only, and never for erasing a workspace or ticking schedules. |
+
+## Notebook kernels (Python and R)
+
+`scripts/deploy_kernels_cloudrun.sh` deploys `kernel_service/` as its own Cloud Run
+service (gen2, 2 CPU, 8 GB, one instance, CPU always on while it runs, scales to zero
+when idle). It generates `kernel-token` and `engine-workspace-key` in Secret Manager,
+gives the engine the workspace key, and the studio script then connects to it. The
+kernel service has its own service account with no Google Cloud permissions: kernels
+reach only the engine, with a key for their own workspace.
+
+Running it as root is deliberate: the service starts each kernel through
+`sandbox_launch.py` as its own user (uid 61000 and up) with an address-space cap and a
+private folder, so kernels can't read each other's files or the service's settings.
+
+### Notebook kernels at scale
+
+Kernels are processes inside one instance, so one service instance serves
+`KERNEL_MAX_TOTAL` kernels (about 2 GB each). Beyond a few dozen people at once, run a
+kernel per container instead: GKE (Autopilot) with gVisor sandboxes and one pod per
+kernel, started by the kernel service through the Kubernetes API, with a network policy
+that lets kernels reach only the engine. The studio and the `studio` helper libraries
+don't change: only `KernelPool` does.
 
 ## Running locally
 

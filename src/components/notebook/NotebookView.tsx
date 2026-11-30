@@ -81,7 +81,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   useEffect(() => {
     (async () => {
       try {
-        const list = await engine.notebooks.list();
+        const list = (await engine.notebooks.list()).filter(n => (n.language ?? 'sql') === 'sql');
         setNotebooks(list);
         if (list[0]) { await openNotebook(list[0].id); return; }
       } catch { /* engine away: start a local draft */ }
@@ -227,7 +227,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
       {/* Header, in the studio's step style */}
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[18rem] space-y-2">
-          <p className="text-[13px] font-semibold tracking-[0.12em] text-label-2">NOTEBOOK</p>
+          <p className="text-[13px] font-semibold tracking-[0.12em] text-label-2">SQL NOTEBOOK</p>
           <label htmlFor="nb-name" className="sr-only">Notebook name</label>
           <input id="nb-name" data-agent="notebook-name" value={nb.name} onChange={e => change(cs => cs, e.target.value)}
             className="w-full bg-transparent font-display font-semibold text-[34px] sm:text-[44px] leading-tight tracking-tight text-label outline-none focus:bg-fill rounded-xl px-1 -mx-1" />

@@ -44,6 +44,33 @@ jobs:
           ENGINE_SCHEDULER: "0"
         run: pytest tests/ -v
 
+  kernel-service:
+    name: Notebook kernels (Python and R, against a real engine)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: "pip"
+          cache-dependency-path: |
+            mlops_service/requirements.txt
+            kernel_service/requirements.txt
+
+      # R and its Jupyter kernel, as in kernel_service/Dockerfile.
+      - name: Install R
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends r-base-core r-cran-irkernel r-cran-httr r-cran-jsonlite
+
+      - name: Install dependencies
+        run: pip install -r mlops_service/requirements.txt -r kernel_service/requirements.txt ruff==0.17.5
+
+      - name: Ruff lint
+        run: ruff check kernel_service
+
+      - name: Pytest
+        run: pytest kernel_service/tests -v
+
   frontend:
     name: Frontend (typecheck + build)
     runs-on: ubuntu-latest
