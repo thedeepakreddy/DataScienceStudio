@@ -17,6 +17,7 @@
 - [Your work is saved, versioned and reproducible](#your-work-is-saved-versioned-and-reproducible)
 - [Beginner and Expert modes](#beginner-and-expert-modes)
 - [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
+- [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
 - [Accounts, privacy and security](#accounts-privacy-and-security)
 - [Architecture](#architecture)
 - [Technology](#technology)
@@ -275,6 +276,20 @@ The agents work in both.
   - It refreshes at start-up, daily, and on its own when a model stops working (then retries the call). **Update to latest free model** and **Update to latest model** buttons in the AI notice and the key sheet do it on demand; the sheet shows the model in use and which ones need billing.
 - **When AI is unavailable, the notice says why**: no key, a rejected key, a quota limit that resets on its own, or a key whose Google project has **run out of prepaid credits** (add credits in AI Studio, or use a key from a project without billing). Visitors can always add their own key.
 - **Without any key:** built-in rules still plan commands and analyses, simple questions are answered from the data, and narrations fall back to templates built from the real numbers. Engine results never depend on AI.
+
+---
+
+## One shared record of your work (workspace catalog)
+
+Every change to your data is recorded in one shared place on the engine, so the studio, notebooks (coming next) and agents always work on the same, current data:
+
+- **Named datasets with versions.** Your data is a table such as `customer_churn` with versions 1, 2, 3…; each says what changed, where (a studio step, a notebook, an agent) and which version it was built from. Names work as SQL tables and Python or R variables.
+- **The studio records everything automatically.** Imports, cleaning steps, agent changes, undo and restore all reach the record, with each version uploaded once; undo just moves the current version back.
+- **Changes made elsewhere appear here.** When a newer version is made somewhere else, a bar says so and **Load it** brings it into the studio; nothing changes under you.
+- **No silent overwrites.** If the data moved on since this screen last saw it, a save is refused and you choose: load the latest, or **Keep mine** (recorded as a deliberate replacement).
+- **Activity log.** Finished analyses are recorded too, so everything that happened in the project can be followed in order.
+
+The studio checks for changes every 10 seconds, only while its tab is visible, so an idle engine still scales to zero. Details: `mlops_service/engine/catalog.py` and `src/engine/catalogSync.ts`.
 
 ---
 

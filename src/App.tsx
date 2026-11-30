@@ -67,6 +67,8 @@ import type { RuntimePort } from './swarm/runtime';
 import { WorkspaceContext, RunInput } from './contexts/WorkspaceContext';
 import { describeChange } from './utils/describeChange';
 import { usageAnalyticsAllowed } from './utils/privacy';
+import CatalogSyncBar from './components/CatalogSyncBar';
+import { followCatalog, syncActiveVersion } from './engine/catalogSync';
 import type { AppliedOperation } from './operations/registry';
 import {
   DatasetVersion, clearWorkspace, exportWorkspace, getVersion, importWorkspace, listVersions, loadSession, recordRun, saveModelFile, saveSession, saveVersion,
@@ -475,6 +477,24 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [restoreDone, activeVersionId, originalVersionId, activeTab, mlResult, aiAnalysis]);
 
+  // The workspace catalog: every version the studio makes (any step, any agent, undo or
+  // restore) is recorded there, so notebooks and other screens see it; and changes made
+  // elsewhere are announced here (CatalogSyncBar). See src/engine/catalogSync.ts.
+  useEffect(() => {
+    if (!restoreDone || !activeVersionId) return;
+    getVersion(activeVersionId).then(v => { if (v) void syncActiveVersion(v); }).catch(() => undefined);
+  }, [restoreDone, activeVersionId]);
+  useEffect(() => {
+    if (!restoreDone) return;
+    const follow = new AbortController();
+    void followCatalog(follow.signal);
+    return () => follow.abort();
+  }, [restoreDone]);
+  const keepMineInCatalog = () => {
+    const id = activeVersionRef.current;
+    if (id) getVersion(id).then(v => { if (v) void syncActiveVersion(v, { force: true }); }).catch(() => undefined);
+  };
+
   // 1. RUN GEMINI AUTOMATED EXPLORATORY SCAN
   const triggerAIScan = async () => {
     if (!activeDataset) return;
@@ -851,6 +871,8 @@ export default function App() {
           </nav>
         </div>
       </div>
+
+      <CatalogSyncBar onKeepMine={keepMineInCatalog} />
 
       <main className="flex-1 w-full mx-auto max-w-[1400px] px-4 sm:px-6 pt-8 sm:pt-12 pb-16">
         {errorLine && (

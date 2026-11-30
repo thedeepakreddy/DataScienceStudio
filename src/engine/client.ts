@@ -172,6 +172,59 @@ export interface EngineInfo {
   tenantRequired?: boolean;
 }
 
+/** One version of a named dataset in the workspace catalog. */
+export interface CatalogVersion {
+  version: number;
+  datasetId: string;
+  parent: number | null;
+  label: string;
+  surface: CatalogSurface;
+  actor?: string | null;
+  createdAt: string;
+  rows?: number | null;
+  clientRef?: string | null;
+  forced?: boolean;
+  operation?: Record<string, unknown> | null;
+  code?: string | null;
+}
+export type CatalogSurface = 'studio' | 'notebook' | 'agent' | 'api' | 'schedule';
+/** A named dataset: every version, and which one is current (head). */
+export interface CatalogDataset {
+  name: string;
+  head: number;
+  createdAt?: string;
+  current: CatalogVersion | null;
+  versions: CatalogVersion[];
+}
+/** Something that happened in the workspace (seq orders them). */
+export interface CatalogEvent {
+  seq: number;
+  at: string;
+  kind: 'dataset.version' | 'dataset.head' | 'run.finished' | string;
+  name?: string;
+  version?: number;
+  previous?: number;
+  parent?: number | null;
+  label?: string;
+  surface?: CatalogSurface;
+  actor?: string;
+  origin?: string;
+  runId?: string;
+  capability?: string;
+  status?: string;
+}
+export interface CatalogVersionBody {
+  dataset_id: string;
+  base: number | null;
+  label?: string;
+  surface?: CatalogSurface;
+  origin?: string;
+  operation?: Record<string, unknown> | null;
+  code?: string;
+  client_ref?: string;
+  force?: boolean;
+}
+
 /** The caller's own engine workspace: what it holds and its storage quota. */
 export interface WorkspaceInfo {
   tenant: string | null;
@@ -319,6 +372,11 @@ export const CLIENT_ROUTES = {
   'schedules.remove': 'DELETE /v2/schedules/{sid}',
   'schedules.tick': 'POST /v2/schedules/tick',
   audit: 'GET /v2/audit',
+  'catalog.get': 'GET /v2/catalog',
+  'catalog.dataset': 'GET /v2/catalog/datasets/{name}',
+  'catalog.addVersion': 'POST /v2/catalog/datasets/{name}/versions',
+  'catalog.setHead': 'POST /v2/catalog/datasets/{name}/head',
+  'catalog.changes': 'GET /v2/catalog/changes',
   'workspace.get': 'GET /v2/tenant',
   'workspace.erase': 'DELETE /v2/tenant',
 } as const satisfies Record<string, EngineRoute>;
@@ -487,6 +545,19 @@ export function createEngineClient(options: EngineClientOptions = {}) {
     },
     schedules,
     audit: (limit = 200) => call<AuditEvent[]>('GET', `/audit${query({ limit })}`),
+    /** The workspace catalog shared by the studio, notebooks and agents (named datasets and their versions). */
+    catalog: {
+      get: () => call<{ seq: number; datasets: CatalogDataset[] }>('GET', '/catalog'),
+      dataset: (name: string, version?: number) =>
+        call<CatalogDataset | CatalogVersion>('GET', `/catalog/datasets/${enc(name)}${query({ version })}`),
+      /** Records a new version; refused with 409 version_conflict when `base` is no longer the head. */
+      addVersion: (name: string, body: CatalogVersionBody) => call<CatalogVersion>('POST', `/catalog/datasets/${enc(name)}/versions`, body),
+      setHead: (name: string, body: { version: number; base: number | null; reason?: string; surface?: CatalogSurface; origin?: string; force?: boolean }) =>
+        call<CatalogDataset>('POST', `/catalog/datasets/${enc(name)}/head`, body),
+      /** Activity after `after`; with `wait` (s) it waits for the next change (live updates). */
+      changes: (after = 0, wait = 0, signal?: AbortSignal) =>
+        call<{ seq: number; events: CatalogEvent[]; truncated: boolean }>('GET', `/catalog/changes${query({ after, wait })}`, undefined, signal),
+    },
     workspace: {
       get: () => call<WorkspaceInfo>('GET', '/tenant'),
       /** Erases everything this workspace stored on the engine. Cannot be undone. */
