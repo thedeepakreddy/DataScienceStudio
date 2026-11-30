@@ -1,0 +1,135 @@
+{
+ "data": "region,amount,qty,city,flag\n\" north \",10.5,3,Paris,yes\nSouth,,4,berlin,no\nnorth,7,,Paris,1\nEast,2.5,1,  new   york ,true\nSouth,4,4,berlin,no\nSouth,4,4,berlin,no\n",
+ "cases": [
+  {
+   "name": "drop_columns {\"columns\":[\"flag\"]}",
+   "py": "df = df.drop(columns=['flag'])",
+   "r": "df <- df[, setdiff(names(df), c(\"flag\")), drop = FALSE]"
+  },
+  {
+   "name": "rename_column {\"from\":\"qty\",\"to\":\"units\"}",
+   "py": "df = df.rename(columns={'qty': 'units'})",
+   "r": "names(df)[names(df) == \"qty\"] <- \"units\""
+  },
+  {
+   "name": "fill_missing {\"column\":\"amount\",\"strategy\":\"median\"}",
+   "py": "df['amount'] = df['amount'].fillna(df['amount'].median())",
+   "r": "df[[\"amount\"]][is.na(df[[\"amount\"]])] <- median(df[[\"amount\"]], na.rm = TRUE)"
+  },
+  {
+   "name": "fill_missing {\"column\":\"qty\",\"strategy\":\"mean\"}",
+   "py": "df['qty'] = df['qty'].fillna(df['qty'].mean())",
+   "r": "df[[\"qty\"]][is.na(df[[\"qty\"]])] <- mean(df[[\"qty\"]], na.rm = TRUE)"
+  },
+  {
+   "name": "fill_missing {\"column\":\"amount\",\"strategy\":\"value\",\"value\":0}",
+   "py": "df['amount'] = df['amount'].fillna(0)",
+   "r": "df[[\"amount\"]][is.na(df[[\"amount\"]])] <- 0"
+  },
+  {
+   "name": "add_column {\"name\":\"source\",\"type\":\"categorical\",\"value\":\"crm\"}",
+   "py": "df['source'] = 'crm'",
+   "r": "df[[\"source\"]] <- \"crm\""
+  },
+  {
+   "name": "delete_rows {\"indices\":[0,2]}",
+   "py": "df = df.drop(index=[0, 2]).reset_index(drop=True)",
+   "r": "df <- df[-c(1, 3), , drop = FALSE]"
+  },
+  {
+   "name": "filter_rows {\"column\":\"amount\",\"operator\":\"greater_than\",\"value\":3}",
+   "py": "df = df[pd.to_numeric(df['amount'], errors=\"coerce\") > 3].reset_index(drop=True)",
+   "r": "df <- df[which(suppressWarnings(as.numeric(df[[\"amount\"]])) > 3), , drop = FALSE]"
+  },
+  {
+   "name": "filter_rows {\"column\":\"region\",\"operator\":\"contains\",\"value\":\"NORTH\"}",
+   "py": "df = df[df['region'].astype(str).str.contains('NORTH', case=False, regex=False, na=False)].reset_index(drop=True)",
+   "r": "df <- df[which(grepl(\"north\", tolower(as.character(df[[\"region\"]])), fixed = TRUE)), , drop = FALSE]"
+  },
+  {
+   "name": "filter_rows {\"column\":\"amount\",\"operator\":\"is_empty\"}",
+   "py": "df = df[df['amount'].isna() | (df['amount'].astype(str).str.strip() == \"\")].reset_index(drop=True)",
+   "r": "df <- df[which(is.na(df[[\"amount\"]]) | trimws(as.character(df[[\"amount\"]])) == \"\"), , drop = FALSE]"
+  },
+  {
+   "name": "filter_rows {\"column\":\"region\",\"operator\":\"not_equals\",\"value\":\"South\"}",
+   "py": "df = df[df['region'] != 'South'].reset_index(drop=True)",
+   "r": "df <- df[which(is.na(df[[\"region\"]]) | df[[\"region\"]] != \"South\"), , drop = FALSE]"
+  },
+  {
+   "name": "remove_duplicates {}",
+   "py": "df = df.drop_duplicates().reset_index(drop=True)",
+   "r": "df <- unique(df)"
+  },
+  {
+   "name": "derive_column {\"source\":\"amount\",\"transform\":\"log\"}",
+   "py": "df['amount_log'] = np.log1p(pd.to_numeric(df['amount'], errors=\"coerce\"))",
+   "r": "df[[\"amount_log\"]] <- log1p(suppressWarnings(as.numeric(df[[\"amount\"]])))"
+  },
+  {
+   "name": "derive_column {\"source\":\"amount\",\"transform\":\"standard\",\"name\":\"z\"}",
+   "py": "df['z'] = (pd.to_numeric(df['amount'], errors=\"coerce\") - pd.to_numeric(df['amount'], errors=\"coerce\").mean()) / pd.to_numeric(df['amount'], errors=\"coerce\").std()",
+   "r": "df[[\"z\"]] <- (function(v) (v - mean(v, na.rm = TRUE)) / sd(v, na.rm = TRUE))(suppressWarnings(as.numeric(df[[\"amount\"]])))"
+  },
+  {
+   "name": "derive_column {\"source\":\"amount\",\"transform\":\"minmax\"}",
+   "py": "df['amount_minmax'] = (pd.to_numeric(df['amount'], errors=\"coerce\") - pd.to_numeric(df['amount'], errors=\"coerce\").min()) / (pd.to_numeric(df['amount'], errors=\"coerce\").max() - pd.to_numeric(df['amount'], errors=\"coerce\").min())",
+   "r": "df[[\"amount_minmax\"]] <- (function(v) (v - min(v, na.rm = TRUE)) / (max(v, na.rm = TRUE) - min(v, na.rm = TRUE)))(suppressWarnings(as.numeric(df[[\"amount\"]])))"
+  },
+  {
+   "name": "derive_column {\"source\":\"amount\",\"transform\":\"divide\",\"other\":\"qty\",\"name\"",
+   "py": "df['per'] = pd.to_numeric(df['amount'], errors=\"coerce\") / pd.to_numeric(df['qty'], errors=\"coerce\").replace(0, np.nan)",
+   "r": "df[[\"per\"]] <- suppressWarnings(as.numeric(df[[\"amount\"]])) / ifelse(suppressWarnings(as.numeric(df[[\"qty\"]])) == 0, NA, suppressWarnings(as.numeric(df[[\"qty\"]])))"
+  },
+  {
+   "name": "label_encode {\"column\":\"city\",\"order\":\"alphabetical\"}",
+   "py": "codes = {v: i for i, v in enumerate(sorted(df['city'].dropna().astype(str).unique()))}\ndf['city_code'] = df['city'].astype(str).map(codes).where(df['city'].notna())",
+   "r": "codes <- sort(unique(na.omit(as.character(df[[\"city\"]]))))\ndf[[\"city_code\"]] <- match(as.character(df[[\"city\"]]), codes) - 1L"
+  },
+  {
+   "name": "one_hot_encode {\"column\":\"city\"}",
+   "py": "df = pd.get_dummies(df, columns=['city'], prefix='city', dtype=int)",
+   "r": "for (v in sort(unique(na.omit(as.character(df[[\"city\"]]))))) df[[paste0(\"city\", \"_\", v)]] <- as.integer(!is.na(as.character(df[[\"city\"]])) & as.character(df[[\"city\"]]) == v)\ndf[[\"city\"]] <- NULL"
+  },
+  {
+   "name": "standardize_text {\"column\":\"city\",\"case\":\"title\"}",
+   "py": "df['city'] = df['city'].astype(\"string\").str.strip().str.replace(r\"\\s+\", \" \", regex=True).str.title()",
+   "r": "df[[\"city\"]] <- gsub(\"\\\\b([a-z])\", \"\\\\U\\\\1\", tolower(gsub(\"\\\\s+\", \" \", trimws(as.character(df[[\"city\"]])))), perl = TRUE)"
+  },
+  {
+   "name": "standardize_text {\"column\":\"region\",\"case\":\"lower\"}",
+   "py": "df['region'] = df['region'].astype(\"string\").str.strip().str.replace(r\"\\s+\", \" \", regex=True).str.lower()",
+   "r": "df[[\"region\"]] <- tolower(gsub(\"\\\\s+\", \" \", trimws(as.character(df[[\"region\"]]))))"
+  },
+  {
+   "name": "replace_values {\"column\":\"city\",\"from\":\"PARIS\",\"to\":\"Paris (FR)\",\"matchCase",
+   "py": "df['city'] = df['city'].mask(df['city'].astype(str).str.lower() == 'paris', 'Paris (FR)')",
+   "r": "df[[\"city\"]][which(tolower(as.character(df[[\"city\"]])) == \"paris\")] <- \"Paris (FR)\""
+  },
+  {
+   "name": "convert_type {\"column\":\"flag\",\"to\":\"boolean\"}",
+   "py": "df['flag'] = df['flag'].map(lambda v: str(v).strip().lower() in (\"true\", \"yes\", \"1\", \"y\"))",
+   "r": "df[[\"flag\"]] <- tolower(trimws(as.character(df[[\"flag\"]]))) %in% c(\"true\", \"yes\", \"1\", \"y\")"
+  },
+  {
+   "name": "convert_type {\"column\":\"qty\",\"to\":\"numeric\"}",
+   "py": "df['qty'] = pd.to_numeric(df['qty'], errors=\"coerce\")",
+   "r": "df[[\"qty\"]] <- suppressWarnings(as.numeric(df[[\"qty\"]]))"
+  },
+  {
+   "name": "group_aggregate {\"by\":[\"region\"],\"aggregations\":[{\"column\":\"amount\",\"fn\":\"su",
+   "py": "df = df.groupby(['region'], dropna=False).agg(**{'amount_sum': ('amount', 'sum'), 'qty_count': ('qty', 'count'), 'city_count_distinct': ('city', 'nunique'), 'amount_median': ('amount', 'median')}).reset_index()",
+   "r": "df <- df |>\n  dplyr::group_by(dplyr::across(dplyr::all_of(c(\"region\")))) |>\n  dplyr::summarise(\"amount_sum\" = sum(.data[[\"amount\"]], na.rm = TRUE), \"qty_count\" = sum(!is.na(.data[[\"qty\"]])), \"city_count_distinct\" = dplyr::n_distinct(.data[[\"city\"]], na.rm = TRUE), \"amount_median\" = median(.data[[\"amount\"]], na.rm = TRUE), .groups = \"drop\") |>\n  as.data.frame()"
+  },
+  {
+   "name": "pivot {\"index\":\"region\",\"columns\":\"city\",\"values\":\"qty\",\"fn\":\"sum\"",
+   "py": "df = df.pivot_table(index='region', columns='city', values='qty', aggfunc='sum').reset_index()",
+   "r": "df <- df |>\n  dplyr::group_by(dplyr::across(dplyr::all_of(c(\"region\", \"city\")))) |>\n  dplyr::summarise(value = sum(.data[[\"qty\"]], na.rm = TRUE), .groups = \"drop\") |>\n  tidyr::pivot_wider(names_from = dplyr::all_of(\"city\"), values_from = \"value\") |>\n  as.data.frame()"
+  },
+  {
+   "name": "add_row {\"values\":{\"region\":\"West\",\"amount\":1}}",
+   "py": "df = pd.concat([df, pd.DataFrame([{'region': 'West', 'amount': 1}])], ignore_index=True)",
+   "r": "df <- dplyr::bind_rows(df, data.frame(\"region\" = \"West\", \"amount\" = 1, check.names = FALSE))"
+  }
+ ]
+}

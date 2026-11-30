@@ -60,7 +60,7 @@ jobs:
 
       # R and its Jupyter kernel, as in kernel_service/Dockerfile.
       - name: Install R
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends r-base-core r-cran-irkernel r-cran-httr r-cran-jsonlite
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends r-base-core r-cran-irkernel r-cran-httr r-cran-jsonlite r-cran-dplyr r-cran-tidyr
 
       - name: Install dependencies
         run: pip install -r mlops_service/requirements.txt -r kernel_service/requirements.txt ruff==0.17.5

@@ -92,6 +92,8 @@ class StartBody(BaseModel):
 class ExecuteBody(BaseModel):
     code: str = Field(..., max_length=200_000)
     timeout: int | None = Field(None, ge=1, le=3600)
+    notebook: str | None = Field(None, max_length=40, pattern=r"^[A-Za-z0-9_-]*$")
+    cell: str | None = Field(None, max_length=40, pattern=r"^[A-Za-z0-9_-]*$")
 
 
 def _workspace_key(tenant: str) -> str:
@@ -119,7 +121,8 @@ async def start(body: StartBody, request: Request) -> dict[str, Any]:
 
 @app.post("/sessions/{sid}/execute")
 async def execute(sid: str, body: ExecuteBody, request: Request) -> dict[str, Any]:
-    return await run_in_threadpool(get_pool().execute, request.state.tenant, sid, body.code, body.timeout)
+    return await run_in_threadpool(get_pool().execute, request.state.tenant, sid, body.code, body.timeout,
+                                   {"notebook": body.notebook, "cell": body.cell})
 
 
 @app.post("/sessions/{sid}/interrupt")

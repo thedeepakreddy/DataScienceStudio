@@ -60,7 +60,8 @@ table <- function(name, version = NULL) {
   .fail(res)
   v <- as.integer(httr::headers(res)[["x-catalog-version"]])
   .studio$read[[name]] <- v
-  .note("reads", list(name = name, version = v))
+  # A version asked for by number is kept on purpose: the notebook won't call it out of date.
+  .note("reads", list(name = name, version = v, kept = !is.null(version)))
   utils::read.csv(text = httr::content(res, "text", encoding = "UTF-8"), stringsAsFactors = FALSE, check.names = FALSE)
 }
 
@@ -92,9 +93,18 @@ save <- function(df, name, label = "Saved from a notebook", force = FALSE) {
   meta <- jsonlite::fromJSON(httr::content(res, "text", encoding = "UTF-8"))
   base <- .studio$read[[name]]
   if (is.null(base)) base <- tryCatch(.json("GET", paste0("/v2/catalog/datasets/", .q(name)))$head, error = function(err) NULL)
-  v <- .json("POST", paste0("/v2/catalog/datasets/", .q(name), "/versions"),
-             list(dataset_id = meta$id, base = base, label = label, surface = "notebook",
-                  origin = paste0("kernel-", Sys.getenv("STUDIO_SESSION")), force = force))
+  cell <- tryCatch(jsonlite::fromJSON(file.path(Sys.getenv("STUDIO_STATE_DIR"), "cell.json")), error = function(err) list())
+  others <- .studio$read[setdiff(names(.studio$read), name)]
+  body <- list(dataset_id = meta$id, base = base, label = label, surface = "notebook",
+               origin = paste0("kernel-", Sys.getenv("STUDIO_SESSION")), force = force,
+               inputs = if (length(others)) others else structure(list(), names = character(0)))
+  # How it was made: the cell's code, and every other table this notebook read (lineage).
+  if (!is.null(cell$code)) {
+    body$code <- cell$code
+    body$code_language <- "r"
+    body$operation <- list(kind = "notebook-cell", notebook = cell$notebook, cell = cell$cell)
+  }
+  v <- .json("POST", paste0("/v2/catalog/datasets/", .q(name), "/versions"), body)
   .studio$read[[name]] <- v$version
   .note("writes", list(name = name, version = v$version, rows = meta$rows))
   message("Saved ", name, " version ", v$version, " (", meta$rows, " rows). The studio sees it now.")
@@ -109,7 +119,7 @@ run <- function(capability, table = NULL, version = NULL, ...) {
     cur <- if (is.null(version)) rec$current else rec
     body$dataset_id <- cur$datasetId
     .studio$read[[table]] <- cur$version
-    .note("reads", list(name = table, version = cur$version))
+    .note("reads", list(name = table, version = cur$version, kept = !is.null(version)))
   }
   r <- .json("POST", paste0("/v2/run/", .q(capability)), body)
   r$result

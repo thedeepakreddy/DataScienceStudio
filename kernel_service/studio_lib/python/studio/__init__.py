@@ -74,6 +74,16 @@ def _note(kind: str, record: dict[str, Any]) -> None:
             f.write(json.dumps(record) + "\n")
 
 
+def _cell() -> dict[str, Any]:
+    """The cell running now (its code, notebook and cell id), as the kernel service noted it."""
+    d = os.environ.get("STUDIO_STATE_DIR")
+    try:
+        with open(os.path.join(d, "cell.json")) as f:
+            return json.load(f)
+    except (OSError, TypeError, ValueError):
+        return {}
+
+
 def _q(name: str) -> str:
     return urllib.parse.quote(name, safe="")
 
@@ -96,7 +106,8 @@ def table(name: str, version: int | None = None):
     data, headers = _request("GET", path)
     v = int(headers.get("x-catalog-version", "0"))
     _read[name] = v
-    _note("reads", {"name": name, "version": v})
+    # A version asked for by number is kept on purpose: the notebook won't call it out of date.
+    _note("reads", {"name": name, "version": v, "kept": bool(version)})
     return pd.read_parquet(io.BytesIO(data))
 
 
@@ -142,9 +153,14 @@ def save(df, name: str, label: str = "Saved from a notebook", force: bool = Fals
             base = current["head"]
     except StudioError:
         base = None  # a new table
+    cell = _cell()
     v = _json("POST", f"/v2/catalog/datasets/{_q(name)}/versions", {
         "dataset_id": meta["id"], "base": base, "label": label, "surface": "notebook",
-        "origin": f"kernel-{os.environ.get('STUDIO_SESSION', '')}", "force": force})
+        "origin": f"kernel-{os.environ.get('STUDIO_SESSION', '')}", "force": force,
+        # How it was made: the cell's code, and every other table this notebook read (lineage).
+        "code": cell.get("code"), "code_language": "python" if cell.get("code") else None,
+        "operation": {"kind": "notebook-cell", "notebook": cell.get("notebook"), "cell": cell.get("cell")} if cell else None,
+        "inputs": {k: v for k, v in _read.items() if k != name}})
     _read[name] = v["version"]
     _note("writes", {"name": name, "version": v["version"], "rows": meta.get("rows")})
     print(f"Saved {name} version {v['version']} ({meta.get('rows', len(df)):,} rows). The studio sees it now.")
@@ -159,7 +175,7 @@ def run(capability: str, table: str | None = None, version: int | None = None, *
         current = rec if version else rec["current"]
         body["dataset_id"] = current["datasetId"]
         _read[table] = current["version"]
-        _note("reads", {"name": table, "version": current["version"]})
+        _note("reads", {"name": table, "version": current["version"], "kept": bool(version)})
     r = _json("POST", f"/v2/run/{_q(capability)}", body, timeout=3600)
     if r.get("status") == "queued":
         import time

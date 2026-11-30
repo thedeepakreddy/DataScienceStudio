@@ -22,6 +22,7 @@
 import type { DatasetVersion } from '../utils/workspaceStore';
 import { EngineApiError, engine as defaultEngine, type CatalogEvent, type EngineClient } from './client';
 import { syncDataset } from './datasetSync';
+import { stepCode } from '../report/pandasCode';
 import { fallbackPollMs, liveState, onLive } from './live';
 
 /** This screen's id, so the feed can tell its own changes from everyone else's. */
@@ -56,6 +57,14 @@ export function tableName(filename: string): string {
   if (!n) n = 'dataset';
   if (/^[0-9]/.test(n)) n = `t_${n}`;
   return n.slice(0, 60);
+}
+
+/** A step as recorded in the catalog: its settings, without the rows of a joined or appended table. */
+export function forCatalog(op: NonNullable<DatasetVersion['operation']>): Record<string, unknown> {
+  const params = { ...(op.params as Record<string, unknown>) };
+  const right = params.right as { rows?: unknown } | undefined;
+  if (right && typeof right === 'object' && 'rows' in right) params.right = { ...right, rows: undefined };
+  return JSON.parse(JSON.stringify({ op: op.op, params }));
 }
 
 // ------------------------------------------------------------------ status, for the screen
@@ -119,7 +128,9 @@ async function syncOne(version: DatasetVersion, force: boolean, client: EngineCl
     const meta = await syncDataset(version.dataset, client);
     const body = {
       dataset_id: meta.id, base: head, label: version.label, surface: 'studio' as const, origin: ORIGIN,
-      operation: version.operation ? (version.operation as unknown as Record<string, unknown>) : null, client_ref: version.id, force,
+      operation: version.operation ? forCatalog(version.operation) : null, client_ref: version.id, force,
+      // The step as pandas code, so a notebook can see (and reuse) exactly what the studio did.
+      ...(version.operation ? { code: stepCode(version.operation), code_language: 'python' as const } : {}),
     };
     let added;
     try {

@@ -290,7 +290,9 @@ Two switches at the right end of the step bar, **Jupyter Notebook** and **SQL No
 - **The project's tables, by name.** `studio.table("sales")` (R: `studio::table("sales")`) loads the latest version, or `version=4`; `studio.sql("SELECT …")` runs read-only DuckDB SQL over every table; `studio.tables()` lists them. **Insert** in the side panel writes the line for you.
 - **Saves are versions the studio sees at once.** `studio.save(df, "sales", "Removed test rows")` saves a new version. It builds on the version the notebook read, and if someone changed the table since, it is refused (with `force=True` to replace on purpose). The studio, the SQL Notebook and the agents see it straight away.
 - **The engine's analyses from code.** `studio.run("ml.automl", table="sales", target="churned")` runs any of the 66 analyses and returns its full result.
-- **Cells know their data.** Each cell shows which table versions it used and saved, and says when one moved on since it ran (*Re-run on the latest*).
+- **Cells know their data.** Each cell shows which table versions it used and saved, and says when one moved on since it ran (*Re-run on the latest*). A version asked for by number (`version=4`) is kept on purpose and never called out of date.
+- **What changed, as code.** *What changed* (on an out-of-date cell) and *History* (on any table) list every version in between: where it was made (a studio step, an agent, a notebook cell, the SQL Notebook), by whom, and its code. Studio steps are written out in the notebook's language, pandas or R (dplyr), and **Insert as a cell** adds code that rebuilds the newer version from the older one. A step that can't replay on its own (an import, SQL, another notebook's cell) is shown as comments and its saved version is loaded, so the result stays exact. Every pandas/R pair is checked in CI to give the same table.
+- **Every save says how it was made.** A table saved from a cell records that cell's code, its notebook and cell, and the other tables the notebook read; a SQL Notebook save records its SQL and the versions it read.
 - **Outputs:** text, tables (pandas and R data frames), charts (PNG), and HTML in a sandboxed frame that can't reach the studio or its cookies.
 - **The agents write and fix code.** Ask in plain English and the Data Scientist writes a cell, which runs only after you approve it. A failed cell offers **Fix it**, shown before and after. The AI writes code; every number comes from running it.
 - **Jupyter files.** Notebooks are saved on the engine as real `.ipynb` files with their outputs (revision-checked, so two people can't overwrite each other). **Download** gives the `.ipynb` file to open in Jupyter, and you can open any `.ipynb` from your computer.
@@ -305,6 +307,7 @@ Two switches at the right end of the step bar, **Jupyter Notebook** and **SQL No
 - **Stale cells.** When the studio, an agent or another notebook changes a table a cell read, the cell says so: *Re-run on the latest* or *Keep v4*.
 - **The agents write and fix SQL.** Ask in plain English and the SQL Analyst writes a cell, which runs only after you approve it. **Fix it** works as in the Jupyter Notebook (at most three tries).
 - **Saved on the engine** in Jupyter (`.ipynb`) format, per workspace, with revision checks.
+- **What changed** and **History** show each version's steps and code, as in the Jupyter Notebook.
 
 Explore's SQL box and the agents' SQL use the same DuckDB SQL.
 
@@ -315,7 +318,7 @@ Explore's SQL box and the agents' SQL use the same DuckDB SQL.
 Every change to your data is recorded in one shared place on the engine, so the studio, notebooks and agents always work on the same, current data:
 
 - **Named datasets with versions.** Your data is a table such as `customer_churn` with versions 1, 2, 3…; each says what changed, where (a studio step, a notebook, an agent) and which version it was built from. Names work as SQL tables and Python or R variables.
-- **The studio records everything automatically.** Imports, cleaning steps, agent changes, undo and restore all reach the record, with each version uploaded once; undo just moves the current version back.
+- **The studio records everything automatically.** Imports, cleaning steps, agent changes, undo and restore all reach the record, with each version uploaded once; undo just moves the current version back. Each step is recorded with its settings and its pandas code (`GET /v2/catalog/datasets/{name}/history` gives what changed between two versions, along the versions' parents, including anything undone on the way).
 - **Changes made elsewhere appear here, live.** When a newer version is made somewhere else (a notebook, an agent, another window, a colleague), a bar says so within about a second and **Load it** brings it into the studio. Tick **Always load automatically** and it loads by itself (undo brings back the one before). The notebooks' table lists, and notebooks saved by someone else, update the same way.
 - **No silent overwrites.** If the data moved on since this screen last saw it, a save is refused and you choose: load the latest, or **Keep mine** (recorded as a deliberate replacement).
 - **Activity log.** Finished analyses are recorded too, so everything that happened in the project can be followed in order.

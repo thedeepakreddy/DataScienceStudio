@@ -55,6 +55,7 @@ describe('Jupyter notebook model', () => {
     expect(staleCell(cell, { sales: 2, customers: 4 })).toEqual([]);
     expect(staleCell(cell, { sales: 3, customers: 5 })).toEqual([{ name: 'sales', from: 2, to: 3 }, { name: 'customers', from: 4, to: 5 }]);
     expect(staleCell(newJupyterCell('code'), { sales: 9 })).toEqual([]);
+    expect(staleCell({ ...newJupyterCell('code'), kept: { sales: 1 } }, { sales: 9 })).toEqual([]);   // kept on purpose
     expect(staleCell({ ...newJupyterCell('code'), writes: [{ name: 'sales', version: 1 }] }, { sales: 2 })).toEqual([]);
   });
 

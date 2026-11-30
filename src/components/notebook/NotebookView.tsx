@@ -12,6 +12,7 @@ import { apiFetch } from '../../utils/api';
 import { runBrowserSql } from '../../utils/duckdbBrowser';
 import { checkReadOnly, chooseWhere, fromIpynb, newCell, staleReads, tablesIn, toCsv, toIpynb, type LocalTable, type NotebookCell } from '../../notebook/model';
 import Orb from '../Orb';
+import WhatChanged from './WhatChanged';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
@@ -42,6 +43,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   const [askError, setAskError] = useState<string | null>(null);
   const [focused, setFocused] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [changes, setChanges] = useState<{ name: string; from: number | null; to?: number; cell: string | null } | null>(null);
   const dirty = useRef(false);
 
   const heads = useMemo(() => Object.fromEntries((catalog ?? []).map(d => [d.name, d.head])), [catalog]);
@@ -299,9 +301,12 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
                         <li key={c.name} className="flex justify-between gap-2"><span className="truncate text-label">{c.name}</span><span className="text-label-3">{c.type}</span></li>
                       ))}
                     </ul>
-                    {focused && (
-                      <button type="button" className="btn btn-sm btn-secondary" onClick={() => change(cs => cs.map(c => c.id === focused ? { ...c, source: `${c.source}${c.source && !/\s$/.test(c.source) ? ' ' : ''}${d.name}` } : c))}>Insert name</button>
-                    )}
+                    <span className="flex flex-wrap gap-2">
+                      {focused && (
+                        <button type="button" className="btn btn-sm btn-secondary" onClick={() => change(cs => cs.map(c => c.id === focused ? { ...c, source: `${c.source}${c.source && !/\s$/.test(c.source) ? ' ' : ''}${d.name}` } : c))}>Insert name</button>
+                      )}
+                      <button type="button" className="btn btn-sm btn-secondary" data-agent="notebook-table-history" onClick={() => setChanges({ name: d.name, from: null, cell: null })}>History</button>
+                    </span>
                   </div>
                 )}
               </li>
@@ -311,10 +316,13 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
 
         {/* Cells */}
         <div className="flex-[999_1_560px] min-w-0 space-y-3.5">
-          {nb.cells.map((cell, i) => cell.kind === 'text'
-            ? <TextCell key={cell.id} cell={cell} onChange={src => change(cs => cs.map(c => c.id === cell.id ? { ...c, source: src } : c))}
+          {changes && changes.cell === null && (
+            <WhatChanged name={changes.name} from={changes.from} to={changes.to} language="sql" onClose={() => setChanges(null)} />
+          )}
+          {nb.cells.map((cell, i) => <React.Fragment key={cell.id}>{cell.kind === 'text'
+            ? <TextCell cell={cell} onChange={src => change(cs => cs.map(c => c.id === cell.id ? { ...c, source: src } : c))}
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))} />
-            : <SqlCell key={cell.id} cell={cell} heads={heads} running={!!running[cell.id]} names={names}
+            : <SqlCell cell={cell} heads={heads} running={!!running[cell.id]} names={names}
                 onFocus={() => setFocused(cell.id)}
                 onChange={src => change(cs => cs.map(c => c.id === cell.id ? { ...c, source: src } : c))}
                 onRun={() => void runCell(cell)}
@@ -324,7 +332,12 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
                 onFix={async () => askAgents({ fix: { sql: cell.source, error: cell.error } })}
                 onApplyFix={sql => { const next = { ...cell, source: sql }; change(cs => cs.map(c => c.id === cell.id ? next : c)); void runCell(next); }}
-                onSaveAs={(name, label) => saveAs(cell, name, label)} />)}
+                onSaveAs={(name, label) => saveAs(cell, name, label)}
+                onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })} />}
+            {changes?.cell === cell.id && (
+              <WhatChanged name={changes.name} from={changes.from} to={changes.to} language="sql" onClose={() => setChanges(null)} />
+            )}
+          </React.Fragment>)}
 
           {nb.cells.length === 0 && <p className="text-label-2 text-sm text-center py-6">Add a SQL or text cell to begin.</p>}
 
@@ -361,12 +374,13 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onApprove, onPin, onUnpinAndRun, onDelete, onMove, onFix, onApplyFix, onSaveAs }: {
+function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onApprove, onPin, onUnpinAndRun, onDelete, onMove, onFix, onApplyFix, onSaveAs, onWhatChanged }: {
   key?: React.Key; cell: NotebookCell; heads: Record<string, number>; running: boolean; names: string[];
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onPin: (pins: Record<string, number>) => void; onUnpinAndRun: () => void; onDelete: () => void; onMove: (by: -1 | 1) => void;
   onFix: () => Promise<{ sql: string; explanation: string }>; onApplyFix: (sql: string) => void;
   onSaveAs: (name: string, label: string) => Promise<{ name: string; version: number; rows: number }>;
+  onWhatChanged: (s: { name: string; from: number; to: number }) => void;
 }) {
   const stale = staleReads(cell, heads);
   const pending = cell.author && !cell.author.approved;
@@ -413,6 +427,11 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
           </span>
           <button type="button" className={PRIMARY} onClick={onRun}>Re-run on the latest</button>
           <button type="button" className="btn btn-sm btn-secondary" onClick={() => onPin(Object.fromEntries(stale.map(s => [s.name, s.from])))}>Keep {stale.map(s => `v${s.from}`).join(', ')}</button>
+          {stale.map(st => (
+            <button key={st.name} type="button" className="btn btn-sm btn-secondary" data-agent="notebook-what-changed-open" onClick={() => onWhatChanged(st)}>
+              What changed{stale.length > 1 ? ` in ${st.name}` : ''}
+            </button>
+          ))}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2.5 px-4 py-2.5 border-b border-separator text-[13px] text-label-2">

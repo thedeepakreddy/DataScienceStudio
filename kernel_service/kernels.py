@@ -218,7 +218,8 @@ class KernelPool:
             self._stop(s)
 
     # ---- running code ----
-    def execute(self, tenant: str, sid: str, code: str, timeout: int | None = None) -> dict[str, Any]:
+    def execute(self, tenant: str, sid: str, code: str, timeout: int | None = None,
+                cell: dict[str, Any] | None = None) -> dict[str, Any]:
         s = self.get(tenant, sid)
         if not s.lock.acquire(blocking=False):
             raise KernelError("This kernel is still running another cell.", 409, "busy")
@@ -227,6 +228,10 @@ class KernelPool:
         try:
             s.busy = True
             self._clear_state(s)
+            # The running cell, so a save records the code (and notebook cell) that made it.
+            (s.workdir / ".studio" / "cell.json").write_text(json.dumps({
+                "code": code[:20000], "language": s.language,
+                "notebook": (cell or {}).get("notebook"), "cell": (cell or {}).get("cell")}))
             msg_id = s.kc.execute(code, store_history=True, allow_stdin=False)
             outputs: list[dict[str, Any]] = []
             status, error = "ok", None
@@ -261,8 +266,8 @@ class KernelPool:
                     outputs.append({"output_type": "error", **error})
                 elif kind == "execute_input":
                     s.execution_count = content.get("execution_count") or s.execution_count
-            reads, writes = self._read_state(s)
-            return {"status": status, "outputs": outputs, "error": error, "reads": reads, "writes": writes,
+            reads, writes, kept = self._read_state(s)
+            return {"status": status, "outputs": outputs, "error": error, "reads": reads, "kept": kept, "writes": writes,
                     "executionCount": s.execution_count, "ms": round((time.time() - started) * 1000, 1), "language": s.language}
         finally:
             s.busy = False
@@ -313,9 +318,11 @@ class KernelPool:
                 p.write_text("")
 
     @staticmethod
-    def _read_state(s: Session) -> tuple[dict[str, int], list[dict[str, Any]]]:
-        """What the cell read and wrote through `studio` (the helper notes it in the kernel's folder)."""
+    def _read_state(s: Session) -> tuple[dict[str, int], list[dict[str, Any]], dict[str, int]]:
+        """What the cell read and wrote through `studio` (the helper notes it in the kernel's folder).
+        Reads of a version named on purpose are `kept`: they don't go out of date."""
         reads: dict[str, int] = {}
+        kept: dict[str, int] = {}
         writes: list[dict[str, Any]] = []
         for name, sink in (("reads.jsonl", "r"), ("writes.jsonl", "w")):
             p = s.workdir / ".studio" / name
@@ -327,7 +334,7 @@ class KernelPool:
                 except ValueError:
                     continue
                 if sink == "r" and isinstance(rec.get("name"), str) and isinstance(rec.get("version"), int):
-                    reads[rec["name"]] = rec["version"]
+                    (kept if rec.get("kept") is True else reads)[rec["name"]] = rec["version"]
                 elif sink == "w" and isinstance(rec.get("name"), str):
                     writes.append({k: rec[k] for k in ("name", "version", "rows") if k in rec})
-        return reads, writes
+        return reads, writes, kept

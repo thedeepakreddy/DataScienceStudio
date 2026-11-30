@@ -186,6 +186,22 @@ export interface CatalogVersion {
   forced?: boolean;
   operation?: Record<string, unknown> | null;
   code?: string | null;
+  codeLanguage?: 'sql' | 'python' | 'r' | null;
+  /** Other tables (name → version) this version was made from: its lineage. */
+  inputs?: Record<string, number> | null;
+}
+/** What changed between two versions of a table, along its versions' parents. */
+export interface CatalogHistory {
+  name: string;
+  from: number | null;
+  to: number;
+  /** The last version both share (null: no shared history). */
+  common: number | null;
+  /** From the shared version to `to`, oldest first, with operation and code. */
+  steps: CatalogVersion[];
+  /** Versions `from` had that `to` doesn't (undone, or another line of work). */
+  undone: CatalogVersion[];
+  complete: boolean;
 }
 export type CatalogSurface = 'studio' | 'notebook' | 'agent' | 'api' | 'schedule';
 /** A named dataset: every version, and which one is current (head). */
@@ -224,6 +240,9 @@ export interface CatalogVersionBody {
   origin?: string;
   operation?: Record<string, unknown> | null;
   code?: string;
+  code_language?: 'sql' | 'python' | 'r';
+  /** Other tables (name → version) this version was made from. */
+  inputs?: Record<string, number>;
   client_ref?: string;
   force?: boolean;
 }
@@ -401,6 +420,7 @@ export const CLIENT_ROUTES = {
   'catalog.get': 'GET /v2/catalog',
   'catalog.dataset': 'GET /v2/catalog/datasets/{name}',
   'catalog.downloadUrl': 'GET /v2/catalog/datasets/{name}/data',
+  'catalog.history': 'GET /v2/catalog/datasets/{name}/history',
   'catalog.addVersion': 'POST /v2/catalog/datasets/{name}/versions',
   'catalog.setHead': 'POST /v2/catalog/datasets/{name}/head',
   'catalog.changes': 'GET /v2/catalog/changes',
@@ -583,6 +603,9 @@ export function createEngineClient(options: EngineClientOptions = {}) {
       get: () => call<{ seq: number; datasets: CatalogDataset[] }>('GET', '/catalog'),
       dataset: (name: string, version?: number) =>
         call<CatalogDataset | CatalogVersion>('GET', `/catalog/datasets/${enc(name)}${query({ version })}`),
+      /** What changed from version `from` to `to` (default: the current one), with each step's code. */
+      history: (name: string, from?: number | null, to?: number) =>
+        call<CatalogHistory>('GET', `/catalog/datasets/${enc(name)}/history${query({ from: from ?? undefined, to })}`),
       /** A link that downloads a whole table (the latest version, or the one named) as CSV or Parquet. */
       downloadUrl: (name: string, opts: { version?: number; format?: 'csv' | 'parquet' } = {}) =>
         `${base}/catalog/datasets/${enc(name)}/data${query({ version: opts.version, format: opts.format ?? 'csv' })}`,

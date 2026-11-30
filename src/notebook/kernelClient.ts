@@ -25,6 +25,8 @@ export interface ExecuteResult {
   outputs: JupyterOutput[];
   error: { ename: string; evalue: string; traceback: string[] } | null;
   reads: Record<string, number>;
+  /** Versions asked for by number (kept on purpose: never out of date). */
+  kept?: Record<string, number>;
   writes: TableWrite[];
   executionCount: number | null;
   ms: number;
@@ -55,7 +57,9 @@ export const kernels = {
   info: () => call<KernelInfo>('GET', 'info'),
   list: () => call<KernelSession[]>('GET', 'sessions'),
   start: (language: KernelLanguage) => call<KernelSession>('POST', 'sessions', { language }, true),
-  execute: (id: string, code: string) => call<ExecuteResult>('POST', `sessions/${id}/execute`, { code }, true),
+  /** Runs a cell. `where` names the notebook and cell, so a table it saves records the cell that made it. */
+  execute: (id: string, code: string, where: { notebook?: string | null; cell?: string } = {}) =>
+    call<ExecuteResult>('POST', `sessions/${id}/execute`, { code, ...(where.notebook ? { notebook: where.notebook } : {}), ...(where.cell ? { cell: where.cell } : {}) }, true),
   interrupt: (id: string) => call<{ interrupted: string }>('POST', `sessions/${id}/interrupt`, {}),
   restart: (id: string) => call<KernelSession>('POST', `sessions/${id}/restart`, {}, true),
   stop: (id: string) => call<{ stopped: string }>('DELETE', `sessions/${id}`),

@@ -80,6 +80,13 @@ def engine_table(engine_url, name, rows, tenant=T):
     return call("POST", f"/v2/catalog/datasets/{name}/versions", {"dataset_id": ds, "base": base, "label": "set", "surface": "studio"})
 
 
+def engine_get(engine_url, path, tenant=T):
+    import json
+
+    req = urllib.request.Request(engine_url + path, headers={"X-Engine-Token": MASTER, "X-Engine-Tenant": tenant})
+    return json.loads(urllib.request.urlopen(req).read())
+
+
 def run(client, sid, code, **kw):
     r = client.post(f"/sessions/{sid}/execute", headers=H, json={"code": code, **kw})
     assert r.status_code == 200, r.text
@@ -125,17 +132,28 @@ def test_studio_helper_reads_and_saves_versions(client, engine_url):
     try:
         out = run(client, sid, "import studio\ndf = studio.table('sales')\ndf.shape")
         assert "(10, 2)" in text(out) and out["reads"] == {"sales": 1}
-        out = run(client, sid, "studio.save(df[df.x >= 5], 'sales', 'Kept x ≥ 5')")
+        engine_table(engine_url, "regions", [{"x": 1, "r": "N"}])
+        run(client, sid, "regions = studio.table('regions')")
+        code = "studio.save(df[df.x >= 5], 'sales', 'Kept x ≥ 5')"
+        out = run(client, sid, code, notebook="nb_0123456789abcdef", cell="c1")
         assert out["status"] == "ok" and out["writes"] == [{"name": "sales", "version": 2, "rows": 5}]
+        # The version records the cell that made it, and the other tables the notebook read.
+        v2 = engine_get(engine_url, "/v2/catalog/datasets/sales?version=2")
+        assert v2["code"] == code and v2["codeLanguage"] == "python"
+        assert v2["operation"] == {"kind": "notebook-cell", "notebook": "nb_0123456789abcdef", "cell": "c1"}
+        assert v2["inputs"] == {"regions": 1}
+        # A version asked for by number is kept on purpose, not a read that can go out of date.
+        out = run(client, sid, "old = studio.table('sales', version=1)")
+        assert out["kept"] == {"sales": 1} and out["reads"] == {}
         out = run(client, sid, "studio.sql('SELECT COUNT(*) AS n FROM sales')")
         assert "5" in text(out) and out["reads"] == {"sales": 2}
-        assert "1" in text(run(client, sid, "studio.tables().shape[0]"))
+        assert "2" in text(run(client, sid, "studio.tables().shape[0]"))
         # Someone else changes the table: this kernel's save (based on v2) is refused, as everywhere.
         engine_table(engine_url, "sales", [{"x": 99, "amount": 1.0}])
         out = run(client, sid, "studio.save(df, 'sales', 'stale')")
         assert out["status"] == "error" and "changed since" in out["error"]["evalue"]
         res = run(client, sid, "r = studio.run('stats.normality', table='sales', version=1, column='amount')\nsorted(r)[:3]")
-        assert res["status"] == "ok" and res["reads"] == {"sales": 1}, res
+        assert res["status"] == "ok" and res["kept"] == {"sales": 1} and res["reads"] == {}, res
         assert res["status"] == "ok", res
     finally:
         client.delete(f"/sessions/{sid}", headers=H)
@@ -186,8 +204,10 @@ def test_r_kernel_and_studio_package(client, engine_url):
         assert "[1] 2" in text(run(client, sid, "1 + 1"))
         out = run(client, sid, "m <- studio::table('metrics')\nnrow(m)")
         assert "[1] 3" in text(out) and out["reads"] == {"metrics": 1}
-        out = run(client, sid, "studio::save(m[m$g == 'a', ], 'metrics', 'Only group a')")
+        out = run(client, sid, "studio::save(m[m$g == 'a', ], 'metrics', 'Only group a')", cell="r1")
         assert out["status"] == "ok" and out["writes"][0]["version"] == 2
+        v2 = engine_get(engine_url, "/v2/catalog/datasets/metrics?version=2")
+        assert v2["codeLanguage"] == "r" and "studio::save" in v2["code"] and v2["operation"]["cell"] == "r1" and v2["inputs"] is None
         out = run(client, sid, "studio::sql('SELECT COUNT(*) AS n FROM metrics')$n")
         assert "[1] 2" in text(out)
         err = run(client, sid, "stop('boom')")

@@ -29,6 +29,8 @@ export interface JupyterCell {
   executionCount?: number | null;
   /** Table versions the cell read through `studio`, and the versions it saved. */
   reads?: Record<string, number>;
+  /** Versions the cell asked for by number: kept on purpose, never called out of date. */
+  kept?: Record<string, number>;
   writes?: TableWrite[];
   status?: 'ok' | 'error' | 'timeout';
   ms?: number;
@@ -109,6 +111,7 @@ export function toJupyterIpynb(language: KernelLanguage, cells: JupyterCell[]): 
           metadata: {
             studio: {
               ...(c.reads && Object.keys(c.reads).length ? { reads: c.reads } : {}),
+              ...(c.kept && Object.keys(c.kept).length ? { kept: c.kept } : {}),
               ...(c.writes?.length ? { writes: c.writes } : {}),
               ...(c.status ? { status: c.status } : {}),
               ...(c.ms != null ? { ms: c.ms } : {}),
@@ -145,6 +148,7 @@ export function fromJupyterIpynb(nb: Record<string, any>): JupyterCell[] {
     return {
       id, kind: 'code' as const, source, outputs, executionCount: c.execution_count ?? null,
       ...(st.reads ? { reads: st.reads } : {}),
+      ...(st.kept ? { kept: st.kept } : {}),
       ...(st.writes ? { writes: st.writes } : {}),
       ...(st.status ? { status: st.status } : {}),
       ...(st.ms != null ? { ms: st.ms } : {}),

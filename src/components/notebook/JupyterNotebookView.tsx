@@ -14,10 +14,11 @@ import { ORIGIN, activeCatalogName } from '../../engine/catalogSync';
 import { apiFetch } from '../../utils/api';
 import {
   KERNELS, errorText, fromJupyterIpynb, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi, toJupyterIpynb,
-  type JupyterCell, type JupyterOutput, type KernelLanguage,
+  type JupyterCell, type JupyterOutput, type KernelLanguage, type Staleness,
 } from '../../notebook/jupyter';
 import { KernelApiError, kernels } from '../../notebook/kernelClient';
 import Orb from '../Orb';
+import WhatChanged from './WhatChanged';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
@@ -60,6 +61,8 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   const [asking, setAsking] = useState(false);
   const [askError, setAskError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  /** "What changed" open for a table (below a cell, or at the top from the tables list). */
+  const [changes, setChanges] = useState<{ name: string; from: number | null; to?: number; cell: string | null } | null>(null);
   const dirty = useRef(false);
   // The kernel as of now (state updates land later), for the async run loop.
   const kernelRef = useRef<KernelState>({ state: 'none' });
@@ -225,12 +228,12 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     try {
       const id = await ensureKernel(nb.language, nb.id);
       setKernel({ state: 'busy', id });
-      const r = await kernels.execute(id, cell.source);
+      const r = await kernels.execute(id, cell.source, { notebook: nbIdRef.current, cell: cell.id });
       const now = kernelRef.current;
       if (now.state === 'busy' && now.id === id) setKernel({ state: 'idle', id });
       setCell(cell.id, c => ({
         ...c, outputs: r.outputs, executionCount: r.executionCount, status: r.status, ms: r.ms, ranAt: new Date().toISOString(),
-        reads: r.reads, writes: r.writes,
+        reads: r.reads, kept: r.kept && Object.keys(r.kept).length ? r.kept : undefined, writes: r.writes,
       }));
       if (r.writes.length || Object.keys(r.reads).length) void refreshCatalog();
       return r.status === 'ok';
@@ -478,6 +481,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
                     </ul>
                     <span className="flex gap-2">
                       <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-insert-table" onClick={() => insertLoad(d.name)}>Insert</button>
+                      <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-table-history" onClick={() => setChanges({ name: d.name, from: null, cell: null })}>History</button>
                       <a className="btn btn-sm btn-secondary" href={engine.catalog.downloadUrl(d.name, { format: 'csv' })} download={`${d.name}.csv`}>
                         <Download className="w-3.5 h-3.5" /> CSV
                       </a>
@@ -493,10 +497,14 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
         </aside>
 
         <div className="flex-[999_1_560px] min-w-0 space-y-3.5">
-          {nb.cells.map((cell, i) => cell.kind === 'text'
-            ? <TextCell key={cell.id} cell={cell} onChange={src => setCell(cell.id, c => ({ ...c, source: src }))}
+          {changes && changes.cell === null && (
+            <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
+              onInsert={code => { change(cs => [newJupyterCell('code', code), ...cs]); setChanges(null); }} onClose={() => setChanges(null)} />
+          )}
+          {nb.cells.map((cell, i) => <React.Fragment key={cell.id}>{cell.kind === 'text'
+            ? <TextCell cell={cell} onChange={src => setCell(cell.id, c => ({ ...c, source: src }))}
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))} />
-            : <CodeCell key={cell.id} cell={cell} language={nb.language} heads={heads}
+            : <CodeCell cell={cell} language={nb.language} heads={heads}
                 running={running === cell.id} queued={queue.includes(cell.id) && running !== cell.id}
                 onFocus={() => setFocused(cell.id)}
                 onChange={src => setCell(cell.id, c => ({ ...c, source: src }))}
@@ -504,7 +512,14 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
                 onApprove={() => { const approved = { ...cell, author: { ...cell.author!, approved: true } }; setCell(cell.id, () => approved); void runMany([approved]); }}
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
                 onFix={() => assistant({ fix: { code: cell.source, error: errorText(cell) } })}
-                onApplyFix={code => { const next = { ...cell, source: code }; setCell(cell.id, () => next); void runMany([next]); }} />)}
+                onApplyFix={code => { const next = { ...cell, source: code }; setCell(cell.id, () => next); void runMany([next]); }}
+                onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })} />}
+            {changes?.cell === cell.id && (
+              <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
+                onInsert={code => { change(cs => { const j = cs.findIndex(c => c.id === cell.id); const out = cs.slice(); out.splice(j + 1, 0, newJupyterCell('code', code)); return out; }); setChanges(null); }}
+                onClose={() => setChanges(null)} />
+            )}
+          </React.Fragment>)}
 
           {nb.cells.length === 0 && <p className="text-label-2 text-sm text-center py-6">Add a code or text cell to begin.</p>}
 
@@ -556,11 +571,12 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix }: {
+function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged }: {
   key?: React.Key; cell: JupyterCell; language: KernelLanguage; heads: Record<string, number>; running: boolean; queued: boolean;
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onDelete: () => void; onMove: (by: -1 | 1) => void;
   onFix: () => Promise<{ code: string; explanation: string }>; onApplyFix: (code: string) => void;
+  onWhatChanged: (s: Staleness) => void;
 }) {
   const stale = staleCell(cell, heads);
   const pending = cell.author && !cell.author.approved;
@@ -585,6 +601,11 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
             {stale.map(s => <React.Fragment key={s.name}><b>{s.name}</b> changed since this cell ran: v{s.from} → v{s.to}. </React.Fragment>)}
           </span>
           <button type="button" className={PRIMARY} onClick={onRun}>Re-run on the latest</button>
+          {stale.map(st => (
+            <button key={st.name} type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-what-changed" onClick={() => onWhatChanged(st)}>
+              What changed{stale.length > 1 ? ` in ${st.name}` : ''}
+            </button>
+          ))}
         </div>
       )}
       <div className="flex flex-wrap items-center gap-2.5 px-4 py-2.5 border-b border-separator text-[13px] text-label-2">
@@ -597,6 +618,7 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
           <span className="inline-flex items-center gap-1 text-green">
             <Check className="w-3.5 h-3.5" /> {fmtMs(cell.ms)}
             {reads.length > 0 && <> · used {reads.map(([n, v]) => `${n} v${v}`).join(', ')}</>}
+            {Object.keys(cell.kept ?? {}).length > 0 && <> · kept {Object.entries(cell.kept!).map(([n, v]) => `${n} v${v}`).join(', ')}</>}
             {cell.writes?.length ? <> · saved {cell.writes.map(w => `${w.name} v${w.version}`).join(', ')}</> : null}
           </span>
         )}

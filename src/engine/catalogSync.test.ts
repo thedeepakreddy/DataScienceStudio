@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EngineApiError } from './client';
-import { ORIGIN, activeCatalogName, expectRemoteVersion, getSyncState, handleEvents, onRemoteChange, resetCatalogSync, syncActiveVersion, tableName } from './catalogSync';
+import { ORIGIN, activeCatalogName, expectRemoteVersion, forCatalog, getSyncState, handleEvents, onRemoteChange, resetCatalogSync, syncActiveVersion, tableName } from './catalogSync';
 import type { DatasetVersion } from '../utils/workspaceStore';
 
 /** A fake engine holding a catalog in memory, with the real conflict rule. */
@@ -20,7 +20,7 @@ function fakeEngine() {
         const d = cat.get(name);
         if (d && !body.force && body.base !== d.head) throw new EngineApiError(409, 'version_conflict', 'moved');
         const entry = d ?? { head: 0, versions: [] };
-        const v = { version: entry.versions.length + 1, datasetId: body.dataset_id, label: body.label };
+        const v = { version: entry.versions.length + 1, datasetId: body.dataset_id, label: body.label, code: body.code, code_language: body.code_language, operation: body.operation };
         entry.versions.push(v); entry.head = v.version; cat.set(name, entry);
         return v;
       },
@@ -51,6 +51,19 @@ function version(datasetId: string, rows: number[], label = 'change', filename =
 beforeEach(() => resetCatalogSync());
 
 describe('studio → catalog', () => {
+  it('records each step with its pandas code, without the rows of a joined table', async () => {
+    const { client, cat } = fakeEngine();
+    const v1 = version('dsC', [1, 2]);
+    await syncActiveVersion(v1, { client });
+    const v2 = { ...version('dsC', [1]), operation: { op: 'filter_rows', params: { column: 'x', operator: 'greater_than', value: 1 } } } as DatasetVersion;
+    await syncActiveVersion(v2, { client });
+    const rec = cat.get('q3_sales')!.versions[1] as any;
+    expect(rec.code).toBe('df = df[pd.to_numeric(df[\'x\'], errors="coerce") > 1].reset_index(drop=True)');
+    expect(rec.code_language).toBe('python');
+    const join = forCatalog({ op: 'join', params: { right: { name: 'regions', rows: [{ a: 1 }], columns: [] }, leftKey: 'a', rightKey: 'a', how: 'left' } } as any);
+    expect(join).toEqual({ op: 'join', params: { right: { name: 'regions', columns: [] }, leftKey: 'a', rightKey: 'a', how: 'left' } });
+  });
+
   it('names tables so they work in SQL, Python and R', () => {
     expect(tableName('Q3 Sales.csv')).toBe('q3_sales');
     expect(tableName('2026-orders.xlsx')).toBe('t_2026_orders');
