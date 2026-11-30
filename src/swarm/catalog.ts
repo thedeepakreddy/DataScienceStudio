@@ -13,7 +13,7 @@ import { isEmpty } from '../utils/columnProfile';
 import { isIdentifierColumn } from '../utils/csvParser';
 import { detectDuplicateRecords, findExtremeOutliers } from '../utils/edaEngine';
 import { computeReportFindings } from '../utils/reportFindings';
-import { runReadOnlySql } from '../utils/safeSql';
+import { runReadOnlySql, runSql } from '../utils/safeSql';
 import type { AgentRole } from './agents';
 import type { RunInput } from '../contexts/WorkspaceContext';
 import { ENGINE_AGENT_CAPABILITIES } from './engineCapabilities';
@@ -333,7 +333,7 @@ const OTHER: Capability[] = [
       try { runReadOnlySql(p?.sql ?? '', [], 1); return null; } catch (err) { return (err as Error).message; }
     },
     run: async (p, port) => {
-      const r = runReadOnlySql(p.sql, port.getDataset()!.rows, 50);
+      const r = await runSql(p.sql, port.getDataset()!.rows, 50);
       return { summary: `${r.total.toLocaleString()} rows returned.`, data: r };
     },
     selfCheck: passthroughCheck,

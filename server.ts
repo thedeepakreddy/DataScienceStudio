@@ -4,6 +4,7 @@
  */
 
 import express from 'express';
+import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
 import { randomUUID } from 'crypto';
@@ -37,6 +38,8 @@ if (AUTH.secretIsEphemeral) {
 if (AUTH.authRequired && !AUTH.oidc) console.warn('[auth] AUTH_REQUIRED=1 but single sign-on (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET) is not configured: no one can sign in.');
 const oidc = createOidc(AUTH);
 app.disable('x-powered-by');
+// Compressed responses: the app's scripts and the in-browser SQL engine (DuckDB, ~33 MB) download several times smaller.
+app.use(compression());
 app.use(securityHeaders({ hsts: AUTH.secureCookies }));
 app.use(sessionMiddleware(AUTH));
 app.use(sameOriginGuard(AUTH));
@@ -1401,7 +1404,7 @@ app.post('/api/log-training-data', async (req, res) => {
 
 // MODULE 1: SQL Assistant
 app.post('/api/sql-assistant', async (req, res) => {
-  const { schema, question } = req.body || {};
+  const { schema, question, dialect, fix } = req.body || {};
   const client = getGeminiClient();
   const hasKey = aiKeyAvailable();
 
@@ -1410,9 +1413,16 @@ app.post('/api/sql-assistant', async (req, res) => {
   }
 
   try {
+    // Notebooks send the DuckDB dialect and, to fix a failed query, the query and its error.
+    const dialectLine = dialect === 'duckdb'
+      ? 'Write DuckDB SQL. Use only the tables and columns listed; quote names that are SQL words with "double quotes". One read-only SELECT (or WITH … SELECT); no semicolons.\n'
+      : '';
+    const task = fix && typeof fix.sql === 'string'
+      ? `This query failed:\n${String(fix.sql).slice(0, 4000)}\nError: ${String(fix.error ?? '').slice(0, 1000)}\nReturn the corrected query, changing as little as possible, and explain the fix in one or two sentences.`
+      : `User question: ${question}`;
     const prompt = `You are an expert SQL Generator. Given the following database schema (or csv headers):
-${schema}
-User question: ${question}
+${String(schema ?? '').slice(0, 12000)}
+${dialectLine}${task}
 
 Generate the correct SQL query, and provide a line-by-line plain English explanation of the query.
 Return strict JSON with exactly this structure:

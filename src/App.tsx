@@ -12,6 +12,7 @@ import {
   FileSpreadsheet,
   Github,
   History,
+  NotebookPen,
   Users,
   Linkedin,
   Mail,
@@ -68,6 +69,7 @@ import { WorkspaceContext, RunInput } from './contexts/WorkspaceContext';
 import { describeChange } from './utils/describeChange';
 import { usageAnalyticsAllowed } from './utils/privacy';
 import CatalogSyncBar from './components/CatalogSyncBar';
+import NotebookView from './components/notebook/NotebookView';
 import { followCatalog, syncActiveVersion } from './engine/catalogSync';
 import type { AppliedOperation } from './operations/registry';
 import {
@@ -230,6 +232,10 @@ export default function App() {
   // Who this browser is signed in as, and its private workspace (see AccountSheet).
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
+  // The notebook opens in place of the step content (the steps stay mounted underneath).
+  const [notebookOpen, setNotebookOpen] = useState(false);
+  const [notebookVisited, setNotebookVisited] = useState(false);
+  useEffect(() => { if (notebookOpen) setNotebookVisited(true); }, [notebookOpen]);
   const [signInProblem, setSignInProblem] = useState<string | null>(() => describeSignInProblem(new URLSearchParams(window.location.search).get('signin')));
   useEffect(() => {
     void fetchSession().then(setSession);
@@ -781,6 +787,18 @@ export default function App() {
 
             <button
               type="button"
+              data-agent="nav-notebook"
+              onClick={() => setNotebookOpen(o => !o)}
+              className={`btn btn-icon hidden sm:inline-flex ${notebookOpen ? 'bg-blue/12 text-blue' : ''}`}
+              aria-pressed={notebookOpen}
+              aria-label="Notebook: SQL on every table in this project"
+              title="Notebook"
+            >
+              <NotebookPen className="w-[18px] h-[18px]" />
+            </button>
+
+            <button
+              type="button"
               onClick={() => setHistoryOpen(true)}
               className="btn btn-icon hidden sm:inline-flex"
               aria-label="History of versions and runs"
@@ -803,6 +821,7 @@ export default function App() {
             <MoreMenu
               items={[
                 { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[380px]:hidden' },
+                { label: notebookOpen ? 'Close the notebook' : 'Notebook', icon: <NotebookPen className="w-4 h-4" />, onSelect: () => setNotebookOpen(o => !o) },
                 { label: 'History', icon: <History className="w-4 h-4" />, onSelect: () => setHistoryOpen(true) },
                 { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
               ]}
@@ -841,7 +860,7 @@ export default function App() {
                   key={id}
                   type="button"
                   data-agent={`nav-${id}`}
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => { setNotebookOpen(false); setActiveTab(id); }}
                   disabled={isLocked}
                   aria-current={isSelected ? 'step' : undefined}
                   title={isLocked ? 'Import a dataset first' : stage.title}
@@ -989,6 +1008,9 @@ export default function App() {
           </div>
         )}
 
+        {notebookVisited && <div hidden={!notebookOpen}><NotebookView dataset={activeDataset} /></div>}
+
+        <div hidden={notebookOpen}>
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -1120,6 +1142,7 @@ export default function App() {
               canContinue={!!activeDataset}
               stageComplete={stageComplete[activeTab]}
             />
+        </div>
       </main>
 
       <footer className="border-t border-separator">

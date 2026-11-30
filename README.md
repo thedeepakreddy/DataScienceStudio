@@ -17,6 +17,7 @@
 - [Your work is saved, versioned and reproducible](#your-work-is-saved-versioned-and-reproducible)
 - [Beginner and Expert modes](#beginner-and-expert-modes)
 - [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
+- [Notebook (SQL and text cells)](#notebook-sql-and-text-cells)
 - [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
 - [Accounts, privacy and security](#accounts-privacy-and-security)
 - [Architecture](#architecture)
@@ -279,9 +280,25 @@ The agents work in both.
 
 ---
 
+## Notebook (SQL and text cells)
+
+The **Notebook** button in the toolbar opens a notebook that works on the same, current data as every step, usable from any step:
+
+- **Every table in the project, by name.** `SELECT … FROM customer_churn JOIN segments …`: each dataset in the project is a table, always at its latest version (or a version you keep on purpose). The side panel lists the tables, their versions and columns.
+- **Small data in the browser, large data in the cloud.** A query that only reads the data the studio already holds runs in your browser with DuckDB (WebAssembly, loaded from the studio's own server on first use); anything else runs on the engine with the same SQL. Each cell says where it ran and which version of each table it read.
+- **Read-only, and safe.** One `SELECT` (or `WITH … SELECT`) per cell; no writes, files or extensions.
+- **Save as dataset.** Saves the full result as a new version of a table (an existing name builds on its latest version; nothing is overwritten). It appears in the studio straight away, which offers to load it.
+- **Stale cells.** When the studio, an agent or another notebook changes a table a cell read, the cell says so: *Re-run on the latest* or *Keep v4*.
+- **The agents write and fix SQL.** Ask in plain English and the SQL Analyst writes a cell, which runs only after you approve it. A failed cell offers **Fix it**: the change is shown before and after, applied only if you choose (at most three tries). The AI writes SQL; every number comes from running it.
+- **Saved on the engine** in Jupyter (`.ipynb`) format, per workspace, with revision checks so two people can't overwrite each other's work.
+
+Explore's SQL box and the agents' SQL use the same DuckDB SQL. Python and R cells come next (see the notebook plan).
+
+---
+
 ## One shared record of your work (workspace catalog)
 
-Every change to your data is recorded in one shared place on the engine, so the studio, notebooks (coming next) and agents always work on the same, current data:
+Every change to your data is recorded in one shared place on the engine, so the studio, notebooks and agents always work on the same, current data:
 
 - **Named datasets with versions.** Your data is a table such as `customer_churn` with versions 1, 2, 3…; each says what changed, where (a studio step, a notebook, an agent) and which version it was built from. Names work as SQL tables and Python or R variables.
 - **The studio records everything automatically.** Imports, cleaning steps, agent changes, undo and restore all reach the record, with each version uploaded once; undo just moves the current version back.

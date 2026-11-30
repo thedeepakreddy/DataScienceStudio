@@ -225,6 +225,27 @@ export interface CatalogVersionBody {
   force?: boolean;
 }
 
+/** A notebook SQL result. `read` says which version of each table it used. */
+export interface CatalogQueryResult {
+  columns: string[];
+  types: string[];
+  rows: Record<string, unknown>[];
+  truncated: boolean;
+  read: Record<string, number>;
+  ms: number;
+  where: 'cloud' | 'browser';
+  saved?: { name: string; version: number; datasetId: string; rows: number };
+}
+/** A notebook stored on the engine (Jupyter nbformat 4 JSON inside). */
+export interface StoredNotebookMeta {
+  id: string;
+  name: string;
+  revision: number;
+  updatedAt: string;
+  updatedBy?: string | null;
+  cells: number;
+}
+
 /** The caller's own engine workspace: what it holds and its storage quota. */
 export interface WorkspaceInfo {
   tenant: string | null;
@@ -377,6 +398,12 @@ export const CLIENT_ROUTES = {
   'catalog.addVersion': 'POST /v2/catalog/datasets/{name}/versions',
   'catalog.setHead': 'POST /v2/catalog/datasets/{name}/head',
   'catalog.changes': 'GET /v2/catalog/changes',
+  'catalog.query': 'POST /v2/catalog/query',
+  'notebooks.list': 'GET /v2/notebooks',
+  'notebooks.get': 'GET /v2/notebooks/{nb_id}',
+  'notebooks.create': 'POST /v2/notebooks',
+  'notebooks.save': 'PUT /v2/notebooks/{nb_id}',
+  'notebooks.remove': 'DELETE /v2/notebooks/{nb_id}',
   'workspace.get': 'GET /v2/tenant',
   'workspace.erase': 'DELETE /v2/tenant',
 } as const satisfies Record<string, EngineRoute>;
@@ -557,6 +584,20 @@ export function createEngineClient(options: EngineClientOptions = {}) {
       /** Activity after `after`; with `wait` (s) it waits for the next change (live updates). */
       changes: (after = 0, wait = 0, signal?: AbortSignal) =>
         call<{ seq: number; events: CatalogEvent[]; truncated: boolean }>('GET', `/catalog/changes${query({ after, wait })}`, undefined, signal),
+      /** Read-only SQL where every named dataset is a table; `save_as` also saves the full result as a new version. */
+      query: (body: { sql: string; limit?: number; versions?: Record<string, number>; save_as?: string; save_base?: number | null;
+        save_label?: string; origin?: string; force?: boolean }, signal?: AbortSignal) =>
+        call<CatalogQueryResult>('POST', '/catalog/query', body, signal),
+    },
+    /** Notebooks, stored per workspace in Jupyter format; saves are revision-checked. */
+    notebooks: {
+      list: () => call<StoredNotebookMeta[]>('GET', '/notebooks'),
+      get: (id: string) => call<StoredNotebookMeta & { notebook: Record<string, unknown> }>('GET', `/notebooks/${enc(id)}`),
+      create: (name: string, notebook: Record<string, unknown>, origin?: string) =>
+        call<StoredNotebookMeta>('POST', '/notebooks', { name, notebook, origin }),
+      save: (id: string, name: string, notebook: Record<string, unknown>, baseRevision: number, origin?: string) =>
+        call<StoredNotebookMeta>('PUT', `/notebooks/${enc(id)}`, { name, notebook, base_revision: baseRevision, origin }),
+      remove: (id: string) => call<{ deleted: string }>('DELETE', `/notebooks/${enc(id)}`),
     },
     workspace: {
       get: () => call<WorkspaceInfo>('GET', '/tenant'),
