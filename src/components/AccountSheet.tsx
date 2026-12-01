@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { AVATARS, avatarUrl, setAvatar, useAvatar } from '../utils/avatar';
-import { AlertTriangle, CheckCircle2, ChevronRight, CircleUser, Gauge, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Gauge, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
 import { github, type GitHubStatus } from '../github/client';
@@ -126,7 +126,7 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0"><CircleUser className="w-5 h-5" /></span>
+            <img src={avatarUrl(avatar)} alt="" className="w-10 h-10 rounded-full object-cover shrink-0" />
             <h2 id="account-title" className="text-xl font-semibold tracking-tight text-label">Account</h2>
           </div>
           <button type="button" onClick={onClose} className="btn btn-plain font-semibold -mr-2 -mt-1">Done</button>
