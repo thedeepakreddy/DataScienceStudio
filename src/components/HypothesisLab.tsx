@@ -4,6 +4,7 @@ import { Lightbulb, FlaskConical, Play, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
 import { useLogRun } from '../contexts/WorkspaceContext';
+import AiGlow from './AiGlow';
 
 interface HypothesisLabProps {
   dataset: Dataset;
@@ -166,7 +167,8 @@ export default function HypothesisLab({ dataset }: HypothesisLabProps) {
 
         <div className="flex flex-col md:flex-row gap-6 max-w-4xl mx-auto">
           {/* AI Generator Side */}
-          <div className="flex-1 bg-well p-6 rounded-xl border border-separator flex flex-col items-center justify-center text-center">
+          <div className="flex-1 bg-well p-6 rounded-xl border border-separator flex flex-col items-center justify-center text-center relative isolate overflow-hidden">
+            <AiGlow />
             <h4 className="font-semibold text-label text-sm mb-2">Let AI find patterns</h4>
             <p className="text-xs text-label-2 mb-6">Automatically generate and test intelligent hypotheses based on your data distribution.</p>
             <button

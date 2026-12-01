@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import AiIcon from './AiIcon';
-import { Bot, AlertCircle, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
+import { AlertCircle, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Dataset, AgentRunResult, AgentStep } from '../types';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
+import AiGlow from './AiGlow';
 
 interface AgentAnalysisProps {
   dataset: Dataset;
@@ -60,10 +61,11 @@ export default function AgentAnalysis({ dataset, target, features, championModel
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="bg-surface border border-separator rounded-xl p-6 sm:p-8">
+      <div className="bg-surface border border-separator rounded-xl p-6 sm:p-8 relative isolate overflow-hidden">
+        <AiGlow />
         <div className="flex items-start gap-4 mb-6">
           <div className="flex items-center justify-center shrink-0">
-            <Bot className="w-6 h-6 text-blue" />
+            <AiIcon className="w-6 h-6 text-blue" />
           </div>
           <div>
             <h3 className="text-lg font-semibold text-label">AI agent analysis</h3>

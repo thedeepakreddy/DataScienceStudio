@@ -38,6 +38,7 @@ import { usePipelineContext } from '../contexts/PipelineContext';
 import { apiFetch } from '../utils/api';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import Orb from './Orb';
+import AiGlow from './AiGlow';
 
 interface EDAReportProps {
   dataset: Dataset;
@@ -196,7 +197,8 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
 
       {/* AI advisory — the one action this stage is built around. */}
       {!aiAnalysis && (
-        <section className="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4" aria-label="AI advisory">
+        <section className="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 relative isolate overflow-hidden" aria-label="AI advisory">
+          <AiGlow />
           <div className="text-blue flex items-center justify-center shrink-0">
             <AiIcon className="w-6 h-6" />
           </div>
@@ -221,7 +223,8 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
       )}
 
       {aiAnalysis && (
-        <section className="card p-4 sm:p-5 animate-fade-in" aria-label="AI advisory results">
+        <section className="card p-4 sm:p-5 animate-fade-in relative isolate overflow-hidden" aria-label="AI advisory results">
+          <AiGlow />
           <div className="flex items-center gap-2">
             <AiIcon className="w-[18px] h-[18px] text-blue" />
             <h2 className="card-title">{aiAnalysis.source === 'rules' ? 'Automatic summary' : 'AI insights'}</h2>

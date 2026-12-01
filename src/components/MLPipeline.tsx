@@ -52,6 +52,7 @@ import AgentAnalysis from './AgentAnalysis';
 import { usePipelineContext } from '../contexts/PipelineContext';
 import Orb from './Orb';
 import { getModelFile } from '../utils/workspaceStore';
+import AiGlow from './AiGlow';
 
 interface MLPipelineProps {
   dataset: Dataset;
@@ -321,7 +322,8 @@ export default function MLPipeline({
     <div className="space-y-12 animate-fade-in" id="ml_module">
 
       {/* Recommendation before training; the measured champion after. */}
-      <section className="card p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-5" aria-label="Model recommendation">
+      <section className="card p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-5 relative isolate overflow-hidden" aria-label="Model recommendation">
+        <AiGlow />
         <div className="text-blue flex items-center justify-center shrink-0">
           <AiIcon className="w-6 h-6" />
         </div>

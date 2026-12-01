@@ -21,6 +21,7 @@ import Orb from './Orb';
 import DashboardToolbar from './DashboardToolbar';
 import DashGrid, { type GridItem } from './dashboard/DashGrid';
 import { designDashboard } from '../swarm/dashboardDesign';
+import AiGlow from './AiGlow';
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -384,7 +385,8 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       
       {/* Insight Banner */}
       {shownInsights && (
-        <div className="card p-4 sm:p-5 mb-6 relative group">
+        <div className="card p-4 sm:p-5 mb-6 relative group isolate overflow-hidden">
+          <AiGlow />
           <div className="absolute top-3 right-3 flex gap-1">
             <button onClick={getInsights} className="btn btn-icon w-8 h-8" title="Refresh insights" aria-label="Refresh insights">
               {loadingInsights ? <Orb state="composing" label="Writing insights" /> : <RefreshCw className="w-4 h-4" />}
