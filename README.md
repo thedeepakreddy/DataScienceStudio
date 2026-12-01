@@ -164,6 +164,14 @@ The **SQL** and **Code** tabs in the chat run a read-only query (results shown a
 
 Every number shown is computed from the sample. Then the team flies into the Ask AI button. The × (with a ring showing the time left), Esc or a tap skips it; with reduced motion it shows the finished picture.
 
+**Agents in the notebooks.** Everything you do in the notebooks, the agents can do too, through the same engine and kernels, with no data on screen needed. Ask, for example, *"In Python, plot amount by region"*, *"Update everything downstream"* or *"Restore orders to version 2"*:
+- **SQL, Python and R:** the SQL Analyst queries every table of the project (`notebook.sql`) or saves a query as a table (`notebook.sql_save`); Python and R questions are written as code by AI and run in a real kernel (`notebook.python`, `notebook.r`, each with its own approval). Their cells and outputs are kept in notebooks anyone can open (*Agents' work (SQL / Python / R)*), marked with the agent's name, so the work can be read and run again.
+- **Keeping things current:** re-run a notebook (`notebook.run`), see what is out of date (`lineage.check`) and update everything downstream, inputs first (`lineage.update`).
+- **Versions:** what changed in a table (`catalog.history`), restore an earlier version for everyone (`catalog.restore`, its own approval), open any table of the workspace in the studio (`catalog.load`), and merge this screen's steps onto a newer version made elsewhere (`catalog.merge`, as **Apply mine on top** does).
+- **Results:** pin a cell's result to the Dashboard and Report (`notebook.pin`).
+
+Two sync choices stay yours: **Keep mine** (replacing a teammate's newer version) and **Always load automatically** (a personal setting).
+
 > Agents can operate every feature that changes data or produces a result. A test (`src/swarm/coverage.test.ts`) fails if a new feature isn't registered for them. A few things are deliberately left to you, such as picking files from your computer or deleting all saved work. Details: [`docs/SWARM.md`](docs/SWARM.md).
 
 ---
@@ -194,7 +202,8 @@ The app opens on a dark front page (there is no separate loading screen or welco
 - **Motion throughout:** the counts count up and the API code types itself out. three.js and GSAP load separately, only for this page. With reduced motion, the field is still and everything shows its finished state.
 - **Ask AI** shows the studio's own thinking orb, cycling through the states it uses (waiting, planning, running an analysis, training, writing) inside a turning glass sphere.
 - **The engine** lists its analyses by discipline, counted from the engine contract, with sample code (Python, TypeScript, cURL) for the real API.
-- **Where it runs** describes the deployment: your browser, the web server and the engine on Google Cloud Run, Cloud Storage for large files, and AI routing (ARC, then Gemini, or your own keys).
+- **Notebooks** describes the Jupyter (Python and R) and SQL notebooks and how they stay in sync with the studio and the agents: live sync, lineage, what changed, merge, reactive cells, working together, pins, and the work following the table across devices.
+- **Where it runs** describes the deployment: your browser, the web server, the engine and the notebook kernels on Google Cloud Run, Cloud Storage for large files, and AI routing (ARC, then Gemini, or your own keys).
 - **The seven steps**, the agents and links to the source.
 
 ## The seven steps
@@ -415,7 +424,7 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 
 | Suite | What it covers |
 |---|---|
-| **Vitest (~280 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, the notebooks' models (Jupyter format, stale cells), and the agent swarm (described below) |
+| **Vitest (~320 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, the notebooks' models (Jupyter format, stale cells), and the agent swarm (described below) |
 | **pytest (~220 tests)** | Real metric ranges, EDA cross-checked against independent pandas computation, statistics against reference values (Cohen's tables, SciPy, scikit-learn, pingouin), forecast backtests, same-seed reproducibility, agent functions, workspaces and workspace keys |
 | **Kernel tests** | Real Python and R kernels against a real engine: reading and saving versions, refused stale saves, engine analyses from code, timeouts, limits, and that a kernel can't reach another workspace |
 

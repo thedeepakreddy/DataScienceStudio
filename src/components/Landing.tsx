@@ -45,6 +45,7 @@ const PLATFORM = [
   { where: 'Google Cloud Run · us-central1', name: 'The web server', what: 'Serves the studio, routes AI requests and wakes the engine when it sleeps. It scales to zero when idle and keeps no data.', stack: 'Node.js · Express' },
   { where: 'Google Cloud Run · us-central1', name: 'The engine', what: 'Runs every analysis and model, scales to zero when idle, and is woken on demand. A scheduler runs saved pipelines every 15 minutes.', stack: 'Python 3.13 · FastAPI · Docker' },
   { where: 'Google Cloud Storage', name: 'Large files', what: 'Files of several GB go straight to storage and are kept as compressed Parquet: a 265 MB CSV is stored as 26 MB.', stack: 'Parquet · DuckDB' },
+  { where: 'Google Cloud Run · us-central1', name: 'Notebook kernels', what: 'Real Jupyter kernels for Python and R, one per notebook. They read and save the same tables as the studio and the agents, and scale to zero when idle.', stack: 'ipykernel · IRkernel · FastAPI' },
   { where: 'AI routing', name: 'ARC, then Gemini', what: 'Plans and narration go to ARC first, then Gemini, or to your own keys. AI writes words, plans and code; never the numbers.', stack: 'ARC · Gemini · your own keys' },
 ];
 
@@ -56,15 +57,27 @@ const WORKFLOW: Array<{ step: string; usually: string; here: string }> = [
   { step: 'Import and connect', usually: 'Excel, or a database client such as DBeaver',
     here: 'Open CSV, Excel, JSON or Parquet files of several GB, or import from PostgreSQL, MySQL, BigQuery, Cloud Storage, an API or a web address.' },
   { step: 'Query and clean', usually: 'A SQL client, or pandas in a notebook',
-    here: 'Write SQL over your data (or ask in plain English and AI writes it), fix gaps and types in a click, and run a quality audit. Every change is a version you can undo.' },
+    here: 'Write SQL over your data (or ask in plain English and AI writes it), or over every table in the SQL Notebook. Fix gaps and types in a click and run a quality audit. Every change is a version you can undo.' },
   { step: 'Explore and test', usually: 'Python in Jupyter or Google Colab',
-    here: 'Profiles, distributions and correlations at a glance, then proper statistical tests, A/B tests, causal methods and survival analysis, with assumptions checked.' },
+    here: 'Profiles, distributions and correlations at a glance, then proper statistical tests, A/B tests, causal methods and survival analysis, with assumptions checked. Or write Python or R in the Jupyter Notebook, on the same tables.' },
   { step: 'Train models', usually: 'scikit-learn or XGBoost in Jupyter or Colab',
     here: 'AutoML across 12+ model families (XGBoost, LightGBM, CatBoost…), tuning, explanations, fairness, forecasting and a model registry, without writing code. Export the pipeline as a Python script, or any run as a Jupyter notebook.' },
   { step: 'Build dashboards', usually: 'Tableau or Power BI',
     here: 'Charts, KPI cards, filters and slicers you arrange yourself, or open a Tableau or Power BI workbook as a dashboard.' },
   { step: 'Report and share', usually: 'Slides and documents, assembled by hand',
     here: 'An editable report of everything you did, with the code and how to reproduce each number. Export it as PDF, HTML or Markdown.' },
+];
+
+/** The notebooks, kept in sync with the studio and the agents (README → Notebooks). */
+const NOTEBOOK_FEATURES: Array<{ title: string; text: string }> = [
+  { title: 'Live sync', text: 'A change made in a notebook, a studio step, by an agent or a colleague appears everywhere within about a second.' },
+  { title: 'Lineage', text: 'See which tables were made from which, what is out of date, and update everything downstream in one click.' },
+  { title: 'What changed', text: 'Every version says where it was made, by whom and with what code: studio steps written out as pandas or R.' },
+  { title: 'Merge, not overwrite', text: 'When two people change the same table, your steps are re-applied on top of theirs. Nothing is lost.' },
+  { title: 'Reactive cells', text: 'When a table changes, the cells that depend on it are found and run again, by you or automatically.' },
+  { title: 'Work together', text: 'See who is in the notebook and which cell they are in. Typing reaches the others live.' },
+  { title: 'Pin to the dashboard', text: 'A chart or table from any cell goes onto the Dashboard and into the Report, with the code behind it.' },
+  { title: 'Follows the table', text: 'Pins, dashboards and analyses travel with the table to your other devices and to your teammates.' },
 ];
 
 const WORDS = ['clean', 'test', 'model', 'forecast', 'explain', 'report'];
@@ -524,7 +537,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const navItems: Array<[string, string]> = [['Workflow', 'lp-workflow'], ['Studio', 'lp-steps'], ['Agents', 'lp-products'], ['Engine', 'lp-engine'], ['Developers', 'lp-developers'], ['Platform', 'lp-platform']];
+  const navItems: Array<[string, string]> = [['Workflow', 'lp-workflow'], ['Notebooks', 'lp-notebooks'], ['Studio', 'lp-steps'], ['Agents', 'lp-products'], ['Engine', 'lp-engine'], ['Developers', 'lp-developers'], ['Platform', 'lp-platform']];
 
   return (
     <div ref={scroller} role="dialog" aria-modal="true" aria-label="Data Science Studio" data-landing data-intro={intro}
@@ -650,6 +663,28 @@ export default function Landing({ onStart }: { onStart: () => void }) {
         </div>
       </section>
 
+      {/* The notebooks: Jupyter (Python, R) and SQL, on the same tables as the studio and the agents. */}
+      <section id="lp-notebooks" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
+        <Reveal className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 items-end">
+          <div>
+            <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>Notebooks</p>
+            <h2 className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>Jupyter and SQL,<br />in sync.</h2>
+          </div>
+          <p className="text-[18px] sm:text-[20px] leading-relaxed" style={{ color: '#d6d6d6' }}>
+            When you want code, open the Jupyter Notebook (Python or R on real kernels) or the SQL Notebook from any step.
+            They work on the same, current tables as the studio and the agents, so a table saved in a cell is in the studio at once, and the agents can write and run cells too.
+          </p>
+        </Reveal>
+        <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {NOTEBOOK_FEATURES.map(f => (
+            <Reveal key={f.title} className="rounded-[22px] p-7 lp-glass" style={{ background: C.card, border: `1px solid ${C.line}` }}>
+              <h3 className="text-[22px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{f.title}</h3>
+              <p className="mt-3 text-[15.5px] leading-relaxed" style={{ color: C.mute }}>{f.text}</p>
+            </Reveal>
+          ))}
+        </div>
+      </section>
+
       <Team demo={demo} />
 
       <div className="relative z-10"><Marquee /></div>
@@ -709,7 +744,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
           <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>Where it runs</p>
           <h2 className="mt-5 max-w-[900px] font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>Your browser and Google Cloud.</h2>
         </Reveal>
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-5" style={{ perspective: 1200 }}>
+        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" style={{ perspective: 1200 }}>
           {PLATFORM.map(p => (
             <div key={p.name} data-flip data-platform={`${p.name} · ${p.where}`} className="lp-tile lp-glass rounded-[22px] p-7 flex flex-col min-h-[300px]" style={{ background: C.card }}>
               <span className="text-[12px] uppercase tracking-[0.18em]" style={{ color: C.dim, fontFamily: LP_MONO }}>{p.where}</span>
@@ -765,7 +800,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
       {/* Two ways to use it */}
       <section data-scene="4" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-32 grid grid-cols-1 lg:grid-cols-2 gap-10">
         {([
-          { title: 'Start in your browser', sub: 'Free, with nothing to install:', items: ['SQL, statistics, machine learning, dashboards and reports in one place', 'Every step yourself, or automated by agents', 'Your work saved and versioned in your browser', 'Your own Gemini or ARC key, if you like'], cta: 'Try for free', primary: true },
+          { title: 'Start in your browser', sub: 'Free, with nothing to install:', items: ['SQL, statistics, machine learning, dashboards and reports in one place', 'Jupyter (Python and R) and SQL notebooks, in sync with the steps', 'Every step yourself, or automated by agents', 'Your work saved and versioned in your browser', 'Your own Gemini or ARC key, if you like'], cta: 'Try for free', primary: true },
           { title: 'Run it your way', sub: 'Source available, on your own machines:', items: ['The full source on GitHub, under the Business Source License', 'One command with Docker', 'The engine on Cloud Run, the studio anywhere', 'Notebooks that reproduce every run'], cta: 'View on GitHub', primary: false },
         ]).map((p, i) => (
           <div key={p.title} data-from={i ? 'right' : 'left'}><Card className="h-full p-8 sm:p-16 flex flex-col">
