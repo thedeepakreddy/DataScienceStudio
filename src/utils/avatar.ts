@@ -7,13 +7,28 @@
 // a small cookie (dss_avatar), so the studio's server can show it to the owner too.
 import { useEffect, useState } from 'react';
 
-export const AVATARS = [
-  { id: 'raccoon', label: 'Coder raccoon' }, { id: 'astronaut', label: 'Astronaut' }, { id: 'llama', label: 'DJ llama' },
-  { id: 'dragon', label: 'Data dragon' }, { id: 'owl', label: 'Graduate owl' }, { id: 'robot', label: 'Friendly robot' },
-  { id: 'muse', label: 'Data muse' }, { id: 'panda', label: 'Coffee panda' }, { id: 'space-cat', label: 'Space cat' },
-  { id: 'tree', label: 'Wise tree' },
+/** The pictures, in four sets (Account → Profile picture shows one set at a time). */
+export const AVATAR_SETS = [
+  { id: 'calm', label: 'Calm', items: [
+    ['cat', 'Cat'], ['kid-cap', 'Kid in a cap'], ['bear', 'Bear'], ['goose', 'Goose in a scarf'], ['mountain', 'Mountain'], ['astronaut', 'Astronaut'],
+    ['whale', 'Whale'], ['dog-headphones', 'Dog with headphones'], ['garden-robot', 'Garden robot'], ['campfire', 'Campfire'], ['fox', 'Fox'], ['bird', 'Bird'],
+  ] },
+  { id: 'story', label: 'Storybook', items: [
+    ['stargazer', 'Stargazer'], ['scarf-cat', 'Cat in a scarf'], ['polar-bear', 'Polar bear'], ['field-robot', 'Field robot'], ['wizard', 'Wizard'], ['autumn-fox', 'Autumn fox'],
+    ['pilot-penguin', 'Pilot penguin'], ['deer', 'Deer'], ['ghost', 'Ghost'], ['scientist', 'Scientist'], ['dragon', 'Dragon'], ['moon-whale', 'Moon whale'],
+  ] },
+  { id: 'bots', label: 'Bots', items: [
+    ['bot', 'Happy bot'], ['bot-cat', 'Cat bot'], ['bot-astronaut', 'Astronaut bot'], ['bot-hood', 'Hooded bot'], ['bot-sprout', 'Sprout bot'], ['bot-dj', 'DJ bot'],
+    ['bot-brain', 'Brain bot'], ['bot-fox', 'Fox bot'], ['bot-graduate', 'Graduate bot'], ['bot-visor', 'Visor bot'], ['bot-straw-hat', 'Bot in a straw hat'], ['bot-cloud', 'Cloud bot'],
+  ] },
+  { id: 'pixel', label: 'Pixel', items: [
+    ['pixel-bot', 'Pixel bot'], ['pixel-cat', 'Pixel cat'], ['pixel-astronaut', 'Pixel astronaut'], ['pixel-wizard', 'Pixel wizard'], ['pixel-sprout', 'Pixel sprout'], ['pixel-dj', 'Pixel DJ'],
+    ['pixel-brain', 'Pixel brain'], ['pixel-fox', 'Pixel fox'], ['pixel-graduate', 'Pixel graduate'], ['pixel-alien', 'Pixel alien'], ['pixel-ninja', 'Pixel ninja'], ['pixel-cloud', 'Pixel cloud'],
+  ] },
 ] as const;
-export type AvatarId = (typeof AVATARS)[number]['id'];
+
+export const AVATARS = AVATAR_SETS.flatMap(set => set.items.map(([id, label]) => ({ id, label, set: set.id })));
+export type AvatarId = (typeof AVATAR_SETS)[number]['items'][number][0];
 
 const KEY = 'dss-avatar';
 const EVENT = 'studio:avatar';

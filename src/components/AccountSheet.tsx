@@ -4,9 +4,9 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { onGitHubReturn, openGitHubWindow } from '../github/popup';
-import { AVATARS, avatarUrl, setAvatar, useAvatar } from '../utils/avatar';
+import { AVATARS, AVATAR_SETS, avatarUrl, setAvatar, useAvatar } from '../utils/avatar';
 import { AlertTriangle, CheckCircle2, ChevronRight, Gauge, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
@@ -163,22 +163,7 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
           )}
         </div>
 
-        <div className="mt-4 space-y-2">
-          <div className="flex items-center justify-between gap-3">
-            <p className="text-sm font-medium text-label">Profile picture</p>
-            {avatar && <button type="button" className="btn btn-plain btn-sm -mr-2" data-agent="account-avatar-clear" onClick={() => setAvatar(null)}>Use the default</button>}
-          </div>
-          <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Profile picture">
-            {AVATARS.map(a => (
-              <button key={a.id} type="button" role="radio" aria-checked={avatar === a.id} aria-label={a.label} title={a.label}
-                data-agent={`account-avatar-${a.id}`} onClick={() => setAvatar(a.id)}
-                className={`relative aspect-square rounded-full transition-transform hover:scale-105 active:scale-95 ${avatar === a.id ? 'ring-[3px] ring-blue ring-offset-2 ring-offset-[var(--raised)]' : 'opacity-90 hover:opacity-100'}`}>
-                <img src={avatarUrl(a.id)} alt="" loading="lazy" className="w-full h-full rounded-full object-cover" />
-              </button>
-            ))}
-          </div>
-          <p className="flex items-center gap-2 text-xs text-label-3"><img src={avatarUrl(null)} alt="" className="w-5 h-5 rounded-full" />{avatar ? 'Shown at the top of the studio on this device.' : 'You have the default picture. Pick one to make it yours.'}</p>
-        </div>
+        <AvatarPicker />
 
         {gh?.configured && (
           <div className="mt-4 space-y-2" data-agent="account-github">
@@ -297,6 +282,58 @@ export function SignInGate({ session, problem }: { session: SessionInfo; problem
           <a href="/privacy.html" className="text-blue hover:underline">Privacy</a> · <a href="/terms.html" className="text-blue hover:underline">Terms</a>
         </p>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Profile picture: one compact row (the picture, its name and Change). Change opens the
+ * pictures in place, one set at a time, so the sheet stays short.
+ */
+function AvatarPicker() {
+  const avatar = useAvatar();
+  const current = AVATARS.find(a => a.id === avatar);
+  const [open, setOpen] = useState(false);
+  const [set, setSet] = useState<string>(current?.set ?? AVATAR_SETS[0].id);
+  const shown = AVATAR_SETS.find(x => x.id === set) ?? AVATAR_SETS[0];
+  return (
+    <div className="mt-4 rounded-2xl bg-well p-3" data-agent="account-avatar">
+      <div className="flex items-center gap-3">
+        <img src={avatarUrl(avatar)} alt="" className="w-11 h-11 rounded-full object-cover shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-label">Profile picture</p>
+          <p className="text-xs text-label-2 truncate">{current ? current.label : 'The default picture'}</p>
+        </div>
+        <button type="button" className="btn btn-sm btn-secondary" aria-expanded={open} data-agent="account-avatar-change" onClick={() => setOpen(o => !o)}>
+          {open ? 'Close' : 'Change'}
+        </button>
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden">
+            <div className="pt-3">
+              <div className="flex p-[3px] rounded-[10px] bg-fill" role="tablist" aria-label="Picture sets">
+                {AVATAR_SETS.map(x => (
+                  <button key={x.id} type="button" role="tab" aria-selected={set === x.id} data-agent={`account-avatar-set-${x.id}`} onClick={() => setSet(x.id)}
+                    className={`flex-1 h-7 rounded-[7px] text-xs font-medium transition ${set === x.id ? 'bg-raised text-label shadow-[0_1px_3px_rgba(0,0,0,0.12)] dark:bg-fill-strong' : 'text-label-2 hover:text-label'}`}>
+                    {x.label}
+                  </button>
+                ))}
+              </div>
+              <div className="mt-2 p-1 grid grid-cols-6 gap-2" role="radiogroup" aria-label={`${shown.label} pictures`}>
+                {shown.items.map(([id, label]) => (
+                  <button key={id} type="button" role="radio" aria-checked={avatar === id} aria-label={label} title={label}
+                    data-agent={`account-avatar-${id}`} onClick={() => setAvatar(id)}
+                    className={`relative aspect-square rounded-full transition-transform hover:scale-[1.08] active:scale-95 ${avatar === id ? 'ring-2 ring-label ring-offset-2 ring-offset-[var(--well)]' : ''}`}>
+                    <img src={avatarUrl(id)} alt="" loading="lazy" className="w-full h-full rounded-full object-cover" />
+                  </button>
+                ))}
+              </div>
+              {avatar && <button type="button" className="mt-2 text-xs text-label-2 hover:text-label underline-offset-2 hover:underline" data-agent="account-avatar-clear" onClick={() => setAvatar(null)}>Use the default picture</button>}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
