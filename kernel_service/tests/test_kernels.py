@@ -49,6 +49,7 @@ def client(engine_url, tmp_path_factory):
                        # The test venv sits in a root-only folder, so kernels run as this user here.
                        "KERNEL_UID_BASE": os.environ.get("TEST_KERNEL_UID_BASE", "0")})
     if not (HERE / "studio_lib" / "r-lib" / "studio").exists() and shutil.which("R"):
+        (HERE / "studio_lib" / "r-lib").mkdir(exist_ok=True)   # R CMD INSTALL needs the folder to exist
         subprocess.run(["R", "CMD", "INSTALL", "--no-test-load", "-l", str(HERE / "studio_lib" / "r-lib"), str(HERE / "studio_lib" / "r" / "studio")],
                        check=True, capture_output=True)
     sys.path.insert(0, str(HERE))
