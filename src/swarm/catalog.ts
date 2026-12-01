@@ -18,6 +18,7 @@ import type { AgentRole } from './agents';
 import type { RunInput } from '../contexts/WorkspaceContext';
 import { ENGINE_AGENT_CAPABILITIES } from './engineCapabilities';
 import { NOTEBOOK_CAPABILITIES } from './notebookCapabilities';
+import { GITHUB_CAPABILITIES } from './githubCapabilities';
 import { abTest } from '../utils/abTest';
 import { UI_SCRIPTS, type UiScript } from './uiScripts';
 import { reviewDataChange, reviewModel, reviewTest } from './review';
@@ -91,6 +92,8 @@ export interface Capability {
   ui?: UiScript;
   /** Only possible on the page (its state lives in a screen, not in data). */
   uiOnly?: boolean;
+  /** Writes outside the studio (a commit to your GitHub): waits for your approval in every mode, even "Watch them work". */
+  alwaysAsk?: boolean;
   /** The producing agent's own check of its output (labelled self-check, 9.3). */
   selfCheck: (p: any, before: Dataset | null, after: Dataset | null, result: CapabilityResult) => { ok: boolean; detail: string };
 }
@@ -612,7 +615,7 @@ const OTHER: Capability[] = [
 ];
 
 export const CAPABILITIES: Record<string, Capability> = Object.fromEntries(
-  [...(Object.keys(DATA_OPS) as OperationId[]).filter(op => op in OPERATIONS).map(dataCapability), ...OTHER, ...ENGINE_AGENT_CAPABILITIES, ...NOTEBOOK_CAPABILITIES]
+  [...(Object.keys(DATA_OPS) as OperationId[]).filter(op => op in OPERATIONS).map(dataCapability), ...OTHER, ...ENGINE_AGENT_CAPABILITIES, ...NOTEBOOK_CAPABILITIES, ...GITHUB_CAPABILITIES]
     .map(c => [c.id, UI_SCRIPTS[c.id] ? { ...c, ui: UI_SCRIPTS[c.id] } : c]),
 );
 
@@ -634,6 +637,8 @@ export const NOT_FOR_AGENTS: Record<string, string> = {
   'analysis.from-sql': 'Needs your database password; only you connect to a database.',
   'analysis.from-bigquery': 'Runs queries that can cost money in your BigQuery project; only you run them.',
   'analysis.from-gcs': 'Reads files from your cloud storage; only you choose what comes in.',
+  'github.connect': 'Connects your own GitHub account and chooses its repositories; only you can sign in to GitHub.',
+  'account.sign-in-email': 'Sends a sign-in link to your inbox; only you can open it.',
   'sync.keep-mine': 'Saves your version over a newer one someone else made; only you decide to replace a teammate’s work.',
   'sync.autoload': 'A personal setting for how your screen follows changes made elsewhere; only you choose it.',
   'import.bi-workbook': 'Needs a Tableau or Power BI file you choose; agents can’t pick files from your computer.',

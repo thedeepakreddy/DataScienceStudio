@@ -279,8 +279,29 @@ const STEP_WORDS: [RegExp, string][] = [
 
 type Direct = { capability: string; params: Record<string, unknown>; why: string };
 
+/** Requests about GitHub: list a repo's files, open a data file, save a notebook or the report. */
+const REPO = String.raw`(?:https?:\/\/github\.com\/)?([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?`;
+function githubCommand(request: string): Direct[] | null {
+  const r = request.trim().replace(/[.!]$/, '');
+  const pr = /\b(pull request|\bPR\b)/i.test(r);
+  let m = r.match(new RegExp(String.raw`\b(?:open|import|load|read)\s+(?:the\s+)?(?:file\s+)?[“"']?([\w./ -]+?\.(?:csv|tsv|txt|xlsx|xls|json|jsonl|ndjson|parquet))[”"']?\s+from\s+(?:github\s+)?(?:repo(?:sitory)?\s+)?${REPO}(?:\s+(?:branch|on)\s+([\w./-]+))?\s*$`, 'i'));
+  if (m) return [{ capability: 'github.import', params: { repo: m[2], path: m[1].trim(), ...(m[3] ? { ref: m[3] } : {}) }, why: `Read ${m[1].trim()} from ${m[2]} on GitHub, as a file from your computer would be (it replaces the data on screen, so it needs its own approval).` }];
+  m = r.match(new RegExp(String.raw`\b(?:list|show|what(?:'s| is) in)\s+(?:the\s+)?(?:files\s+in\s+)?(?:github\s+)?(?:repo(?:sitory)?\s+)?${REPO}(?:\s+(?:folder|in)\s+([\w./-]+))?\s*$`, 'i'));
+  if (m && /github|repo|files/i.test(r)) return [{ capability: 'github.files', params: { repo: m[1], ...(m[2] ? { path: m[2] } : {}) }, why: `List what the studio can open in ${m[1]}.` }];
+  m = r.match(new RegExp(String.raw`\b(?:save|push|commit)\s+(?:the\s+)?notebook\s+[“"']?(.+?)[”"']?\s+to\s+(?:github\s+)?(?:repo(?:sitory)?\s+)?${REPO}(?:\s|$)`, 'i'));
+  if (m) return [{ capability: 'github.save_notebook', params: { repo: m[2], notebook: m[1].trim(), ...(pr ? { pullRequest: true } : {}) }, why: `Save the notebook “${m[1].trim()}” to ${m[2]}${pr ? ' on a new branch with a pull request' : ''} (it writes to your GitHub, so it always waits for your approval).` }];
+  m = r.match(new RegExp(String.raw`\b(?:save|push|commit|publish)\s+(?:the\s+)?report\b.*?\bto\s+(?:github\s+)?(?:repo(?:sitory)?\s+)?${REPO}(?:\s|$)`, 'i'));
+  if (m) {
+    const include = ['report', 'code', ...(/\b(with|and|including)\s+(the\s+)?data\b/i.test(r) ? ['data'] : [])];
+    return [{ capability: 'github.save_report', params: { repo: m[1], include, ...(pr ? { pullRequest: true } : {}) }, why: `Save the report and its code${include.includes('data') ? ' and data' : ''} to ${m[1]}${pr ? ' with a pull request' : ''} (it writes to your GitHub, so it always waits for your approval).` }];
+  }
+  return null;
+}
+
 /** Requests about the notebooks and the workspace's tables (these don't need data on screen). */
 function notebookCommand(request: string, text: string): Direct[] {
+  const gh = githubCommand(request);
+  if (gh) return gh;
   if (has(text, 'update (all |everything )?downstream', 'refresh (the )?(downstream|derived|lineage)', 'update (the )?lineage', 'bring everything up to date', 'update (the )?(out.of.date|stale) tables')) {
     return [{ capability: 'lineage.update', params: {}, why: 'Make every out-of-date table again from its latest inputs (SQL on the engine, notebook-made tables by re-running their notebook).' }];
   }

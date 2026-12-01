@@ -170,7 +170,7 @@ async function saveOutputs(meta: StoredNotebookMeta, lang: 'sql' | KernelLanguag
   }
 }
 
-async function findNotebook(ref: string): Promise<StoredNotebookMeta> {
+export async function findNotebook(ref: string): Promise<StoredNotebookMeta> {
   const list = await engine.notebooks.list();
   const hit = list.find(n => n.id === ref) ?? list.find(n => n.name.toLowerCase() === ref.trim().toLowerCase())
     ?? list.find(n => n.name.toLowerCase().includes(ref.trim().toLowerCase()));

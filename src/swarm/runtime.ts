@@ -138,6 +138,7 @@ const sleep = (ms: number) => new Promise(r => setTimeout(r, ms));
 export type ApprovalMode = 'auto' | 'ask';
 export const preApproved = (capability: string, mode: ApprovalMode = 'ask') => {
   const rule = CAPABILITIES[capability]?.approval;
+  if (CAPABILITIES[capability]?.alwaysAsk) return false;
   return mode === 'auto' ? !!rule && rule !== 'prohibited' : rule === 'autonomous';
 };
 

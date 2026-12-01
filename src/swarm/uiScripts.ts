@@ -9,6 +9,7 @@ import { Driver, UiError, findTarget, waitForLoggedRun } from './interaction';
 import type { CapabilityResult, StudioPort } from './catalog';
 import { deepEdaResult } from './findings';
 import { designDashboard } from './dashboardDesign';
+import { parseRepo } from '../github/client';
 
 export const DASHBOARD_APPLY_EVENT = 'studio:dashboard-apply';
 export const DASHBOARD_APPLIED_EVENT = 'studio:dashboard-applied';
@@ -372,6 +373,23 @@ export const UI_SCRIPTS: Record<string, UiScript> = {
     await d.click('report-pdf', 'Download PDF');
     d.done('PDF downloaded');
     return { summary: 'Downloaded the report as a PDF.', data: { file: 'pdf' } };
+  },
+
+  // Saves the report to GitHub as a person does: the GitHub button, the choices, Save.
+  'github.save_report': async (p, d) => {
+    const repo = parseRepo(String(p.repo)) ?? String(p.repo);
+    const include: string[] = Array.isArray(p.include) && p.include.length ? p.include : ['report', 'code'];
+    await d.navigate('reports', 'Opening Report');
+    await d.click('report-github', 'GitHub');
+    await d.waitFor('github-repo', 15_000);
+    await d.select('github-repo', repo, `Repository ${repo}`);
+    for (const k of ['report', 'code', 'data']) await d.check(`github-report-${k}`, include.includes(k), k === 'report' ? 'The report' : k === 'code' ? 'Code and notebook' : 'The data');
+    if (p.folder) await d.type('github-path', String(p.folder), 'Folder');
+    if (p.pullRequest) await d.click('github-mode-pr', 'Pull request');
+    await d.click('github-save-commit', p.pullRequest ? 'Save and open a pull request' : 'Save to GitHub');
+    const saved = await d.waitFor('github-saved', 120_000);
+    d.done('Saved to GitHub');
+    return { summary: saved.textContent?.trim() || `Saved the report to ${repo}.`, data: { repo, include } };
   },
 
   'report.package': async (_p, d) => {
