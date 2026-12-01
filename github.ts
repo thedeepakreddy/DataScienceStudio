@@ -63,7 +63,7 @@ export function openToken(cfg: AuthConfig, sealed: string | undefined, sid: stri
 }
 
 const REPO_RE = /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/;
-const REF_RE = /^[A-Za-z0-9._\/-]{1,200}$/;
+const REF_RE = /^[A-Za-z0-9._/-]{1,200}$/;
 export function cleanRepo(r: unknown): string {
   if (typeof r !== 'string' || !REPO_RE.test(r) || r.includes('..')) throw new GitHubError('Name the repository as owner/name.', 400, 'bad_repo');
   return r;
@@ -78,6 +78,7 @@ export function cleanRef(r: unknown): string | undefined {
 export function cleanPath(p: unknown, { allowRoot = false } = {}): string {
   const s = typeof p === 'string' ? p.replace(/^\/+|\/+$/g, '') : '';
   if (!s && allowRoot) return '';
+  // eslint-disable-next-line no-control-regex -- refusing control characters is the point
   if (!s || s.length > 400 || s.split('/').some(part => !part || part === '.' || part === '..') || /[\x00-\x1f\\]/.test(s)) {
     throw new GitHubError('That isn’t a valid path in the repository.', 400, 'bad_path');
   }
