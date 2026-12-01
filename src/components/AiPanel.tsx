@@ -53,6 +53,19 @@ function PaperTile({ design, dark }: { design: Shader; dark: boolean }) {
   return <div ref={ref} className="absolute inset-0" />;
 }
 
+/** Just the living artwork of a design (no AI mark), filling its parent. Static colours without rich effects. */
+export function ArtFill({ design }: { design: AiDesign }) {
+  const dark = useDark();
+  const rich = useRichEffects();
+  const d = DESIGNS[design];
+  const c = dark ? d.dark : d.light;
+  return (
+    <div aria-hidden="true" className="absolute inset-0" style={{ background: `linear-gradient(135deg, ${c[0]}, ${c[1]} 60%, ${c[2] ?? c[0]})` }}>
+      {rich && <PaperTile design={d} dark={dark} />}
+    </div>
+  );
+}
+
 /** The colour tile: shader, the AI mark and a label. */
 export function AiTile({ design, label, wide = false }: { design: AiDesign; label: string; wide?: boolean }) {
   const dark = useDark();

@@ -207,8 +207,10 @@ export const EngineMethod: React.FC<{ method: Method; dataset: Dataset }> = ({ m
 };
 
 /** One group of the Statistics stage: a guide, method chips, and the chosen method. */
-export default function MethodPanel({ group, dataset, builtins = {} }: { group: GroupId; dataset: Dataset; builtins?: Record<string, BuiltinMethod> }) {
-  const ids = useMemo(() => GROUP_METHODS[group].filter(id => builtins[id] || ENGINE_METHODS[id]), [group, builtins]);
+export default function MethodPanel({ group, dataset, builtins = {}, only }: {
+  group: GroupId; dataset: Dataset; builtins?: Record<string, BuiltinMethod>; /** Show just this method, without the chips (the page has its own). */ only?: string;
+}) {
+  const ids = useMemo(() => GROUP_METHODS[group].filter(id => (!only || id === only) && (builtins[id] || ENGINE_METHODS[id])), [group, builtins, only]);
   const [active, setActive] = useState(ids[0]);
   const guide = GUIDES[group];
   const title = (id: string) => builtins[id]?.title ?? ENGINE_METHODS[id]?.title ?? id;

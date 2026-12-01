@@ -215,6 +215,7 @@ Switching steps animates: the new page slides in from the side it comes from (fo
 
 ### 1. Import
 The page puts the most-used actions first: add a file, try a sample, set a goal, then other sources.
+- **Every way to bring data in, in one row of tabs at the top:** Upload a file, Large file, Web address, API, Database, BigQuery, Cloud Storage, Tableau / Power BI and In the engine. Upload shows the drop area with the **Large file** panel (with its own artwork) under it; the other tabs show their form in the same place. **What do you want to find out?** comes before the samples.
 - **Remove dataset:** a red button opposite the page title (when data is loaded) removes the dataset from this workspace with its saved versions and analyses, after you confirm (the same as *Clear Saved Work* in History).
 - **Files:** CSV/TSV (delimiter detected), Excel `.xlsx` (with a sheet picker), JSON / JSON Lines (nested objects flattened) and Parquet, parsed in the browser up to 100 MB. Larger files (several GB) go straight to the engine.
 - **Other sources, through the engine:** a web address; a **JSON API** (bearer token, key in a header or the address, or username and password; page numbers, offsets, *next* links or cursors; nested fields become columns; the key is never stored); PostgreSQL or MySQL (read-only `SELECT`); BigQuery; Google Cloud Storage. Every address is checked against private networks.
