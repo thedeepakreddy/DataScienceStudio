@@ -13,6 +13,9 @@ import { runBrowserSql } from '../../utils/duckdbBrowser';
 import { checkReadOnly, chooseWhere, fromIpynb, newCell, reactiveCells, staleReads, tablesIn, toCsv, toIpynb, type LocalTable, type NotebookCell } from '../../notebook/model';
 import Orb from '../Orb';
 import WhatChanged from './WhatChanged';
+import PinButton, { type PinInput } from '../pins/PinButton';
+import { pinHeadlineFor, pinTitle, type NotebookPinResult } from '../../notebook/pins';
+import { updateNotebookPins } from '../../utils/workspaceStore';
 import LineagePanel from './LineagePanel';
 import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
@@ -84,7 +87,8 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   // The open notebook, for events that arrive between renders.
   const nbIdRef = useRef<string | null>(null);
   const revisionRef = useRef(0);
-  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; });
+  const nbNameRef = useRef('Untitled notebook');
+  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; nbNameRef.current = nb.name; });
   /** "Open this notebook" from elsewhere (Lineage, the studio): open it and show the cell. */
   const handleOpenRequest = async (): Promise<boolean> => {
     const req = takeOpenRequest('sql');
@@ -193,6 +197,9 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
         out = { columns: r.columns, types: r.types, rows: r.rows, truncated: r.truncated, read: r.read, ms: r.ms, where: 'cloud' as const };
       }
       change(cs => cs.map(c => c.id === cell.id ? { ...c, output: { ...out!, rows: out!.rows.slice(0, 1000), ranAt: new Date().toISOString() }, error: undefined } : c));
+      // Pins of this cell on the Dashboard take the new result.
+      const res = sqlPinResult({ ...cell, output: { ...out!, ranAt: new Date().toISOString() } }, nbNameRef.current, null);
+      if (res) void updateNotebookPins(nbIdRef.current, cell.id, res, pinHeadlineFor(res)).catch(() => undefined);
     } catch (err) {
       const message = String((err as Error)?.message || err).split('\n').slice(0, 4).join('\n');
       change(cs => cs.map(c => c.id === cell.id ? { ...c, error: message } : c));
@@ -407,6 +414,11 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
                 onFix={async () => askAgents({ fix: { sql: cell.source, error: cell.error } })}
                 onApplyFix={sql => { const next = { ...cell, source: sql }; change(cs => cs.map(c => c.id === cell.id ? next : c)); void runCell(next); }}
                 onSaveAs={(name, label, replace) => saveAs(cell, name, label, replace)}
+                pin={(() => {
+                  const res = sqlPinResult(cell, nb.name, i + 1);
+                  return res ? { title: pinTitle(cell.source, nb.name, i + 1), headline: pinHeadlineFor(res),
+                    view: { kind: 'notebook' as const, notebookId: nb.id, cellId: cell.id, language: 'sql' as const }, capability: 'notebook.cell', params: {}, result: res } : null;
+                })()}
                 onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })} />}
             {changes?.cell === cell.id && (
               <WhatChanged name={changes.name} from={changes.from} to={changes.to} language="sql" onClose={() => setChanges(null)} />
@@ -448,13 +460,14 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onApprove, onPin, onUnpinAndRun, onDelete, onMove, onFix, onApplyFix, onSaveAs, onWhatChanged }: {
+function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onApprove, onPin, onUnpinAndRun, onDelete, onMove, onFix, onApplyFix, onSaveAs, onWhatChanged, pin }: {
   key?: React.Key; cell: NotebookCell; heads: Record<string, number>; running: boolean; names: string[];
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onPin: (pins: Record<string, number>) => void; onUnpinAndRun: () => void; onDelete: () => void; onMove: (by: -1 | 1) => void;
   onFix: () => Promise<{ sql: string; explanation: string }>; onApplyFix: (sql: string) => void;
   onSaveAs: (name: string, label: string, replace?: boolean) => Promise<{ name: string; version: number; rows: number }>;
   onWhatChanged: (s: { name: string; from: number; to: number }) => void;
+  pin: PinInput | null;
 }) {
   const stale = staleReads(cell, heads);
   const pending = cell.author && !cell.author.approved;
@@ -591,6 +604,7 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
               {out.total != null ? `${out.total.toLocaleString()} row${out.total === 1 ? '' : 's'}` : `${out.rows.length.toLocaleString()}${out.truncated ? '+' : ''} row${out.rows.length === 1 && !out.truncated ? '' : 's'}`}
               {out.rows.length > SHOWN_ROWS ? ` · showing ${SHOWN_ROWS}` : ''}
             </span>
+            {pin && <PinButton pin={pin} agent="notebook-pin" />}
             <button type="button" className={PRIMARY} data-agent="notebook-save-dataset" onClick={() => { setSaved(null); setSaving({ name: Object.keys(out.read)[0] ?? 'result', label: '' }); }}>Save as dataset</button>
             <button type="button" className="btn btn-icon w-8 h-8" aria-label="Download CSV" onClick={download}><Download className="w-4 h-4" /></button>
           </div>
@@ -655,4 +669,12 @@ function fmt(v: unknown): string {
   if (typeof v === 'number') return Number.isInteger(v) ? v.toLocaleString() : v.toLocaleString(undefined, { maximumFractionDigits: 6 });
   if (typeof v === 'object') return JSON.stringify(v);
   return String(v);
+}
+
+/** A SQL cell's result table, ready to pin (null before it has run). */
+function sqlPinResult(cell: NotebookCell, notebookName: string, cellNo: number | null): NotebookPinResult | null {
+  const out = cell.output;
+  if (!out || cell.error || !out.columns.length) return null;
+  return { outputs: [{ kind: 'table', columns: out.columns, rows: out.rows.slice(0, 50), total: out.total ?? out.rows.length }],
+    code: cell.source, language: 'sql', reads: out.read, notebookName, cellNo, ranAt: out.ranAt };
 }

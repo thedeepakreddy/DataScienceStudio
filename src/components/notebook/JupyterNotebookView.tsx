@@ -23,6 +23,9 @@ import LineagePanel from './LineagePanel';
 import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 import { changedElsewhere, dependentCells } from '../../notebook/reactive';
+import { jupyterPinResult, pinHeadlineFor, pinTitle } from '../../notebook/pins';
+import PinButton, { type PinInput } from '../pins/PinButton';
+import { updateNotebookPins } from '../../utils/workspaceStore';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
 /** The notebook's own origin: its saves are announced to the studio like any other screen's. */
@@ -157,7 +160,8 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   const nbIdRef = useRef<string | null>(null);
   const revisionRef = useRef(0);
   const langRef = useRef<KernelLanguage>('python');
-  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; langRef.current = nb.language; });
+  const nbNameRef = useRef('Untitled notebook');
+  useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; langRef.current = nb.language; nbNameRef.current = nb.name; });
   useLiveCatalog(() => void refreshCatalog(), {
     origin: NB_ORIGIN,
     onNotebookSaved: e => {
@@ -235,6 +239,12 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
         reads: r.reads, kept: r.kept && Object.keys(r.kept).length ? r.kept : undefined, writes: r.writes,
       }));
       if (r.writes.length || Object.keys(r.reads).length) void refreshCatalog();
+      // Pins of this cell on the Dashboard take the new result.
+      if (r.status === 'ok') {
+        const ran = { ...cell, outputs: r.outputs, executionCount: r.executionCount, reads: r.reads, kept: r.kept, ranAt: new Date().toISOString() };
+        const res = jupyterPinResult(ran, langRef.current, nbNameRef.current);
+        void updateNotebookPins(nbIdRef.current, cell.id, res, pinHeadlineFor(res)).catch(() => undefined);
+      }
       return r.status === 'ok';
     } catch (err) {
       const e = err as KernelApiError;
@@ -595,6 +605,11 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
                 onApplyFix={code => { const next = { ...cell, source: code }; setCell(cell.id, () => next); void runMany([next]); }}
                 onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })}
                 onMerge={(table) => void runMany(cellsToReplay(nb.cells, cell.id, table))}
+                pin={cell.status === 'ok' && cell.outputs?.length ? (() => {
+                  const res = jupyterPinResult(cell, nb.language, nb.name);
+                  return res.outputs.length ? { title: pinTitle(cell.source, nb.name, cell.executionCount ?? null), headline: pinHeadlineFor(res),
+                    view: { kind: 'notebook' as const, notebookId: nb.id, cellId: cell.id, language: nb.language }, capability: 'notebook.cell', params: {}, result: res } : null;
+                })() : null}
                 replayFrom={(table) => { const r = cellsToReplay(nb.cells, cell.id, table)[0]; return r ? r.executionCount ?? nb.cells.indexOf(r) + 1 : null; }} />}
             {changes?.cell === cell.id && (
               <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
@@ -653,13 +668,15 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom }: {
+function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom, pin }: {
   key?: React.Key; cell: JupyterCell; language: KernelLanguage; heads: Record<string, number>; running: boolean; queued: boolean;
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onDelete: () => void; onMove: (by: -1 | 1) => void;
   onFix: () => Promise<{ code: string; explanation: string }>; onApplyFix: (code: string) => void;
   onWhatChanged: (s: Staleness) => void;
   onMerge: (table: string) => void; replayFrom: (table: string) => number | null;
+  /** The cell's result, ready to pin to the Dashboard (null when there's nothing to pin). */
+  pin: PinInput | null;
 }) {
   const stale = staleCell(cell, heads);
   const pending = cell.author && !cell.author.approved;
@@ -731,6 +748,7 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
       {(cell.outputs?.length ?? 0) > 0 && (
         <div className="px-[18px] pb-4 space-y-2.5" aria-label="Output">
           {cell.outputs!.map((o, i) => <Output key={i} output={o} />)}
+          {pin && !running && <div className="flex justify-end"><PinButton pin={pin} agent="jupyter-pin" /></div>}
         </div>
       )}
 

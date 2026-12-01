@@ -24,7 +24,7 @@ export type Block =
   | { id: string; kind: 'bars'; caption: string; data: { label: string; value: number }[]; format?: 'pct' | 'num' }
   | { id: string; kind: 'histogram'; caption: string; data: { label: string; value: number }[] }
   | { id: string; kind: 'heatmap'; caption: string; columns: string[]; matrix: (number | null)[][] }
-  | { id: string; kind: 'code'; caption: string; language: 'python' | 'sql'; code: string }
+  | { id: string; kind: 'code'; caption: string; language: 'python' | 'sql' | 'r'; code: string }
   | { id: string; kind: 'callout'; tone: 'info' | 'warn' | 'ai'; title?: string; text: string }
   | { id: string; kind: 'analysis'; title: string; headline: string; lines: string[]; when: number; view?: PinView; result?: unknown; capability?: string; runId?: string };
 
@@ -267,7 +267,18 @@ export function buildReport(x: ReportInputs): ReportDoc {
     blocks: [
       ...(kpiRows.length ? [{ id: 'dash-kpis', kind: 'table' as const, caption: `KPIs (dashboard “${dash!.name}”, on the current data)`, columns: [{ key: 'name', label: 'KPI' }, { key: 'value', label: 'Value', align: 'right' as const }, { key: 'formula', label: 'Formula' }], rows: kpiRows }] : []),
       ...(dash?.activeComponents?.length ? [{ id: 'dash-components', kind: 'bullets' as const, title: `Dashboard “${dash.name}” shows`, items: dash.activeComponents.map(c => c.replace('#', ' #')) }] : []),
-      ...x.pins.map(p => ({ id: `pin-${p.id}`, kind: 'analysis' as const, title: p.title, headline: p.headline, lines: [], when: p.computedAt, view: p.view, result: p.result, capability: p.capability, runId: (p.result as any)?.runId })),
+      ...x.pins.flatMap(p => {
+        const nb = p.view.kind === 'notebook' ? p.result as { code?: string; language?: string; reads?: Record<string, number>; notebookName?: string; cellNo?: number | null } : null;
+        const lines = nb ? [
+          `From the ${nb.language === 'sql' ? 'SQL' : nb.language === 'r' ? 'R' : 'Python'} notebook “${nb.notebookName ?? ''}”${nb.cellNo ? `, cell [${nb.cellNo}]` : ''}.`,
+          ...(nb.reads && Object.keys(nb.reads).length ? [`Used ${Object.entries(nb.reads).map(([t, v]) => `${t} version ${v}`).join(', ')}.`] : []),
+        ] : [];
+        return [
+          { id: `pin-${p.id}`, kind: 'analysis' as const, title: p.title, headline: p.headline, lines, when: p.computedAt, view: p.view, result: p.result, capability: nb ? undefined : p.capability, runId: (p.result as any)?.runId },
+          // The code that made a notebook result, so the report shows how to get it again.
+          ...(nb?.code ? [{ id: `pin-code-${p.id}`, kind: 'code' as const, caption: `The cell behind “${p.title}”`, language: nb.language === 'sql' ? 'sql' as const : nb.language === 'r' ? 'r' as const : 'python' as const, code: nb.code }] : []),
+        ];
+      }),
       ...(!kpiRows.length && !x.pins.length ? [{ id: 'dash-none', kind: 'callout' as const, tone: 'info' as const, text: 'No KPIs or pinned analyses yet. Save a dashboard with KPIs, or pin results, and they appear here.' }] : []),
     ],
   });

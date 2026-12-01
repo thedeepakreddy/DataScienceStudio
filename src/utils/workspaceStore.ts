@@ -327,7 +327,9 @@ export async function deleteDashboard(id: string): Promise<void> {
 
 export type PinView =
   | { kind: 'method'; methodId: string; values: Record<string, unknown> }
-  | { kind: 'automl' | 'explain' | 'monitor' | 'scenarios' | 'predict' };
+  | { kind: 'automl' | 'explain' | 'monitor' | 'scenarios' | 'predict' }
+  /** A notebook cell's result; it updates itself when the cell runs again. */
+  | { kind: 'notebook'; notebookId: string | null; cellId: string; language: 'python' | 'r' | 'sql' };
 
 export interface PinRecord {
   id: string;
@@ -367,6 +369,19 @@ export async function addPin(pin: Omit<PinRecord, 'id' | 'order' | 'computedAt'>
   await done(tx);
   pinsChanged(pin.datasetId);
   return record;
+}
+
+/** A notebook cell ran again: every pin of that cell takes its new result. Returns how many changed. */
+export async function updateNotebookPins(notebookId: string | null, cellId: string, result: unknown, headline: string): Promise<number> {
+  const db = await openDb();
+  const all = await promisify(db.transaction('pins').objectStore('pins').getAll()) as PinRecord[];
+  const mine = all.filter(p => p.view.kind === 'notebook' && p.view.cellId === cellId && (!notebookId || p.view.notebookId === notebookId || !p.view.notebookId));
+  if (!mine.length) return 0;
+  const tx = db.transaction('pins', 'readwrite');
+  for (const p of mine) tx.objectStore('pins').put({ ...p, result, headline, computedAt: Date.now(), view: { ...p.view, ...(notebookId ? { notebookId } : {}) } });
+  await done(tx);
+  new Set(mine.map(p => p.datasetId)).forEach(pinsChanged);
+  return mine.length;
 }
 
 export async function updatePin(pin: PinRecord): Promise<void> {
