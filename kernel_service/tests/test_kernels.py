@@ -215,3 +215,14 @@ def test_r_kernel_and_studio_package(client, engine_url):
         assert err["status"] == "error" and "boom" in err["error"]["evalue"]
     finally:
         client.delete(f"/sessions/{sid}", headers=H)
+
+
+def test_studio_is_ready_in_every_python_kernel(client):
+    sid = client.post("/sessions", headers=H, json={"language": "python"}).json()["id"]
+    try:
+        out = run(client, sid, "studio.__name__")
+        assert out["status"] == "ok" and "studio" in text(out) and out["executionCount"] == 1   # the preload isn't a cell
+        client.post(f"/sessions/{sid}/restart", headers=H)
+        assert run(client, sid, "studio.__name__")["status"] == "ok"
+    finally:
+        client.delete(f"/sessions/{sid}", headers=H)

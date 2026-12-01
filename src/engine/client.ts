@@ -217,6 +217,8 @@ export interface CatalogLineage {
   }>;
   models: Array<{ id: string; name?: string | null; version?: number | null; stage?: string; table: string; trainedOn: number; now: number; outOfDate: boolean }>;
   notebooks: Array<{ id: string; name: string; language: 'sql' | 'python' | 'r'; reads: string[]; outOfDateCells: number; cells: string[] }>;
+  /** The studio's dashboards and pinned results, per table, and those built on an older version. */
+  dashboards?: Array<{ table: string; now: number; items: number; outOfDate: Array<{ kind: 'pin' | 'dashboard'; id: string; title: string; builtOn: number }> }>;
   outOfDate: string[];
 }
 export type CatalogSurface = 'studio' | 'notebook' | 'agent' | 'api' | 'schedule';
@@ -446,6 +448,9 @@ export const CLIENT_ROUTES = {
   'catalog.setHead': 'POST /v2/catalog/datasets/{name}/head',
   'catalog.changes': 'GET /v2/catalog/changes',
   'catalog.query': 'POST /v2/catalog/query',
+  'projects.list': 'GET /v2/projects',
+  'projects.get': 'GET /v2/projects/{name}',
+  'projects.save': 'PUT /v2/projects/{name}',
   'notebooks.list': 'GET /v2/notebooks',
   'notebooks.get': 'GET /v2/notebooks/{nb_id}',
   'notebooks.create': 'POST /v2/notebooks',
@@ -646,6 +651,13 @@ export function createEngineClient(options: EngineClientOptions = {}) {
       query: (body: { sql: string; limit?: number; versions?: Record<string, number>; save_as?: string; save_base?: number | null;
         save_label?: string; origin?: string; force?: boolean }, signal?: AbortSignal) =>
         call<CatalogQueryResult>('POST', '/catalog/query', body, signal),
+    },
+    /** The studio's work around each table (pinned results, dashboards, analysis history), shared by devices and teammates. */
+    projects: {
+      list: () => call<Array<{ name: string; revision: number; updatedAt: string; updatedBy?: string | null; pins: number; dashboards: number; runs: number }>>('GET', '/projects'),
+      get: (name: string) => call<{ name: string; revision: number; updatedAt?: string; updatedBy?: string | null; project: Record<string, unknown> }>('GET', `/projects/${enc(name)}`),
+      save: (name: string, project: Record<string, unknown>, baseRevision: number, origin?: string) =>
+        call<{ name: string; revision: number; updatedAt: string }>('PUT', `/projects/${enc(name)}`, { project, base_revision: baseRevision, origin }),
     },
     /** Notebooks, stored per workspace in Jupyter format; saves are revision-checked. */
     notebooks: {

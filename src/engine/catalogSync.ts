@@ -82,6 +82,17 @@ export function getSyncState(): SyncState { return status; }
 export function onSyncState(fn: (s: SyncState) => void): () => void { statusListeners.add(fn); return () => statusListeners.delete(fn); }
 export function onRemoteChange(fn: (c: RemoteChange) => void): () => void { remoteListeners.add(fn); return () => remoteListeners.delete(fn); }
 
+/** The catalog version a studio version became (null if it hasn't reached the catalog). */
+export function catalogVersionOf(studioVersionId: string | null | undefined): number | null {
+  const v = studioVersionId ? getItem(versionKey(studioVersionId)) : null;
+  return v ? Number(v) : null;
+}
+
+/** The table a studio dataset is recorded as (null before its first sync). */
+export function catalogNameOf(studioDatasetId: string | null | undefined): string | null {
+  return studioDatasetId ? getItem(nameKey(studioDatasetId)) : null;
+}
+
 /** The catalog name of the dataset the studio is working on (null before the first sync). */
 let activeName: string | null = null;
 export function activeCatalogName(): string | null { return activeName; }

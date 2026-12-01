@@ -142,6 +142,22 @@ export default function LineagePanel({ origin, runNotebook, onClose }: {
         </div>
       )}
 
+      {lin && lin.dashboards?.some(x => x.outOfDate.length > 0) && (
+        <div className="space-y-2">
+          <p className="text-xs font-semibold tracking-[0.12em] text-label-2">DASHBOARDS</p>
+          {lin.dashboards.filter(x => x.outOfDate.length > 0).map(x => (
+            <div key={x.table} className="rounded-[14px] bg-well px-3.5 py-3 flex flex-wrap items-center gap-3 text-sm">
+              <AlertTriangle className="w-4 h-4 text-orange" />
+              <span className="font-medium text-label">{x.table}</span>
+              <span className="text-label-2">
+                {x.outOfDate.length} pinned result{x.outOfDate.length === 1 ? '' : 's'} built on an older version (now v{x.now}): {x.outOfDate.slice(0, 3).map(i => `“${i.title}” (v${i.builtOn})`).join(', ')}{x.outOfDate.length > 3 ? '…' : ''}
+              </span>
+              <button type="button" className="btn btn-sm btn-secondary ml-auto" onClick={() => requestOpenStep('dashboard')}>Open Dashboard</button>
+            </div>
+          ))}
+        </div>
+      )}
+
       {lin && lin.notebooks.some(n => n.outOfDateCells > 0) && (
         <div className="space-y-2">
           <p className="text-xs font-semibold tracking-[0.12em] text-label-2">NOTEBOOKS</p>

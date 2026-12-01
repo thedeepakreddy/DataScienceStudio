@@ -163,6 +163,7 @@ class KernelPool:
             shutil.rmtree(workdir, ignore_errors=True)
             raise KernelError(f"The {language} kernel didn't start: {err}", 503, "kernel_failed") from err
         s = Session(sid, tenant, language, km, kc, workdir)
+        self._preload(s)
         with self.lock:
             self.sessions[sid] = s
         log.info("kernel %s started (%s) for %s", sid, language, tenant)
@@ -200,9 +201,26 @@ class KernelPool:
         with s.lock:
             s.km.restart_kernel(now=True)
             s.kc.wait_for_ready(timeout=90)
+            self._preload(s)
             s.execution_count = 0
             s.last_used = time.time()
         return s
+
+    @staticmethod
+    def _preload(s: Session) -> None:
+        """`studio` is ready in every Python kernel (R reaches it as studio::), so a cell can use it
+        even when an earlier cell's `import studio` hasn't run in this kernel."""
+        if s.language != "python":
+            return
+        msg_id = s.kc.execute("import studio", silent=True, store_history=False)
+        deadline = time.time() + 30
+        while time.time() < deadline:
+            try:
+                reply = s.kc.get_shell_msg(timeout=max(0.1, deadline - time.time()))
+            except Empty:
+                break
+            if reply.get("parent_header", {}).get("msg_id") == msg_id:
+                break
 
     def _reaper(self) -> None:
         while True:

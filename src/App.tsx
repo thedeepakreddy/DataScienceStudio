@@ -65,6 +65,7 @@ import { useSwarm } from './swarm/useSwarm';
 import { OPEN_STEP_EVENT, RUN_LOGGED_EVENT } from './swarm/interaction';
 import { OPEN_NOTEBOOK_EVENT, type OpenNotebookRequest } from './notebook/navigation';
 import { notebookRunEntry } from './notebook/notebookRuns';
+import { startProjectSync } from './engine/projectSync';
 import { onCatalogEvents } from './engine/live';
 import { engine } from './engine/client';
 import { runSandboxedDatasetJs } from './utils/sandbox';
@@ -345,6 +346,11 @@ export default function App() {
     // Agents operating the page read the results of the buttons they press here.
     window.dispatchEvent(new CustomEvent(RUN_LOGGED_EVENT, { detail: { ...run, versionId: activeVersionRef.current } }));
   }, []);
+
+  // The work around the table (pins, dashboards, analyses) follows it to other devices and teammates.
+  const datasetIdRef = useRef<string | null>(null);
+  useEffect(() => { datasetIdRef.current = datasetId; }, [datasetId]);
+  useEffect(() => startProjectSync(() => ({ datasetId: datasetIdRef.current, versionId: activeVersionRef.current })), []);
 
   // Analyses run from a notebook (studio.run) join the studio's history and Report, like its own.
   useEffect(() => onCatalogEvents(async events => {

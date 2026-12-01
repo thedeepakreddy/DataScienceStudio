@@ -304,8 +304,15 @@ export async function saveDashboard(d: Omit<SavedDashboard, 'savedAt'>): Promise
   const tx = db.transaction('dashboards', 'readwrite');
   tx.objectStore('dashboards').put(record);
   await done(tx);
+  dashboardsChanged(d.datasetId);
   return record;
 }
+
+/** Fired when a dataset's saved dashboards change (so the work can be synced). */
+export const DASHBOARDS_CHANGED_EVENT = 'studio:dashboards-changed';
+const dashboardsChanged = (datasetId: string | null) => {
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(DASHBOARDS_CHANGED_EVENT, { detail: { datasetId } }));
+};
 
 /** A dataset's saved dashboards, most recently saved first. */
 export async function listDashboards(datasetId: string): Promise<SavedDashboard[]> {
@@ -319,6 +326,22 @@ export async function deleteDashboard(id: string): Promise<void> {
   const tx = db.transaction('dashboards', 'readwrite');
   tx.objectStore('dashboards').delete(id);
   await done(tx);
+  dashboardsChanged(null);
+}
+
+/**
+ * Writes or removes records exactly as given (no new ids or times): how the studio's work
+ * arrives from another device or a teammate. `quiet` skips the change events.
+ */
+export async function putSynced(store: 'pins' | 'dashboards' | 'runs', put: object[], remove: string[], datasetId: string): Promise<void> {
+  if (!put.length && !remove.length) return;
+  const db = await openDb();
+  const tx = db.transaction(store, 'readwrite');
+  for (const r of put) tx.objectStore(store).put(r);
+  for (const id of remove) tx.objectStore(store).delete(id);
+  await done(tx);
+  if (store === 'pins') pinsChanged(datasetId);
+  if (store === 'dashboards') dashboardsChanged(datasetId);
 }
 
 // --- Pinned results ------------------------------------------------------------

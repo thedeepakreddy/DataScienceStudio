@@ -20,7 +20,9 @@ const ui = sources.filter(([p]) => p !== 'engine/client.ts');
 /** Routes the client uses on the studio's behalf (uploading data, following jobs). */
 const INTERNAL = new Set(['run', 'datasets.upload', 'datasets.uploadUrl', 'datasets.get', 'jobs.get', 'files.upload',
   // The workspace catalog sync (src/engine/catalogSync.ts) records versions and follows changes in the background.
-  'catalog.addVersion', 'catalog.setHead', 'catalog.changes']);
+  'catalog.addVersion', 'catalog.setHead', 'catalog.changes',
+  // The project sync (src/engine/projectSync.ts) keeps the work around each table on the engine in the background.
+  'projects.get', 'projects.save']);
 /** For scripts and notebooks only, with the reason the studio doesn't need them. */
 const SCRIPTS_ONLY: Record<string, string> = {
   'datasets.fromRows': 'Sends rows as JSON; the studio uploads the same data as CSV (datasets.upload), which is smaller.',
