@@ -2,7 +2,7 @@
 // change the engine, then run `python mlops_service/scripts/gen_contract.py`.
 /* eslint-disable */
 
-export const CONTRACT_HASH = "55663a87dc92f97c";
+export const CONTRACT_HASH = "8a26bcbdfdfa2465";
 
 export const ENGINE_VERSION = "2.0.0";
 
@@ -2259,16 +2259,6 @@ export const ENGINE_ROUTES = [
   "DELETE /v2/notebooks/{nb_id}",
   "GET /v2/notebooks/{nb_id}",
   "PUT /v2/notebooks/{nb_id}",
-  "POST /v2/owner/actions",
-  "GET /v2/owner/audit",
-  "POST /v2/owner/events",
-  "GET /v2/owner/flags",
-  "GET /v2/owner/issues",
-  "GET /v2/owner/log",
-  "GET /v2/owner/overview",
-  "GET /v2/owner/state",
-  "GET /v2/owner/users",
-  "GET /v2/owner/users/{acct}",
   "POST /v2/pipelines/run",
   "GET /v2/projects",
   "GET /v2/projects/{name}",
