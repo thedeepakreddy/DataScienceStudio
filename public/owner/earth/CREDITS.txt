@@ -1,0 +1,10 @@
+Earth imagery for the owner dashboard's globe.
+
+day.jpg        NASA Blue Marble (NASA Earth Observatory). Public domain.
+lights.jpg     City lights extracted from NASA "Earth at Night" (Black Marble). Public domain.
+clouds.jpg     Cloud layer, NASA Blue Marble clouds. Public domain.
+topography.png NASA topography (relief), public domain.
+water.png      Water mask derived from NASA Blue Marble, public domain.
+
+Taken, resized and recompressed from the example images of three-globe 2.45.7 (MIT licence,
+https://github.com/vasturiano/three-globe), which packages these NASA images.
