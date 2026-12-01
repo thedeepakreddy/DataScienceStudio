@@ -44,6 +44,7 @@ import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
 import { aiKeyHeaders, getUserGeminiKey, AI_KEY_CHANGED_EVENT } from './utils/aiKey';
 import { buildAdvisoryFallback } from './utils/advisoryFallback';
 import Landing from './components/Landing';
+import RemoveDatasetButton from './components/RemoveDatasetButton';
 import { usePipelineContext, PipelineStage } from './contexts/PipelineContext';
 import { STAGES, STAGE_ORDER } from './stages';
 import { apiFetch, API_SETTLED_EVENT } from './utils/api';
@@ -1084,7 +1085,8 @@ export default function App() {
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2, ease: [0.28, 0.11, 0.32, 1] }}
           >
-            <StageHeader activeTab={activeTab} />
+            <StageHeader activeTab={activeTab} action={activeTab === 'ingest' && activeDataset && !notebook
+              ? <RemoveDatasetButton filename={activeDataset.filename} onRemove={handleClearSavedWork} /> : undefined} />
           </motion.div>
         </AnimatePresence>
 

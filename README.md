@@ -213,6 +213,7 @@ The app opens on a dark front page (there is no separate loading screen or welco
 
 ### 1. Import
 The page puts the most-used actions first: add a file, try a sample, set a goal, then other sources.
+- **Remove dataset:** a red button opposite the page title (when data is loaded) removes the dataset from this workspace with its saved versions and analyses, after you confirm (the same as *Clear Saved Work* in History).
 - **Files:** CSV/TSV (delimiter detected), Excel `.xlsx` (with a sheet picker), JSON / JSON Lines (nested objects flattened) and Parquet, parsed in the browser up to 100 MB. Larger files (several GB) go straight to the engine.
 - **Other sources, through the engine:** a web address; a **JSON API** (bearer token, key in a header or the address, or username and password; page numbers, offsets, *next* links or cursors; nested fields become columns; the key is never stored); PostgreSQL or MySQL (read-only `SELECT`); BigQuery; Google Cloud Storage. Every address is checked against private networks.
 - **Tableau and Power BI:** upload a packaged Tableau workbook (`.twbx`), a Tableau extract (`.hyper`) or a Power BI file (`.pbix`). The engine reads its data tables (Tableau's Hyper API, `pbixray` for Power BI), rebuilds each sheet or visual as a studio chart where there's a match (bar, line, area, scatter, pie, histogram, table, KPI cards), and translates simple calculations and DAX measures (`SUM`, `AVG`, `MIN`, `MAX`, `MEDIAN`, `COUNT`, `COUNT_DISTINCT` and arithmetic) into dashboard KPIs. A conversion report lists every sheet and calculation as rebuilt, a close match, or not rebuilt (with the reason, such as a level-of-detail expression or a map). **Open and build the dashboard** opens the main table and lays out the rebuilt charts and KPIs on the Dashboard step, where the numbers are recomputed from the data. A `.twb` alone has no data, so only its design is read. Workbooks are parsed safely (no XML entities, limits on archive size).
@@ -277,6 +278,8 @@ The agents work in both.
 ---
 
 ## AI: ARC first, Gemini as backup, your own keys, and working without AI
+
+Every panel where AI suggests something (Import's recommended approach, Explore's insights, the model recommendation, the dashboard's insights, the model explanation, agent analysis, AI hypotheses) is marked the same way: a living colour tile with the AI mark, each panel in its own design. When AI is unavailable and the text comes from built-in rules instead, the tile says *Summary*.
 
 **ARC is the default AI route; Gemini is the backup.** Every AI request goes to ARC first (the studio's `ARC_API_KEY`, or the visitor's own ARC key), and only falls back to Gemini when ARC can't answer.
 
