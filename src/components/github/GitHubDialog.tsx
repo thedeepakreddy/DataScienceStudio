@@ -100,7 +100,7 @@ export default function GitHubDialog(props: (OpenProps | SaveProps) & { onClose:
         className="relative z-10 w-full sm:max-w-lg bg-raised rounded-t-3xl sm:rounded-3xl shadow-xl p-5 sm:p-7 max-h-[90vh] overflow-y-auto" data-agent="area-github">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <span className="w-10 h-10 rounded-xl bg-fill text-label flex items-center justify-center shrink-0"><Github className="w-5 h-5" /></span>
+            <span className="text-label flex items-center justify-center shrink-0"><Github className="w-5 h-5" /></span>
             <h2 id="github-title" className="text-xl font-semibold tracking-tight text-label truncate">{props.title}</h2>
           </div>
           <button type="button" onClick={onClose} className="btn btn-plain font-semibold -mr-2 -mt-1">Cancel</button>

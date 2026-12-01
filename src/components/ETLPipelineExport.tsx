@@ -57,7 +57,7 @@ export default function ETLPipelineExport() {
     <div className="bg-surface border border-separator rounded-2xl p-6 sm:p-8 mt-8 shadow-sm relative overflow-hidden animate-fade-in">
        <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
-             <div className="w-10 h-10 bg-green/10 rounded-lg flex items-center justify-center border border-green/20">
+             <div className="flex items-center justify-center">
                <Workflow className="w-5 h-5 text-green" />
              </div>
              <div>

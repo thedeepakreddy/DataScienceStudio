@@ -113,7 +113,7 @@ export default function EngineStatus() {
       {state === 'error' && helpOpen && (
         <div role="alertdialog" aria-labelledby="engine-help-title" className="z-50 bg-raised rounded-2xl shadow-xl p-4 text-left animate-toast-in max-sm:fixed max-sm:inset-x-4 max-sm:top-16 sm:absolute sm:right-0 sm:top-full sm:mt-2 sm:w-[320px]">
           <div className="flex items-start gap-3">
-            <span className="w-8 h-8 rounded-full bg-red/12 text-red flex items-center justify-center shrink-0"><AlertTriangle className="w-4 h-4" /></span>
+            <span className="text-red flex items-center justify-center shrink-0"><AlertTriangle className="w-4 h-4" /></span>
             <div className="flex-1 min-w-0">
               <h3 id="engine-help-title" className="text-sm font-semibold text-label">The engine didn’t answer</h3>
               <p className="mt-1 text-xs text-label-2 leading-relaxed">

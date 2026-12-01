@@ -4,13 +4,13 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import AiIcon from './AiIcon';
 import {
   Play,
   LineChart,
   BarChart2,
   CheckCircle,
   CheckCircle2,
-  Sparkles,
   Download,
   Table,
   ChevronRight,
@@ -322,8 +322,8 @@ export default function MLPipeline({
 
       {/* Recommendation before training; the measured champion after. */}
       <section className="card p-4 sm:p-5 flex flex-col md:flex-row md:items-center gap-5" aria-label="Model recommendation">
-        <div className="w-12 h-12 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0">
-          <Sparkles className="w-6 h-6" />
+        <div className="text-blue flex items-center justify-center shrink-0">
+          <AiIcon className="w-6 h-6" />
         </div>
         <div className="flex-1 min-w-0">
           <p className="text-xs font-medium text-label-2">
@@ -1362,7 +1362,7 @@ export default function MLPipeline({
                 {/* Score comparison grid */}
                 <div className="lg:col-span-2 bg-surface border border-separator p-6 rounded-2xl flex flex-col shadow-sm overflow-hidden">
                   <h4 className="text-xs font-medium text-label tabular-nums mb-6 flex justify-between items-center bg-well p-3 rounded-xl border border-separator">
-                    <span className="flex items-center gap-2"><Sparkles className="w-4 h-4 text-blue" /> Real Side-by-Side Algorithm Comparison</span>
+                    <span className="flex items-center gap-2">Real Side-by-Side Algorithm Comparison</span>
                     <span className="text-blue bg-blue/10 px-3 py-1 rounded-md border border-blue/20 text-[11px]">
                       EVAL MATRIX
                     </span>

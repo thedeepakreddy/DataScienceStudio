@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Bot, AlertCircle, CheckCircle2, XCircle, Sparkles, ShieldCheck, ArrowRight } from 'lucide-react';
+import AiIcon from './AiIcon';
+import { Bot, AlertCircle, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Dataset, AgentRunResult, AgentStep } from '../types';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
@@ -61,7 +62,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
     <div className="space-y-6 animate-fade-in">
       <div className="bg-surface border border-separator rounded-xl p-6 sm:p-8">
         <div className="flex items-start gap-4 mb-6">
-          <div className="w-12 h-12 bg-blue/10 rounded-2xl flex items-center justify-center border border-blue/20 shrink-0">
+          <div className="flex items-center justify-center shrink-0">
             <Bot className="w-6 h-6 text-blue" />
           </div>
           <div>
@@ -87,7 +88,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
             onClick={runAgent}
             className="bg-blue hover:bg-blue text-white font-semibold text-sm py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-sm"
           >
-            <Sparkles className="w-4 h-4" /> Run AI agent analysis
+            <AiIcon className="w-4 h-4" /> Run AI agent analysis
           </button>
         )}
 
@@ -124,7 +125,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
                 {stopReasonLabel(result.stopReason, result.maxSteps)}
               </div>
               <button onClick={runAgent} className="text-xs font-semibold text-blue hover:text-blue flex items-center gap-1.5 ml-auto">
-                <Sparkles className="w-3.5 h-3.5" /> Run Again
+                <AiIcon className="w-3.5 h-3.5" /> Run Again
               </button>
             </div>
 
@@ -178,7 +179,7 @@ const AgentStepCard: React.FC<AgentStepCardProps> = ({ step, primaryMetric }) =>
     return (
       <div className="bg-well border border-separator rounded-xl p-4">
         <div className="flex items-start gap-3 mb-3">
-          <Sparkles className="w-5 h-5 text-orange shrink-0 mt-0.5" />
+          <AiIcon className="w-5 h-5 text-orange shrink-0 mt-0.5" />
           <div className="text-xs flex-1">
             <p className="font-semibold text-label">Step {step.step}: checked multicollinearity (real VIF)</p>
             {step.reasoning && <p className="text-label-2 mt-1 italic">&ldquo;{step.reasoning}&rdquo;</p>}

@@ -4,9 +4,10 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AiIcon from '../AiIcon';
 import GitHubMenu from '../github/GitHubMenu';
 import { slug } from '../../github/client';
-import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Database, Download, Lock, Play, Plus, RefreshCw, Send, Table as TableIcon, Trash2, Wand2, Workflow, X } from 'lucide-react';
+import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Database, Download, Lock, Play, Plus, RefreshCw, Send, Table as TableIcon, Trash2, Workflow, X } from 'lucide-react';
 import type { Dataset } from '../../types';
 import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } from '../../engine/client';
 import { ORIGIN, activeCatalogName, getSyncState } from '../../engine/catalogSync';
@@ -637,7 +638,7 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
           <p className="text-sm text-red whitespace-pre-wrap">{cell.error}</p>
           {!fix && fixes < MAX_FIXES && (
             <button type="button" className="btn btn-sm btn-secondary" onClick={askFix} disabled={fixing} aria-busy={fixing} data-agent="notebook-fix">
-              {fixing ? <><Orb state="working" label="Fixing" /> Looking…</> : <><Wand2 className="w-3.5 h-3.5" /> Fix it</>}
+              {fixing ? <><Orb state="working" label="Fixing" /> Looking…</> : <><AiIcon className="w-3.5 h-3.5" /> Fix it</>}
             </button>
           )}
           {fixes >= MAX_FIXES && !fix && <p className="text-xs text-label-2">Three fixes didn’t solve it, so the next step is yours.</p>}

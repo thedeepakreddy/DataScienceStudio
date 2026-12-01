@@ -4,11 +4,12 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import AiIcon from '../AiIcon';
 import GitHubMenu from '../github/GitHubMenu';
 import { slug } from '../../github/client';
 import {
   AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Cpu, Download, FileUp, Play, Plus, RefreshCw, RotateCcw, Send, Square,
-  Table as TableIcon, Trash2, Wand2, Workflow, X,
+  Table as TableIcon, Trash2, Workflow, X,
 } from 'lucide-react';
 import type { Dataset } from '../../types';
 import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } from '../../engine/client';
@@ -827,7 +828,7 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
         <div className="mx-[18px] mb-4 space-y-2.5">
           {!fix && fixes < MAX_FIXES && !saveConflict(cell) && (
             <button type="button" className="btn btn-sm btn-secondary" onClick={askFix} disabled={fixing} aria-busy={fixing} data-agent="jupyter-fix">
-              {fixing ? <><Orb state="working" label="Fixing" /> Looking…</> : <><Wand2 className="w-3.5 h-3.5" /> Fix it</>}
+              {fixing ? <><Orb state="working" label="Fixing" /> Looking…</> : <><AiIcon className="w-3.5 h-3.5" /> Fix it</>}
             </button>
           )}
           {fixes >= MAX_FIXES && !fix && <p className="text-xs text-label-2">Three fixes didn’t solve it, so the next step is yours.</p>}

@@ -33,9 +33,8 @@ export default function SampleCard({ id, title, description, icon: Icon, active,
       {/* The colour tile. */}
       <span className="relative block h-[132px] rounded-[20px] overflow-hidden" style={{ background: `linear-gradient(135deg, ${colours[0]}, ${colours[2]})` }}>
         {rich && <MeshGradient colors={colours} distortion={0.85} swirl={0.6} speed={0.25} grainOverlay={0.06} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />}
-        <span className="absolute left-3 top-3 w-11 h-11 rounded-[14px] flex items-center justify-center text-white"
-          style={{ background: dark ? 'rgba(255,255,255,0.2)' : 'rgba(20,24,40,0.32)', backdropFilter: 'blur(14px) saturate(160%)', WebkitBackdropFilter: 'blur(14px) saturate(160%)', boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.45), inset 0 1px 0 rgba(255,255,255,0.5)' }}>
-          <Icon className="w-5 h-5" />
+        <span className="absolute left-4 top-4 text-white" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.35))' }}>
+          <Icon className="w-6 h-6" />
         </span>
         {active && <span className="absolute right-3 top-3 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-white/90 text-black">In use</span>}
       </span>

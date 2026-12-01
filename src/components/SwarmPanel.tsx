@@ -80,7 +80,7 @@ export default function SwarmPanel(props: SwarmPanelProps) {
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-blue/12 text-blue flex items-center justify-center"><Users className="w-5 h-5" /></span>
+            <span className="text-blue flex items-center justify-center"><Users className="w-5 h-5" /></span>
             <div>
               <h2 id="swarm-title" className="text-xl font-semibold tracking-tight text-label">Agents</h2>
               <p className="text-xs text-label-2">A team of specialists that works through the studio for you.</p>

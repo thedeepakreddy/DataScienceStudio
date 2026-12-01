@@ -1,7 +1,8 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import AiIcon from './AiIcon';
 import { useDashboardContext } from './DashboardContext';
 import { usePipelineContext } from '../contexts/PipelineContext';
-import { Sparkles, LayoutGrid, Server, PanelRightClose, PanelRightOpen, RefreshCw, Copy, Check } from 'lucide-react';
+import { LayoutGrid, Server, PanelRightClose, PanelRightOpen, RefreshCw, Copy, Check } from 'lucide-react';
 import KPICard from './KPICard';
 import SmartLineChart from './SmartLineChart';
 import SmartBarChart from './SmartBarChart';
@@ -393,8 +394,8 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
             </button>
           </div>
           <div className="flex items-start gap-4">
-            <div className="w-10 h-10 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0">
-              <Sparkles className="w-5 h-5" />
+            <div className="text-blue flex items-center justify-center shrink-0">
+              <AiIcon className="w-5 h-5" />
             </div>
             <div>
               <h3 className="card-title mb-2">{insightsAreAi ? 'AI insights' : 'Key insights'}</h3>

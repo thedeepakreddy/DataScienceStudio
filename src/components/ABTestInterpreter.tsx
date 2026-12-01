@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { BrainCircuit, Copy, CheckCircle, AlertCircle } from 'lucide-react';
+import AiIcon from './AiIcon';
+import { Copy, CheckCircle, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
 import { useLogRun } from '../contexts/WorkspaceContext';
@@ -146,7 +147,7 @@ export default function ABTestInterpreter() {
                disabled={loading}
                className="w-full mt-6 bg-blue hover:bg-blue disabled:bg-fill disabled:text-label-2 text-white font-semibold py-3 px-4 rounded-xl transition-all flex items-center justify-center gap-2"
              >
-               {loading ? <Orb state="solving" label="Testing significance" /> : <BrainCircuit className="w-4 h-4" />}
+               {loading ? <Orb state="solving" label="Testing significance" /> : <AiIcon className="w-4 h-4" />}
                Generate AI Business Memo
              </button>
           </div>

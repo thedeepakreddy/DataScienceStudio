@@ -15,7 +15,9 @@ const DataField = lazy(() => import('./DataField'));
 
 const FORMATS = ['CSV', 'Excel', 'JSON', 'Parquet'];
 
-export default function ImportHero({ dragging, reading, maxMb, onOpen, dropHandlers, input, extra }: {
+export default function ImportHero({ dragging, reading, maxMb, onOpen, dropHandlers, input, extra, compact = false }: {
+  /** Shorter, once a dataset is in (to change it). */
+  compact?: boolean;
   dragging: boolean; reading: boolean; maxMb: number; onOpen: () => void;
   dropHandlers: { onDragOver: React.DragEventHandler; onDragLeave: React.DragEventHandler; onDrop: React.DragEventHandler };
   input: React.ReactNode; extra?: React.ReactNode;
@@ -34,7 +36,7 @@ export default function ImportHero({ dragging, reading, maxMb, onOpen, dropHandl
       onClick={onOpen}
       onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(); } }}
       role="button" tabIndex={0} aria-label="Upload a data file" id="file_drop_zone"
-      className="group relative overflow-hidden rounded-[32px] min-h-[420px] sm:min-h-[460px] flex items-center justify-center p-4 sm:p-8 cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-blue/40"
+      className={`group relative overflow-hidden rounded-[32px] ${compact ? 'min-h-[320px] sm:min-h-[340px]' : 'min-h-[420px] sm:min-h-[460px]'} flex items-center justify-center p-4 sm:p-8 cursor-pointer outline-none focus-visible:ring-4 focus-visible:ring-blue/40`}
       style={{
         background: dark ? 'radial-gradient(120% 120% at 20% 0%, #0A2A6B, #05060c 65%)' : 'radial-gradient(120% 120% at 20% 0%, #CFE0FF, #F7F8FC 65%)',
         boxShadow: dark ? 'inset 0 0 0 0.5px rgba(255,255,255,0.12)' : 'inset 0 0 0 0.5px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04)',
@@ -60,17 +62,12 @@ export default function ImportHero({ dragging, reading, maxMb, onOpen, dropHandl
 
       <motion.div initial={{ opacity: 0, y: 16, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: dragging ? 1.03 : 1 }} transition={{ type: 'spring', stiffness: 260, damping: 26 }}
         className="relative w-full max-w-[460px]">
-        <StudioGlass radius={30} strength="regular" className="px-6 py-8 sm:px-10 sm:py-10 text-center">
-          <div className="mx-auto w-[72px] h-[72px] rounded-full flex items-center justify-center text-label"
-            style={{
-              background: dark ? 'linear-gradient(180deg, rgba(255,255,255,0.12), rgba(255,255,255,0.04))' : 'linear-gradient(180deg, #ffffff, rgba(255,255,255,0.6))',
-              boxShadow: dark ? 'inset 0 0 0 0.5px rgba(255,255,255,0.18), inset 0 1px 0 rgba(255,255,255,0.25), 0 10px 30px -12px rgba(0,0,0,0.8)'
-                : 'inset 0 0 0 0.5px rgba(0,0,0,0.08), inset 0 1px 0 #fff, 0 10px 28px -14px rgba(30,40,90,0.45)',
-            }}>
+        <StudioGlass radius={30} strength="strong" clear className={`px-6 text-center ${compact ? 'py-6 sm:px-10 sm:py-7' : 'py-8 sm:px-10 sm:py-10'}`}>
+          <div className="mx-auto w-fit text-label" style={{ filter: dark ? 'drop-shadow(0 6px 14px rgba(0,0,0,0.6))' : 'drop-shadow(0 6px 12px rgba(30,40,90,0.18))' }}>
             <ImportGlyph lifted={dragging} />
           </div>
-          <h3 className="mt-5 text-[26px] sm:text-[30px] leading-tight font-semibold tracking-[-0.025em] text-label">
-            {reading ? 'Reading your file…' : dragging ? 'Let go to import' : 'Drop your data here'}
+          <h3 className="mt-4 text-[26px] sm:text-[30px] leading-tight font-semibold tracking-[-0.025em] text-label">
+            {reading ? 'Reading your file…' : dragging ? 'Let go to import' : compact ? 'Drop another file' : 'Drop your data here'}
           </h3>
           <p className="mt-2 text-[15px] text-label-2">Your file is read right here in your browser.</p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
@@ -93,7 +90,7 @@ export default function ImportHero({ dragging, reading, maxMb, onOpen, dropHandl
 /** The import mark: a table sheet dropping into a tray (drawn, not a stock icon). It lowers into the tray while a file is over it. */
 function ImportGlyph({ lifted }: { lifted: boolean }) {
   return (
-    <svg width="34" height="34" viewBox="0 0 34 34" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg width="46" height="46" viewBox="0 0 34 34" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       <motion.g animate={{ y: lifted ? 4 : 0 }} transition={{ type: 'spring', stiffness: 300, damping: 18 }}>
         <rect x="10" y="4" width="14" height="15" rx="2.2" />
         <path d="M10 9.2h14M10 14h14M15.6 4v15" strokeOpacity="0.55" />

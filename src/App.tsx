@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
+import AiIcon from './components/AiIcon';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   AlertTriangle,
@@ -18,7 +19,6 @@ import {
   Mail,
   MapPin,
   Moon,
-  Sparkles,
   Sun,
   Target,
   X,
@@ -1010,7 +1010,7 @@ export default function App() {
 
         {showAiNotice && aiStatus && (
           <div role="status" className="mb-6 flex flex-wrap items-start gap-3 rounded-2xl bg-orange/10 px-4 py-3 text-sm">
-            <Sparkles className="w-[18px] h-[18px] text-orange shrink-0 mt-0.5" />
+            <AiIcon className="w-[18px] h-[18px] text-orange shrink-0 mt-0.5" />
             <div className="flex-1 min-w-[200px]">
               <p className="text-label">
                 <span className="font-semibold">AI answers are unavailable right now.</span>{' '}

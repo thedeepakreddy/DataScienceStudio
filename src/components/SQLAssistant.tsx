@@ -4,7 +4,8 @@
  */
 
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Copy, CheckCircle, Database, Play, Sparkles, Table as TableIcon } from 'lucide-react';
+import AiIcon from './AiIcon';
+import { AlertCircle, Copy, CheckCircle, Database, Play, Table as TableIcon } from 'lucide-react';
 import { Dataset } from '../types';
 import { apiFetch } from '../utils/api';
 import { SqlError, SqlResult, runSql } from '../utils/safeSql';
@@ -107,7 +108,7 @@ export default function SQLAssistant({ dataset, onUseResult }: SQLAssistantProps
   return (
     <div className="bg-surface rounded-2xl border border-separator p-6 sm:p-8 shadow-sm relative overflow-hidden mt-8">
       <div className="flex items-center gap-3 mb-6">
-        <div className="w-10 h-10 bg-blue/10 rounded-lg flex items-center justify-center border border-blue/20">
+        <div className="flex items-center justify-center">
           <Database className="w-5 h-5 text-blue" />
         </div>
         <div>
@@ -132,7 +133,7 @@ export default function SQLAssistant({ dataset, onUseResult }: SQLAssistantProps
               placeholder="e.g. Average monthly charges by contract type"
             />
             <button type="button" onClick={askAi} disabled={aiLoading || !question.trim()} aria-busy={aiLoading} className="btn btn-secondary shrink-0">
-              {aiLoading ? <><Orb state="composing" label="Writing SQL" /> Writing…</> : <><Sparkles className="w-4 h-4" /> Write SQL</>}
+              {aiLoading ? <><Orb state="composing" label="Writing SQL" /> Writing…</> : <><AiIcon className="w-4 h-4" /> Write SQL</>}
             </button>
           </div>
           {aiError && <p role="alert" className="mt-1.5 text-xs text-red">{aiError}</p>}

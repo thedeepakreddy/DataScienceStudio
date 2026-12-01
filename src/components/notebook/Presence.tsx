@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { Sparkles } from 'lucide-react';
+import AiIcon from '../AiIcon';
 import { peerColor, peerName, type Peer } from '../../notebook/useCollab';
 
 const initials = (p: Peer) => (p.agent ? '' : (p.who || '?').replace(/@.*$/, '').split(/[\s._-]+/).filter(Boolean).slice(0, 2).map(w => w[0]!.toUpperCase()).join('') || '?');
@@ -19,7 +19,7 @@ export function PeerChips({ peers }: { peers: Peer[] }) {
         {peers.slice(0, 4).map(p => (
           <span key={p.tab} className="w-[22px] h-[22px] rounded-full grid place-items-center text-[10px] font-semibold text-white ring-2 ring-canvas"
             style={{ background: peerColor(p.tab) }} aria-hidden>
-            {p.agent ? <Sparkles className="w-3 h-3" /> : initials(p)}
+            {p.agent ? <AiIcon className="w-3 h-3" /> : initials(p)}
           </span>
         ))}
       </span>

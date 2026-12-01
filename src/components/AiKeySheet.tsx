@@ -134,7 +134,7 @@ export default function AiKeySheet({ onClose, onChanged, models }: { onClose: ()
       >
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="w-10 h-10 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0"><KeyRound className="w-5 h-5" /></span>
+            <span className="text-blue flex items-center justify-center shrink-0"><KeyRound className="w-5 h-5" /></span>
             <h2 id="ai-key-title" className="text-xl font-semibold tracking-tight text-label">AI keys</h2>
           </div>
           <button type="button" onClick={onClose} className="btn btn-plain font-semibold -mr-2 -mt-1">Done</button>

@@ -43,7 +43,6 @@ import {
   SlidersHorizontal,
   Trash2,
   LineChart,
-  Sparkles,
   Info,
 } from 'lucide-react';
 import { Dataset } from '../types';
@@ -1049,7 +1048,7 @@ if __name__ == "__main__":
               Count of filtered rows active
             </p>
           </div>
-          <div className="w-8 h-8 bg-blue/10 border border-blue/25 rounded-lg flex items-center justify-center text-blue shrink-0 shadow">
+          <div className="flex items-center justify-center text-blue shrink-0">
             <Users className="w-4 h-4" />
           </div>
         </div>
@@ -1067,7 +1066,7 @@ if __name__ == "__main__":
               </p>
             </div>
             
-            <div className="w-8 h-8 bg-green/10 border border-green/25 rounded-lg flex items-center justify-center text-green shrink-0 shadow">
+            <div className="flex items-center justify-center text-green shrink-0">
               <TrendingUp className="w-4 h-4" />
             </div>
           </div>
@@ -1101,7 +1100,7 @@ if __name__ == "__main__":
               </p>
             </div>
             
-            <div className="w-8 h-8 bg-orange/10 border border-orange/25 rounded-lg flex items-center justify-center text-orange shrink-0 shadow">
+            <div className="flex items-center justify-center text-orange shrink-0">
               <BarChart3 className="w-4 h-4" />
             </div>
           </div>
@@ -1133,8 +1132,8 @@ if __name__ == "__main__":
               Max of active sum metrics
             </p>
           </div>
-          <div className="w-8 h-8 bg-teal/10 border border-teal/25 rounded-lg flex items-center justify-center text-teal shrink-0 shadow">
-            <Sparkles className="w-4 h-4" />
+          <div className="flex items-center justify-center text-teal shrink-0">
+            <TrendingUp className="w-4 h-4" />
           </div>
         </div>
 

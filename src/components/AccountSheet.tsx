@@ -286,7 +286,7 @@ export function SignInGate({ session, problem }: { session: SessionInfo; problem
   return (
     <div className="min-h-screen bg-canvas flex items-center justify-center p-6">
       <div className="w-full max-w-sm rounded-3xl bg-raised shadow-xl p-7 space-y-4 text-center">
-        <span className="mx-auto w-12 h-12 rounded-2xl bg-blue/12 text-blue flex items-center justify-center"><ShieldCheck className="w-6 h-6" /></span>
+        <span className="mx-auto text-blue flex items-center justify-center"><ShieldCheck className="w-6 h-6" /></span>
         <h1 className="text-xl font-semibold tracking-tight text-label">Sign in to Data Science Studio</h1>
         <p className="text-sm text-label-2">Your organisation requires signing in. Your data stays in your organisation’s private workspace.</p>
         {problem && <p role="alert" className="text-xs text-red">{problem}</p>}

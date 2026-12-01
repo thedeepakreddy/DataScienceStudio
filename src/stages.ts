@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-import { FolderOpen, Sparkles, Compass, Sigma, Cpu, LayoutGrid, FileText, type LucideIcon } from 'lucide-react';
+import { FolderOpen, Brush, Compass, Sigma, Cpu, LayoutGrid, FileText, type LucideIcon } from 'lucide-react';
 import type { PipelineStage } from './contexts/PipelineContext';
 
 export interface StageMeta {
@@ -32,7 +32,7 @@ export const STAGES: Record<PipelineStage, StageMeta> = {
     label: 'Clean',
     title: 'Clean and prepare',
     description: 'Fill gaps, drop what you don’t need, and run a quality audit before you analyze.',
-    icon: Sparkles,
+    icon: Brush,
     hint: 'Tip: run the quality audit to catch hidden issues.',
   },
   eda: {

@@ -6,7 +6,8 @@
 import EngineImport from './engine/EngineImport';
 import WorkspaceProjects from './engine/WorkspaceProjects';
 import React, { useState, useRef } from 'react';
-import { Github, Upload, FileSpreadsheet, AlertTriangle, Sparkles, ArrowRight, ChevronRight, Users, TrendingUp, Activity, type LucideIcon } from 'lucide-react';
+import AiIcon from './AiIcon';
+import { Github, Upload, FileSpreadsheet, AlertTriangle, ArrowRight, ChevronRight, Users, TrendingUp, Activity, type LucideIcon } from 'lucide-react';
 import { Dataset } from '../types';
 import { loadSampleDataset } from '../utils/csvParser';
 import { ACCEPT_ATTRIBUTE, ImportError, MAX_FILE_BYTES, readDataFile } from '../utils/fileImport';
@@ -181,50 +182,6 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
 
   // From GitHub: a data file from one of your repositories, read the same way as one from your computer.
   const [ghOpen, setGhOpen] = useState(false);
-  const fromGitHub = (
-    <>
-      <button type="button" className="btn btn-sm btn-secondary mt-3 self-center" onClick={() => setGhOpen(true)} data-agent="import-github">
-        <Github className="w-4 h-4" /> Open from GitHub
-      </button>
-      {ghOpen && <GitHubDialog mode="open" title="Open data from GitHub" accept={DATA_FILE} onClose={() => setGhOpen(false)}
-        onPick={file => processFile(file)} />}
-    </>
-  );
-
-  const dropZone = (compact: boolean) => (
-    <div
-      onDragOver={handleDragOver}
-      onDragLeave={handleDragLeave}
-      onDrop={handleDrop}
-      onClick={() => fileInputRef.current?.click()}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          fileInputRef.current?.click();
-        }
-      }}
-      role="button"
-      tabIndex={0}
-      aria-label="Upload a data file"
-      className={`flex-1 rounded-2xl border-2 border-dashed text-center flex flex-col items-center justify-center ${
-        compact ? 'px-6 py-8' : 'px-6 py-14 sm:py-20'
-      } ${isDragging ? 'border-blue bg-blue/8' : 'border-separator-strong hover:border-blue hover:bg-blue/5'}`}
-      id="file_drop_zone"
-    >
-      <input type="file" ref={fileInputRef} onChange={handleFileChange} accept={ACCEPT_ATTRIBUTE} className="hidden" />
-      <div className="w-14 h-14 rounded-full bg-blue/12 text-blue flex items-center justify-center">
-        <Upload className="w-6 h-6" />
-      </div>
-      <p className="mt-4 text-xl font-semibold tracking-tight text-label">
-        {readingFile ? 'Reading your file…' : isDragging ? 'Drop to import' : 'Drop a data file here'}
-      </p>
-      <p className="mt-1 text-sm text-label-2">or</p>
-      <span className="btn btn-primary mt-3">Choose File</span>
-      <p className="mt-4 text-xs text-label-3">
-        CSV, Excel (.xlsx), JSON or Parquet with a header row · up to {MAX_FILE_BYTES / 1048576} MB · read in your browser
-      </p>
-    </div>
-  );
 
   return (
     <div className="space-y-10" id="uploader_module">
@@ -236,7 +193,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
         <section className="card p-4 sm:p-5 animate-fade-in" aria-label="Current dataset">
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="flex items-center gap-4 min-w-0 flex-1">
-              <div className="w-12 h-12 rounded-xl bg-green/12 text-green flex items-center justify-center shrink-0">
+              <div className="text-green flex items-center justify-center shrink-0">
                 <FileSpreadsheet className="w-6 h-6" />
               </div>
               <div className="min-w-0">
@@ -285,7 +242,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
       {currentDataset && (isGeneratingIntel || pipelineIntelligence) && (
         <section className="card p-4 sm:p-5 animate-fade-in" aria-label="Recommended approach">
           <div className="flex items-center gap-2">
-            <Sparkles className="w-[18px] h-[18px] text-blue" />
+            <AiIcon className="w-[18px] h-[18px] text-blue" />
             <h2 className="text-lg font-semibold tracking-tight text-label">Recommended approach</h2>
           </div>
 
@@ -429,8 +386,15 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
             : 'Upload a file from your computer. Your data stays in this session.'}
         </p>
 
-        <div className={`mt-4 grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-2' : ''}`}>
-          <div className="card p-3 flex flex-col">{dropZone(!!currentDataset)}{fromGitHub}</div>
+        <div className={`mt-4 grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
+          <ImportHero compact dragging={isDragging} reading={readingFile} maxMb={MAX_FILE_BYTES / 1048576}
+            onOpen={() => fileInputRef.current?.click()}
+            dropHandlers={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
+            input={<input type="file" ref={fileInputRef} onChange={handleFileChange} accept={ACCEPT_ATTRIBUTE} className="hidden" />}
+            extra={<span onClick={e => e.stopPropagation()}>
+              <button type="button" className="btn btn-lg btn-secondary" onClick={() => setGhOpen(true)} data-agent="import-github"><Github className="w-4 h-4" /> From GitHub</button>
+            </span>} />
+          {ghOpen && <GitHubDialog mode="open" title="Open data from GitHub" accept={DATA_FILE} onClose={() => setGhOpen(false)} onPick={file => processFile(file)} />}
 
           {expertMode && (
             <div className="animate-fade-in">
@@ -460,34 +424,11 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
         </h2>
         <p className="mt-1 text-sm text-label-2">Ready-made datasets for trying the full workflow.</p>
 
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {SAMPLES.map(({ key, match, title, description, icon: Icon, tint }) => {
-            const isActive = !!currentDataset?.filename.includes(match);
-            return (
-              <button
-                key={key}
-                type="button"
-                data-agent={`sample-${key}`}
-                onClick={() => loadSample(key)}
-                aria-pressed={isActive}
-                className={`card group text-left p-4 flex items-start gap-4 hover:shadow-md ${
-                  isActive ? 'ring-2 ring-blue' : ''
-                }`}
-              >
-                <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>
-                  <Icon className="w-5 h-5" />
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="flex items-center gap-2">
-                    <span className="text-base font-semibold tracking-tight text-label">{title}</span>
-                    {isActive && <span className="tag bg-blue/12 text-blue">In use</span>}
-                  </span>
-                  <span className="mt-1 block text-sm text-label-2 leading-snug">{description}</span>
-                </span>
-                <ChevronRight className="w-4 h-4 text-label-3 shrink-0 mt-1 group-hover:text-label-2" />
-              </button>
-            );
-          })}
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          {SAMPLES.map(({ key, match, title, description, icon }) => (
+            <SampleCard key={key} id={key} title={title} description={description} icon={icon}
+              active={!!currentDataset?.filename.includes(match)} onClick={() => loadSample(key)} />
+          ))}
         </div>
       </section>
 

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
+import AiIcon from './AiIcon';
 import { MLResult } from '../types';
-import { Brain, Sparkles, AlertCircle } from 'lucide-react';
+import { Brain, AlertCircle } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
@@ -75,7 +76,7 @@ export default function ModelExplainer({ result }: ModelExplainerProps) {
      <div className="bg-surface rounded-2xl border border-separator p-6 sm:p-8 shadow-sm relative overflow-hidden mt-8 animate-fade-in">
         
         <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 bg-blue/10 rounded-lg flex items-center justify-center border border-blue/20">
+          <div className="flex items-center justify-center">
             <Brain className="w-5 h-5 text-blue" />
           </div>
           <div>
@@ -121,7 +122,7 @@ export default function ModelExplainer({ result }: ModelExplainerProps) {
                  <div className="space-y-4">
                     <div className="bg-well p-5 rounded-xl border border-separator">
                        <h4 className="text-xs font-medium text-blue mb-2 flex items-center gap-2">
-                         <Sparkles className="w-3.5 h-3.5" /> Overall assessment
+                         <AiIcon className="w-3.5 h-3.5" /> Overall assessment
                        </h4>
                        <p className="text-sm text-label leading-relaxed">{explanation.overallSummary}</p>
                     </div>

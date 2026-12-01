@@ -135,7 +135,7 @@ export default function DeepQualityAudit({ dataset }: DeepQualityAuditProps) {
       <div className="card mt-5 p-4 sm:p-5">
         {!issues && !loading && !error && (
           <div className="flex flex-col sm:flex-row sm:items-center gap-4">
-            <div className="w-12 h-12 rounded-xl bg-blue/12 text-blue flex items-center justify-center shrink-0">
+            <div className="text-blue flex items-center justify-center shrink-0">
               <Microscope className="w-6 h-6" />
             </div>
             <div className="flex-1 min-w-0">
