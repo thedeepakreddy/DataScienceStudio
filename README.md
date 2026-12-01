@@ -443,7 +443,7 @@ The person who runs the studio gets their own dashboard at **`/owner`**: black, 
 | Area | Technology |
 |---|---|
 | UI | React 19, TypeScript, Vite 6, Tailwind CSS v4, Motion, Recharts, Lucide; three.js and GSAP (ScrollTrigger) for the front page |
-| Studio materials | React Three Fiber (the Import step's field of data points, the owner dashboard's Earth), ShaderGradient (the living colour behind the drop area), Paper Shaders (each page header's colour band and the sample cards), liquid-glass-react (Apple-style glass panels); all fall back to still gradients without WebGL or with reduced motion |
+| Studio materials | React Three Fiber (the Import step's field of data points, the owner dashboard's Earth), ShaderGradient (the living colour behind the drop area), Paper Shaders (the sample cards), liquid-glass-react (Apple-style glass panels); all fall back to still gradients without WebGL or with reduced motion |
 | Type | **Zilla Slab** for the app's name, big figures (KPIs, counts, scores) and small-caps labels; **Source Serif 4** (optical sizes) for page, section and card titles and the front page headlines; SF Pro / Inter for controls, tables and body text; Geist for the front page's body; all self-hosted under the SIL Open Font License (`public/fonts`) |
 | In-browser data | AlaSQL (read-only SQL), read-excel-file, hyparquet, mathjs |
 | Storage | IndexedDB |

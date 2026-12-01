@@ -1,21 +1,20 @@
 import React from 'react';
 import { PipelineStage } from '../contexts/PipelineContext';
 import { STAGES, STAGE_ORDER } from '../stages';
-import PageBand, { StepProgress, type BandTone } from './PageBand';
+import { StepProgress } from './StepProgress';
 
 interface StageHeaderProps {
   activeTab: PipelineStage;
 }
 
-/** Large-title header for the current stage: where you are, and what it's for, over a living colour band. */
+/** Large-title header for the current stage: where you are, and what it's for. */
 export default function StageHeader({ activeTab }: StageHeaderProps) {
   const stage = STAGES[activeTab];
   if (!stage) return null;
   const index = STAGE_ORDER.indexOf(activeTab);
 
   return (
-    <header className="relative isolate mb-8 sm:mb-10 pt-2">
-      <PageBand tone={activeTab as BandTone} />
+    <header className="mb-8 sm:mb-10">
       <p className="font-eyebrow text-[18px] leading-none text-label-2">
         Step {index + 1} of {STAGE_ORDER.length}
       </p>
