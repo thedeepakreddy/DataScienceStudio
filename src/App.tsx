@@ -730,6 +730,7 @@ export default function App() {
     runAdvisory: async () => { await triggerAIScan(); return aiAnalysisRef.current; },
     logRun,
     getPinTarget: () => ({ datasetId, versionId: activeVersionRef.current }),
+    openDataset: ds => handleDatasetLoaded(ds),
     settle: async () => { await saveQueue.current; return activeVersionRef.current; },
     findAppliedVersion: async (parentId, capability, params) => {
       if (!capability.startsWith('data.') || !datasetId) return null;

@@ -64,6 +64,7 @@ export function useSwarm(port: RuntimePort, ids: { datasetId: string | null; act
     runAdvisory: () => portRef.current.runAdvisory(),
     logRun: run => portRef.current.logRun?.(run),
     getPinTarget: () => portRef.current.getPinTarget?.() ?? { datasetId: null, versionId: null },
+    openDataset: ds => portRef.current.openDataset?.(ds),
     settle: () => portRef.current.settle(),
     findAppliedVersion: (...a) => portRef.current.findAppliedVersion(...a),
   }));

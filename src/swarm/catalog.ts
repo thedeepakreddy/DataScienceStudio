@@ -17,6 +17,7 @@ import { runReadOnlySql, runSql } from '../utils/safeSql';
 import type { AgentRole } from './agents';
 import type { RunInput } from '../contexts/WorkspaceContext';
 import { ENGINE_AGENT_CAPABILITIES } from './engineCapabilities';
+import { NOTEBOOK_CAPABILITIES } from './notebookCapabilities';
 import { abTest } from '../utils/abTest';
 import { UI_SCRIPTS, type UiScript } from './uiScripts';
 import { reviewDataChange, reviewModel, reviewTest } from './review';
@@ -55,6 +56,8 @@ export interface StudioPort {
   logRun?: (run: RunInput) => void;
   /** Which dataset and version results are pinned to on the dashboard. */
   getPinTarget?: () => { datasetId: string | null; versionId: string | null };
+  /** Starts working on another dataset (a table opened from the workspace). */
+  openDataset?: (ds: Dataset) => void;
 }
 
 export interface CapabilityResult {
@@ -609,7 +612,7 @@ const OTHER: Capability[] = [
 ];
 
 export const CAPABILITIES: Record<string, Capability> = Object.fromEntries(
-  [...(Object.keys(DATA_OPS) as OperationId[]).filter(op => op in OPERATIONS).map(dataCapability), ...OTHER, ...ENGINE_AGENT_CAPABILITIES]
+  [...(Object.keys(DATA_OPS) as OperationId[]).filter(op => op in OPERATIONS).map(dataCapability), ...OTHER, ...ENGINE_AGENT_CAPABILITIES, ...NOTEBOOK_CAPABILITIES]
     .map(c => [c.id, UI_SCRIPTS[c.id] ? { ...c, ui: UI_SCRIPTS[c.id] } : c]),
 );
 
