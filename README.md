@@ -550,7 +550,7 @@ All optional; each is turned on by passing its id to `deploy_studio_cloudrun.sh`
 
 1. **Continue with Google.** In Google Cloud Console → APIs & Services → OAuth consent screen, set up the app (External, with your app name and support email), then Credentials → Create credentials → OAuth client ID → *Web application*, with the authorized redirect URI `<studio address>/api/auth/google/callback`. Pass `GOOGLE_CLIENT_ID=<client id>`; paste the client secret at the prompt.
 2. **Continue with GitHub and the GitHub connector.** On GitHub → Settings → Developer settings → GitHub Apps → New GitHub App:
-   - Homepage URL: the studio's address. Callback URL: `<studio address>/api/github/callback`. Tick *Request user authorization (OAuth) during installation*. Leave *Expire user authorization tokens* on. Webhook: off.
+   - Homepage URL: the studio's address. Callback URL: `<studio address>/api/github/callback`. Leave *Expire user authorization tokens* on, and leave *Request user authorization (OAuth) during installation* **off**. Setup URL (under *Post installation*): `<studio address>/?github=installed`, and tick *Redirect on update*, so people come back to the studio after choosing repositories. Webhook: off.
    - Repository permissions: **Contents** read and write, **Pull requests** read and write, **Metadata** read. Account permissions: **Email addresses** read.
    - *Where can this GitHub App be installed?* **Any account**, so everyone can connect their own repositories.
    - After creating it, generate a client secret. Pass `GITHUB_APP_CLIENT_ID=<Client ID>` and `GITHUB_APP_SLUG=<the name in github.com/apps/<slug>>`; paste the client secret at the prompt.

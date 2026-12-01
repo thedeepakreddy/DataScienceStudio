@@ -200,5 +200,6 @@ echo "  Addresses to register (use the same address people open; set PUBLIC_URL 
 echo "    Google OAuth client, Authorized redirect URI:  $BASE/api/auth/google/callback"
 echo "    GitHub App, Callback URL:                      $BASE/api/github/callback"
 echo "    GitHub App, Homepage URL:                      $BASE"
+echo "    GitHub App, Setup URL (Redirect on update):    $BASE/?github=installed"
 echo
 echo "  Your own domain: Cloud Run → $SERVICE → Integrations / Domain mappings."

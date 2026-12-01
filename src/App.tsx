@@ -264,6 +264,7 @@ export default function App() {
     const q = new URLSearchParams(window.location.search);
     const gh = q.get('github');
     if (gh === 'connected') return 'GitHub is connected. You can open and save files in the repositories you chose.';
+    if (gh === 'installed') return 'Your repository choice on GitHub is saved. Connect GitHub in Account if you haven’t yet.';
     if (gh) return gh === 'provider_refused' ? 'GitHub wasn’t connected.' : 'GitHub couldn’t be connected. Try again.';
     return describeSignInProblem(q.get('signin'));
   });

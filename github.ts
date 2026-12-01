@@ -16,7 +16,8 @@
  * secret), GITHUB_APP_SLUG (the app's name in its URL, github.com/apps/<slug>).
  * The app: callback URL <PUBLIC_URL>/api/github/callback; repository permissions Contents
  * (read and write), Pull requests (read and write), Metadata (read); account permission Email
- * addresses (read). Tick "Request user authorization (OAuth) during installation".
+ * addresses (read). Setup URL <PUBLIC_URL>/?github=installed with "Redirect on update"; leave
+ * "Request user authorization (OAuth) during installation" off.
  */
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'crypto';
 import type { Request, Response } from 'express';
