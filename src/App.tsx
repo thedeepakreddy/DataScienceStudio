@@ -95,8 +95,12 @@ function initialTheme(): Theme {
 export default function App() {
   // The front page opens the app (its own 3D intro replaces a loading screen,
   // and its live panels show the agents at work); Try for free opens the studio.
-  const [showLanding, setShowLanding] = useState(true);
-  const closeLanding = useCallback(() => setShowLanding(false), []);
+  // Coming back from signing in or connecting GitHub (the same tab) goes straight to the studio.
+  const [showLanding, setShowLanding] = useState(() => { try { return sessionStorage.getItem('studio.entered') !== '1'; } catch { return true; } });
+  const closeLanding = useCallback(() => {
+    setShowLanding(false);
+    try { sessionStorage.setItem('studio.entered', '1'); } catch { /* the front page shows again next time */ }
+  }, []);
   const {
     businessProblem, bannerDismissed, setBannerDismissed,
     expertMode, setExpertMode,
@@ -256,10 +260,17 @@ export default function App() {
     window.addEventListener(OPEN_STEP_EVENT, onStep);
     return () => { window.removeEventListener(OPEN_NOTEBOOK_EVENT, onNotebook); window.removeEventListener(OPEN_STEP_EVENT, onStep); };
   }, [setNotebook]);
-  const [signInProblem, setSignInProblem] = useState<string | null>(() => describeSignInProblem(new URLSearchParams(window.location.search).get('signin')));
+  const [signInProblem, setSignInProblem] = useState<string | null>(() => {
+    const q = new URLSearchParams(window.location.search);
+    const gh = q.get('github');
+    if (gh === 'connected') return 'GitHub is connected. You can open and save files in the repositories you chose.';
+    if (gh) return gh === 'provider_refused' ? 'GitHub wasn’t connected.' : 'GitHub couldn’t be connected. Try again.';
+    return describeSignInProblem(q.get('signin'));
+  });
   useEffect(() => {
     void fetchSession().then(setSession);
-    if (new URLSearchParams(window.location.search).has('signin')) window.history.replaceState(null, '', window.location.pathname);
+    const q = new URLSearchParams(window.location.search);
+    if (q.has('signin') || q.has('github')) window.history.replaceState(null, '', window.location.pathname);
   }, []);
 
   // Close the About sheet with Escape, like any system sheet.
@@ -1274,7 +1285,7 @@ export default function App() {
       </AnimatePresence>
 
       {signInProblem && (
-        <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 max-w-md rounded-2xl bg-raised shadow-xl px-4 py-3 text-sm text-label flex items-start gap-3">
+        <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] sm:w-auto max-w-md rounded-2xl bg-raised shadow-xl px-4 py-3 text-sm text-label flex items-start gap-3">
           <span>{signInProblem}</span>
           <button type="button" className="btn btn-plain btn-sm" onClick={() => setSignInProblem(null)}>OK</button>
         </div>

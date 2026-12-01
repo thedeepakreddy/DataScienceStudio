@@ -5,18 +5,23 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertTriangle, CheckCircle2, ChevronRight, CircleUser, KeyRound, LogIn, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, CircleUser, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
+import { github, type GitHubStatus } from '../github/client';
+import SignInOptions from './SignInOptions';
+import { ConnectGitHub } from './github/GitHubDialog';
 
 /** What /api/auth/me says about this browser's session. */
 export type SessionInfo = {
   signedIn: boolean;
-  user: { email: string | null; name: string | null } | null;
+  user: { email: string | null; name: string | null; provider?: 'oidc' | 'google' | 'github' | 'email' } | null;
   workspace: 'browser' | 'personal' | 'organisation' | null;
   organisation: string | null;
   authRequired: boolean;
   sso: { provider: string } | null;
+  /** Other ways to sign in this studio offers. */
+  signIn?: { google: boolean; github: boolean; email: boolean };
 };
 
 export async function fetchSession(): Promise<SessionInfo | null> {
@@ -36,6 +41,9 @@ const SIGN_IN_PROBLEMS: Record<string, string> = {
   email_required: 'Your account didn’t share an email address, which this studio needs.',
   expired: 'The sign-in took too long or was started in another tab. Try again.',
   provider_refused: 'The sign-in provider didn’t sign you in.',
+  link_used: 'That sign-in link was used already. Ask for a new one.',
+  link_expired: 'That sign-in link has expired. Ask for a new one.',
+  token_exchange_failed: 'The sign-in couldn’t be completed. Try again.',
   unavailable: 'The sign-in provider couldn’t be reached. Try again in a moment.',
 };
 export const describeSignInProblem = (code: string | null) => (code ? SIGN_IN_PROBLEMS[code] ?? 'Signing in didn’t work. Try again.' : null);
@@ -66,6 +74,9 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
   const [erasing, setErasing] = useState(false);
   const [erased, setErased] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState(() => usageAnalyticsAllowed());
+  const [gh, setGh] = useState<GitHubStatus | null>(null);
+  useEffect(() => { github.status().then(setGh).catch(() => setGh(null)); }, []);
+  const disconnectGitHub = async () => { await github.disconnect().catch(() => null); setGh(g => (g ? { ...g, connected: false, login: null } : g)); };
 
   const load = () => engine.workspace.get().then(i => { setInfo(i); setInfoError(null); }).catch(e => setInfoError((e as Error).message));
   useEffect(() => { void load(); }, []);
@@ -120,6 +131,9 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
             <>
               <p className="text-sm font-semibold text-label">{session.user?.name || session.user?.email || 'Signed in'}</p>
               {session.user?.email && session.user?.name && <p className="text-xs text-label-2">{session.user.email}</p>}
+              {session.user?.provider && session.user.provider !== 'oidc' && (
+                <p className="text-xs text-label-3">Signed in with {({ google: 'Google', github: 'GitHub', email: 'an email link' } as const)[session.user.provider]}</p>
+              )}
               <button type="button" className="btn btn-sm btn-secondary" onClick={signOut}><LogOut className="w-4 h-4" /> Sign out</button>
             </>
           ) : (
@@ -128,12 +142,26 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
               <p className="text-xs text-label-2 leading-relaxed">
                 Your work is kept in a private workspace tied to this browser. No one else can see your data.
               </p>
-              {session?.sso && (
-                <a href={signInUrl()} className="btn btn-sm btn-primary"><LogIn className="w-4 h-4" /> Sign in with {session.sso.provider}</a>
-              )}
+              <SignInOptions session={session} />
             </>
           )}
         </div>
+
+        {gh?.configured && (
+          <div className="mt-4 space-y-2" data-agent="account-github">
+            <p className="flex items-center gap-1.5 text-sm font-medium text-label"><Github className="w-4 h-4" /> GitHub</p>
+            {gh.connected ? (
+              <div className="rounded-2xl bg-well p-3.5 space-y-2">
+                <p className="text-sm text-label">Connected as <span className="font-medium">@{gh.login}</span></p>
+                <p className="text-xs text-label-2">Open data and notebooks from your repositories, and save notebooks, code and reports to them.</p>
+                <div className="flex flex-wrap gap-2">
+                  {gh.installUrl && <a href={gh.installUrl} target="_blank" rel="noreferrer" className="btn btn-sm btn-secondary">Choose repositories</a>}
+                  <button type="button" className="btn btn-sm btn-secondary" onClick={() => void disconnectGitHub()}>Disconnect</button>
+                </div>
+              </div>
+            ) : <div className="rounded-2xl bg-well p-3.5"><ConnectGitHub compact /></div>}
+          </div>
+        )}
 
         <div className="mt-4 space-y-2">
           <p className="text-sm font-medium text-label">AI keys</p>
@@ -229,8 +257,8 @@ export function SignInGate({ session, problem }: { session: SessionInfo; problem
         <h1 className="text-xl font-semibold tracking-tight text-label">Sign in to Data Science Studio</h1>
         <p className="text-sm text-label-2">Your organisation requires signing in. Your data stays in your organisation’s private workspace.</p>
         {problem && <p role="alert" className="text-xs text-red">{problem}</p>}
-        {session.sso
-          ? <a href={signInUrl()} className="btn btn-primary w-full"><LogIn className="w-4 h-4" /> Sign in with {session.sso.provider}</a>
+        {session.sso || session.signIn?.google || session.signIn?.github || session.signIn?.email
+          ? <div className="text-left"><SignInOptions session={session} wide /></div>
           : <p className="text-xs text-label-3">Sign-in isn’t set up on this server yet. Ask your administrator.</p>}
         <p className="text-xs text-label-3">
           <a href="/privacy.html" className="text-blue hover:underline">Privacy</a> · <a href="/terms.html" className="text-blue hover:underline">Terms</a>

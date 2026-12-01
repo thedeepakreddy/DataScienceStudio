@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, Code2, Download, Eye, FileText, Globe, Package, Pencil, Printer, RotateCcw, Undo2 } from 'lucide-react';
+import { Check, Code2, Download, Eye, FileText, Github, Globe, Package, Pencil, Printer, RotateCcw, Undo2 } from 'lucide-react';
 import { DatasetVersion, PinRecord, RunRecord, SavedDashboard, listDashboards, listPins, listRegisteredModels, listRuns, listVersions, PINS_CHANGED_EVENT } from '../utils/workspaceStore';
 import { buildNotebook, lineage, rowsToCsv } from '../utils/provenance';
 import { RegisteredModel, modelCardMarkdown } from '../utils/modelRegistry';
@@ -18,6 +18,8 @@ import { buildReport } from '../report/buildReport';
 import { shapeReport, toMarkdown, useReportLayout } from '../report/layout';
 import { captureVisuals, download, printReport, toHtml, toPdf } from '../report/exporters';
 import Orb from './Orb';
+import GitHubDialog from './github/GitHubDialog';
+import { slug, toGitHubFile } from '../github/client';
 import ReportDocument from '../report/ReportDocument';
 import ExecutivePDFReport from './ExecutivePDFReport';
 import ETLPipelineExport from './ETLPipelineExport';
@@ -119,9 +121,8 @@ export default function ReportsHub({ dataset, aiAnalysis, mlResult, datasetId = 
   };
   const downloadMarkdown = () => { download(`${baseName}_report.md`, toMarkdown(sections, layout, doc.generatedAt), 'text/markdown'); notify('Saved the Markdown report.'); };
 
-  const downloadPackage = async () => {
-    setBusy('package');
-    try {
+  /** The reproducibility package's files: the ZIP, and what Save to GitHub commits. */
+  const packageFiles = async (): Promise<ZipEntry[]> => {
       const columns = dataset.columns.map(c => c.name);
       const original = chain[0]?.dataset;
       const { steps, skipped } = workflowSteps(chain);
@@ -141,6 +142,13 @@ export default function ReportsHub({ dataset, aiAnalysis, mlResult, datasetId = 
         { path: 'analysis.ipynb', data: buildNotebook({ datasetName: dataset.filename, dataFile: 'data/current.csv', versionLabel: chain[chain.length - 1]?.label ?? 'current', model: activeModel && activeModel.versionId === activeVersionId ? activeModel : null, tests: runs }) },
       ];
       if (activeModel) files.push({ path: 'model_card.md', data: modelCardMarkdown(activeModel, dataset.filename, versions.find(v => v.id === activeModel.versionId)?.label ?? 'no longer saved') });
+      return files;
+  };
+
+  const downloadPackage = async () => {
+    setBusy('package');
+    try {
+      const files = await packageFiles();
       download(`${baseName}_reproducibility.zip`, createZip(files), 'application/zip');
       notify(`Saved ${baseName}_reproducibility.zip (${files.length} files).`);
     } catch (err) {
@@ -148,10 +156,40 @@ export default function ReportsHub({ dataset, aiAnalysis, mlResult, datasetId = 
     } finally { setBusy(null); }
   };
 
+  // Save to GitHub: the same files as the package, in a folder of the repository.
+  const [ghOpen, setGhOpen] = useState(false);
+  const [ghParts, setGhParts] = useState({ report: true, code: true, data: false });
+  const ghPick = (f: ZipEntry, parts: typeof ghParts) => (f.path.startsWith('data/') ? parts.data
+    : /^report\./.test(f.path) ? parts.report : parts.code);
+  const ghBuild = async (folder: string) => {
+    const parts = ghParts;
+    if (!parts.report && !parts.code && !parts.data) throw new Error('Choose what to save.');
+    setBusy('package');
+    try {
+      return (await packageFiles()).filter(f => ghPick(f, parts)).map(f => toGitHubFile(`${folder}/${f.path}`, f.data));
+    } finally { setBusy(null); }
+  };
+
   const counts = useMemo(() => new Map(sections.map(s => [s.id, s.blocks.length])), [sections]);
 
   return (
     <div className="space-y-6" id="unified_strategy_workspace">
+      {ghOpen && (
+        <GitHubDialog mode="save" folder title="Save the report to GitHub" onClose={() => setGhOpen(false)}
+          defaultPath={`reports/${slug(baseName, 'report')}`} defaultMessage={`Report: ${layout.title}`} build={ghBuild}>
+          <fieldset className="space-y-1.5" data-agent="github-report-parts">
+            <legend className="block text-xs font-medium text-label-2 mb-1">What to save</legend>
+            {([['report', 'The report', 'PDF, HTML and Markdown'], ['code', 'Code and notebook', 'pandas code, Jupyter notebook, steps, lineage, analyses, model card'],
+              ['data', 'The data', `CSV files (${dataset.rows.length.toLocaleString()} rows)`]] as const).map(([k, label, hint]) => (
+              <label key={k} className="flex items-start gap-2.5 text-sm text-label cursor-pointer">
+                <input type="checkbox" className="mt-1" checked={ghParts[k]} onChange={e => setGhParts(p => ({ ...p, [k]: e.target.checked }))} data-agent={`github-report-${k}`} />
+                <span>{label}<span className="block text-xs text-label-2">{hint}</span></span>
+              </label>
+            ))}
+          </fieldset>
+        </GitHubDialog>
+      )}
+
       {/* Toolbar */}
       <div className="card p-4 sm:p-5 space-y-4 print:hidden">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -168,6 +206,7 @@ export default function ReportsHub({ dataset, aiAnalysis, mlResult, datasetId = 
             <button type="button" className="btn btn-secondary" onClick={printReport} title="Print, or choose “Save as PDF” — keeps the charts"><Printer className="w-4 h-4" /> Print</button>
             <button type="button" className="btn btn-secondary" onClick={downloadHtml} title="One file that opens in any browser, charts included"><Globe className="w-4 h-4" /> HTML</button>
             <button type="button" className="btn btn-secondary" onClick={downloadMarkdown}><FileText className="w-4 h-4" /> Markdown</button>
+            <button type="button" data-agent="report-github" onClick={() => setGhOpen(true)} disabled={!!busy} className="btn btn-secondary" title="Save the report, its code and (if you like) its data to a GitHub repository"><Github className="w-4 h-4" /> GitHub</button>
             <button type="button" data-agent="report-package" onClick={downloadPackage} disabled={!!busy} className="btn btn-secondary" title="Report, data, pandas code, notebook and lineage in one ZIP"><Package className="w-4 h-4" /> Package</button>
             <button type="button" data-agent="report-pdf" onClick={downloadPdf} disabled={!!busy} className="btn btn-primary" title="Download an A4 PDF with the charts">{busy && busy !== 'package' ? <><Orb state="solving" onAccent label="Making the PDF" /> {busy.startsWith('Adding') ? busy : 'Making the PDF…'}</> : <><Download className="w-4 h-4" /> Download PDF</>}</button>
           </div>

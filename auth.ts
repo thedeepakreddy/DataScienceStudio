@@ -22,6 +22,7 @@
  *   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   "Continue with Google" (an OAuth client of type Web application).
  *   GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET, GITHUB_APP_SLUG
  *                         "Continue with GitHub" and the GitHub connector: one GitHub App (see github.ts).
+ *   GITHUB_URL, GITHUB_API_URL   Only for GitHub Enterprise Server (default github.com).
  *   RESEND_API_KEY, EMAIL_FROM   "Email me a sign-in link" (sent with Resend; see emailSignIn.ts).
  *
  * Google, GitHub and email links sign in the same person to the same workspace when they share
@@ -62,7 +63,7 @@ export type AuthConfig = {
   authRequired: boolean;
   oidc: null | { issuer: string; clientId: string; clientSecret: string; providerName: string };
   google: null | { clientId: string; clientSecret: string };
-  github: null | { clientId: string; clientSecret: string; slug: string };
+  github: null | { clientId: string; clientSecret: string; slug: string; web: string; api: string };
   email: null | { resendKey: string; from: string };
   publicUrl: string | null;
   allowedDomains: string[];
@@ -90,7 +91,7 @@ export function authConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AuthCon
     google: env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim()
       ? { clientId: env.GOOGLE_CLIENT_ID.trim(), clientSecret: env.GOOGLE_CLIENT_SECRET.trim() } : null,
     github: env.GITHUB_APP_CLIENT_ID?.trim() && env.GITHUB_APP_CLIENT_SECRET?.trim()
-      ? { clientId: env.GITHUB_APP_CLIENT_ID.trim(), clientSecret: env.GITHUB_APP_CLIENT_SECRET.trim(), slug: (env.GITHUB_APP_SLUG || '').trim() } : null,
+      ? githubConfig(env) : null,
     email: env.RESEND_API_KEY?.trim() && env.EMAIL_FROM?.trim()
       ? { resendKey: env.RESEND_API_KEY.trim(), from: env.EMAIL_FROM.trim() } : null,
     publicUrl: (env.PUBLIC_URL || '').trim().replace(/\/+$/, '') || null,
@@ -99,6 +100,13 @@ export function authConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AuthCon
     sessionDays: Math.max(1, Math.min(90, Number(env.SESSION_DAYS) || 7)),
     secureCookies: env.NODE_ENV === 'production' || env.COOKIE_SECURE === '1',
   };
+}
+
+/** The GitHub App, on github.com or a GitHub Enterprise Server (GITHUB_URL, GITHUB_API_URL). */
+function githubConfig(env: NodeJS.ProcessEnv) {
+  const web = (env.GITHUB_URL || 'https://github.com').trim().replace(/\/+$/, '');
+  const api = (env.GITHUB_API_URL || (web === 'https://github.com' ? 'https://api.github.com' : `${web}/api/v3`)).trim().replace(/\/+$/, '');
+  return { clientId: env.GITHUB_APP_CLIENT_ID!.trim(), clientSecret: env.GITHUB_APP_CLIENT_SECRET!.trim(), slug: (env.GITHUB_APP_SLUG || '').trim(), web, api };
 }
 
 // ------------------------------------------------------------------ signed values

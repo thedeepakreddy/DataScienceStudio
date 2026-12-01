@@ -4,6 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import GitHubMenu from '../github/GitHubMenu';
+import { slug } from '../../github/client';
 import { AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Database, Download, Lock, Play, Plus, RefreshCw, Send, Table as TableIcon, Trash2, Wand2, Workflow, X } from 'lucide-react';
 import type { Dataset } from '../../types';
 import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } from '../../engine/client';
@@ -84,6 +86,19 @@ export default function NotebookView({ dataset, active = true }: { dataset: Data
   };
 
   // ---- open the latest notebook, or start one ----
+  /** A .ipynb from GitHub: opened as a new, unsaved notebook (saved here once you change or run it). */
+  const openFromFile = async (file: File) => {
+    try {
+      const doc = JSON.parse(await file.text());
+      if (doc?.nbformat !== 4 || !Array.isArray(doc.cells)) throw new Error('That file isn’t a Jupyter notebook (nbformat 4).');
+      setNb({ id: null, name: file.name.replace(/\.ipynb$/i, '').slice(0, 120) || 'Imported notebook', revision: 0, cells: fromIpynb(doc), reactive: doc?.metadata?.studio?.reactive === true });
+      dirty.current = true;
+      setSave('unsaved');
+    } catch (err) {
+      setNotice((err as Error).message);
+    }
+  };
+
   const openNotebook = async (id: string, _quiet = false) => {
     const got = await engine.notebooks.get(id);
     const cells = fromIpynb(got.notebook);
@@ -377,6 +392,10 @@ export default function NotebookView({ dataset, active = true }: { dataset: Data
                 <button type="button" className="btn btn-sm btn-secondary" onClick={() => setConfirmDelete(false)}>Cancel</button>
               </span>
             : <button type="button" className="btn btn-icon w-[30px] h-[30px]" aria-label="Delete this notebook" onClick={() => setConfirmDelete(true)}><Trash2 className="w-4 h-4" /></button>}
+          <GitHubMenu agent="notebook"
+            open={{ title: 'Open a SQL notebook from GitHub', accept: /\.ipynb$/i, onPick: openFromFile }}
+            save={{ title: 'Save the notebook to GitHub', defaultPath: `notebooks/${slug(nb.name, 'notebook')}.ipynb`, defaultMessage: `Save SQL notebook “${nb.name}”`,
+              build: path => [{ path: /\.ipynb$/i.test(path) ? path : `${path}.ipynb`, content: `${JSON.stringify(toIpynb(nb.cells, { reactive: nb.reactive }), null, 1)}\n` }] }} />
           <button type="button" className="btn btn-sm btn-secondary" data-agent="notebook-add-sql" onClick={() => change(cs => [...cs, newCell('sql')])}><Plus className="w-3.5 h-3.5" /> SQL</button>
           <button type="button" className="btn btn-sm btn-secondary" data-agent="notebook-add-text" onClick={() => change(cs => [...cs, newCell('text')])}><Plus className="w-3.5 h-3.5" /> Text</button>
           <button type="button" className="btn btn-sm btn-secondary" data-agent="notebook-lineage-open" aria-pressed={showLineage} onClick={() => setShowLineage(v => !v)}><Workflow className="w-3.5 h-3.5" /> Lineage</button>

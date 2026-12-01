@@ -6,7 +6,7 @@
 import EngineImport from './engine/EngineImport';
 import WorkspaceProjects from './engine/WorkspaceProjects';
 import React, { useState, useRef } from 'react';
-import { Upload, FileSpreadsheet, AlertTriangle, Sparkles, ArrowRight, ChevronRight, Users, TrendingUp, Activity, type LucideIcon } from 'lucide-react';
+import { Github, Upload, FileSpreadsheet, AlertTriangle, Sparkles, ArrowRight, ChevronRight, Users, TrendingUp, Activity, type LucideIcon } from 'lucide-react';
 import { Dataset } from '../types';
 import { loadSampleDataset } from '../utils/csvParser';
 import { ACCEPT_ATTRIBUTE, ImportError, MAX_FILE_BYTES, readDataFile } from '../utils/fileImport';
@@ -14,6 +14,8 @@ import PipelineBuilder from './PipelineBuilder';
 import { usePipelineContext } from '../contexts/PipelineContext';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
+import GitHubDialog from './github/GitHubDialog';
+import { DATA_FILE } from '../github/client';
 
 interface DataUploaderProps {
   onDatasetLoaded: (dataset: Dataset) => void;
@@ -174,6 +176,18 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
 
   const numericCount = currentDataset?.columns.filter(c => c.type === 'numeric').length ?? 0;
   const missingCells = currentDataset?.columns.reduce((sum, c) => sum + c.missingCount, 0) ?? 0;
+
+  // From GitHub: a data file from one of your repositories, read the same way as one from your computer.
+  const [ghOpen, setGhOpen] = useState(false);
+  const fromGitHub = (
+    <>
+      <button type="button" className="btn btn-sm btn-secondary mt-3 self-center" onClick={() => setGhOpen(true)} data-agent="import-github">
+        <Github className="w-4 h-4" /> Open from GitHub
+      </button>
+      {ghOpen && <GitHubDialog mode="open" title="Open data from GitHub" accept={DATA_FILE} onClose={() => setGhOpen(false)}
+        onPick={file => processFile(file)} />}
+    </>
+  );
 
   const dropZone = (compact: boolean) => (
     <div
@@ -414,7 +428,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
         </p>
 
         <div className={`mt-4 grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-2' : ''}`}>
-          <div className="card p-3 flex flex-col">{dropZone(!!currentDataset)}</div>
+          <div className="card p-3 flex flex-col">{dropZone(!!currentDataset)}{fromGitHub}</div>
 
           {expertMode && (
             <div className="animate-fade-in">
@@ -490,7 +504,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
         </p>
 
         <div className={`mt-4 grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-2' : ''}`}>
-          <div className="card p-3 flex flex-col">{dropZone(!!currentDataset)}</div>
+          <div className="card p-3 flex flex-col">{dropZone(!!currentDataset)}{fromGitHub}</div>
 
           {expertMode && (
             <div className="animate-fade-in">

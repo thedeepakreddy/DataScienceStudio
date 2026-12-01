@@ -26,7 +26,6 @@ import {
 
 export const GH_COOKIE = 'dss_gh';
 const FLOW_COOKIE = 'dss_ghflow';
-const API = 'https://api.github.com';
 const MAX_FILE_BYTES = 100 * 1024 * 1024;     // GitHub serves files up to 100 MB
 const MAX_COMMIT_BYTES = 45 * 1024 * 1024;    // what one save may send
 
@@ -90,13 +89,15 @@ const encPath = (p: string) => p.split('/').map(encodeURIComponent).join('/');
 export function createGitHub(cfg: AuthConfig, deps: GitHubDeps = { fetch }) {
   const app = cfg.github;
   const base = (req: Request) => cfg.publicUrl ?? `${req.protocol}://${req.get('host')}`;
-  const installUrl = app?.slug ? `https://github.com/apps/${app.slug}/installations/new` : null;
+  const installUrl = app?.slug ? `${app.web}/apps/${app.slug}/installations/new` : null;
+  const API = app?.api ?? 'https://api.github.com';
+  const WEB = app?.web ?? 'https://github.com';
 
   const saveToken = (res: Response, t: GhToken) => appendCookie(res, cookie(cfg, GH_COOKIE, sealToken(cfg, t), cfg.sessionDays * 86400));
   const forget = (res: Response) => appendCookie(res, cookie(cfg, GH_COOKIE, '', 0));
 
   async function tokenRequest(params: Record<string, string>) {
-    const r = await deps.fetch('https://github.com/login/oauth/access_token', {
+    const r = await deps.fetch(`${WEB}/login/oauth/access_token`, {
       method: 'POST', headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ client_id: app!.clientId, client_secret: app!.clientSecret, ...params }).toString(),
       signal: AbortSignal.timeout(15_000),
@@ -155,7 +156,7 @@ export function createGitHub(cfg: AuthConfig, deps: GitHubDeps = { fetch }) {
       const returnTo = typeof req.query.returnTo === 'string' && req.query.returnTo.startsWith('/') && !req.query.returnTo.startsWith('//') ? req.query.returnTo : '/';
       const flow: Flow = { state: randomBytes(16).toString('base64url'), verifier: randomBytes(32).toString('base64url'), mode, returnTo, exp: now() + 600 };
       appendCookie(res, cookie(cfg, FLOW_COOKIE, sign(purposeSecret(cfg, 'github-flow'), flow), 600));
-      const url = new URL('https://github.com/login/oauth/authorize');
+      const url = new URL(`${WEB}/login/oauth/authorize`);
       url.search = new URLSearchParams({
         client_id: app.clientId, redirect_uri: `${base(req)}/api/github/callback`, state: flow.state,
         code_challenge: createHash('sha256').update(flow.verifier).digest('base64url'), code_challenge_method: 'S256',
@@ -197,7 +198,7 @@ export function createGitHub(cfg: AuthConfig, deps: GitHubDeps = { fetch }) {
       if (out.flow.mode === 'signin') {
         const problem = emailProblem(cfg, out.email);
         if (problem) return res.redirect(302, `/?signin=${problem}`);
-        session = userSession(cfg, { provider: 'github', iss: 'https://github.com', sub: String(out.token.id), email: out.email, emailVerified: !!out.email, name: out.name });
+        session = userSession(cfg, { provider: 'github', iss: WEB, sub: String(out.token.id), email: out.email, emailVerified: !!out.email, name: out.name });
         writeSession(cfg, res, session);
       }
       saveToken(res, { sid: session.sid, ...out.token });
@@ -319,7 +320,7 @@ export function createGitHub(cfg: AuthConfig, deps: GitHubDeps = { fetch }) {
         body: JSON.stringify({ title: String(b.pullRequest.title).slice(0, 250), body: String(b.pullRequest.body ?? '').slice(0, 60_000), head: newBranch, base: branch }) });
       pullRequestUrl = pr.html_url;
     }
-    return { repo, branch: newBranch ?? branch, sha: made.sha, commitUrl: `https://github.com/${repo}/commit/${made.sha}`, pullRequestUrl, files: clean.map(f => f.path) };
+    return { repo, branch: newBranch ?? branch, sha: made.sha, commitUrl: `${WEB}/${repo}/commit/${made.sha}`, pullRequestUrl, files: clean.map(f => f.path) };
   }
 
   /** Wraps a handler: JSON out, GitHub's problems as plain answers. */

@@ -4,6 +4,8 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import GitHubMenu from '../github/GitHubMenu';
+import { slug } from '../../github/client';
 import {
   AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Cpu, Download, FileUp, Play, Plus, RefreshCw, RotateCcw, Send, Square,
   Table as TableIcon, Trash2, Wand2, Workflow, X,
@@ -540,6 +542,10 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
             onChange={e => { const f = e.target.files?.[0]; if (f) void importFile(f); e.target.value = ''; }} />
           <button type="button" className="btn btn-icon w-[30px] h-[30px]" aria-label="Open a .ipynb file" title="Open a .ipynb file" onClick={() => fileInput.current?.click()}><FileUp className="w-4 h-4" /></button>
           <button type="button" className="btn btn-icon w-[30px] h-[30px]" aria-label="Download as .ipynb" title="Download as .ipynb" data-agent="jupyter-download" onClick={download}><Download className="w-4 h-4" /></button>
+          <GitHubMenu agent="jupyter"
+            open={{ title: 'Open a notebook from GitHub', accept: /\.ipynb$/i, onPick: f => importFile(f) }}
+            save={{ title: 'Save the notebook to GitHub', defaultPath: `notebooks/${slug(nb.name, 'notebook')}.ipynb`, defaultMessage: `Save notebook “${nb.name}”`,
+              build: path => [{ path: /\.ipynb$/i.test(path) ? path : `${path}.ipynb`, content: `${JSON.stringify(toJupyterIpynb(nb.language, nb.cells, { reactive: nb.reactive }), null, 1)}\n` }] }} />
           {confirmDelete
             ? <span className="inline-flex items-center gap-1.5">
                 <button type="button" className="btn btn-sm bg-red text-white" onClick={() => void deleteNotebook()}>Delete notebook</button>
