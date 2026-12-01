@@ -460,12 +460,13 @@
     padding: 0.25rem 0.8rem;
     font-size: 0.8125rem;
   }
+  /* Primary: black in light mode, white in dark mode (Apple style); blue is for links. */
   .btn-primary {
-    background-color: var(--blue);
-    color: #ffffff;
+    background-color: var(--label);
+    color: var(--canvas);
   }
   .btn-primary:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--blue) 88%, white);
+    background-color: color-mix(in srgb, var(--label) 86%, var(--canvas));
   }
   .btn-secondary {
     background-color: var(--fill);
@@ -475,11 +476,11 @@
     background-color: var(--fill-strong);
   }
   .btn-tinted {
-    background-color: color-mix(in srgb, var(--blue) 12%, transparent);
-    color: var(--blue);
+    background-color: color-mix(in srgb, var(--label) 9%, transparent);
+    color: var(--label);
   }
   .btn-tinted:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--blue) 18%, transparent);
+    background-color: color-mix(in srgb, var(--label) 15%, transparent);
   }
   .btn-plain {
     color: var(--blue);

@@ -353,7 +353,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
         <p className="text-xs text-label-2 mt-2 max-w-md">{configError}</p>
         <button
           onClick={() => runAutoConfig()}
-          className="mt-5 bg-blue hover:bg-blue text-white font-semibold text-xs py-2.5 px-5 rounded-lg transition-all"
+          className="mt-5 bg-label hover:opacity-90 text-canvas font-semibold text-xs py-2.5 px-5 rounded-lg transition-all"
         >
           Retry
         </button>
@@ -458,7 +458,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
                 </select>
                 <div className="flex gap-2">
                   <input type="text" placeholder="Or type custom problem..." value={customProblem} onChange={(e)=>setCustomProblem(e.target.value)} className="w-full bg-well border border-separator rounded p-2 text-xs text-label focus:ring-1 focus:ring-blue focus:outline-none" />
-                  <button onClick={() => runAutoConfig()} className="bg-blue hover:bg-blue text-white px-3 rounded text-xs transition-colors">Apply</button>
+                  <button onClick={() => runAutoConfig()} className="bg-label hover:opacity-90 text-canvas px-3 rounded text-xs transition-colors">Apply</button>
                 </div>
               </div>
 

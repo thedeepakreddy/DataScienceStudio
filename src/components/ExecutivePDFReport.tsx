@@ -146,7 +146,7 @@ export default function ExecutivePDFReport({ dataset, aiAnalysis, mlResult }: Ex
        <button
          onClick={generateReport}
          disabled={loading}
-         className="w-full bg-blue hover:bg-blue disabled:bg-fill disabled:text-label-2 text-white font-semibold py-4 px-6 rounded-xl transition-all shadow-sm flex items-center justify-center gap-3"
+         className="w-full bg-label hover:opacity-90 disabled:bg-fill disabled:text-label-2 disabled:opacity-100 text-canvas font-semibold py-4 px-6 rounded-xl transition-all shadow-sm flex items-center justify-center gap-3"
        >
          {loading ? <Orb state="composing" label="Writing the report" /> : <FileText className="w-5 h-5" />}
          {loading ? 'Writing the report…' : 'Generate Full PDF Report'}

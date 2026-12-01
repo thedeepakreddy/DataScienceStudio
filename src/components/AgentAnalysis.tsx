@@ -84,7 +84,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
         {!result && !loading && (
           <button
             onClick={runAgent}
-            className="bg-blue hover:bg-blue text-white font-semibold text-sm py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-sm"
+            className="bg-label hover:opacity-90 text-canvas font-semibold text-sm py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-sm"
           >
             <AiIcon className="w-4 h-4" /> Run AI agent analysis
           </button>

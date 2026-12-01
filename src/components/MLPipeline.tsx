@@ -1180,7 +1180,7 @@ export default function MLPipeline({
                             onClick={() => setSelectedEstimatorIdx(idx)}
                             className={`w-full text-left tabular-nums text-[11px] p-2.5 rounded-lg border cursor-pointer transition flex items-center justify-between ${
                               selectedEstimatorIdx === idx
-                                ? 'bg-blue border-blue text-white font-semibold shadow'
+                                ? 'bg-label border-label text-canvas font-semibold shadow'
                                 : 'bg-well border-separator text-label-2 hover:text-label hover:border-separator-strong'
                             }`}
                           >

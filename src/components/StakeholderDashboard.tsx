@@ -1194,7 +1194,7 @@ if __name__ == "__main__":
                     onClick={() => handleToggleSlice(activeSlicerColumn, cat)}
                     className={`text-[11px] tabular-nums font-semibold px-2 py-1 rounded transition-all border shrink-0 cursor-pointer ${
                       isSelected
-                        ? 'bg-blue hover:bg-blue text-white border-blue shadow-sm'
+                        ? 'bg-label text-canvas border-label shadow-sm'
                         : 'bg-surface hover:bg-surface border-separator text-label-2 hover:text-label'
                     }`}
                   >
@@ -1595,14 +1595,14 @@ if __name__ == "__main__":
                 <button
                   type="button"
                   onClick={() => setChartType('bar')}
-                  className={`px-2 py-1 rounded text-[11px] font-semibold tabular-nums cursor-pointer ${chartType === 'bar' ? 'bg-blue text-white shadow' : 'text-label-3 text-label-2 hover:text-label'}`}
+                  className={`px-2 py-1 rounded text-[11px] font-semibold tabular-nums cursor-pointer ${chartType === 'bar' ? 'bg-label text-canvas shadow' : 'text-label-3 text-label-2 hover:text-label'}`}
                 >
                   BAR
                 </button>
                 <button
                   type="button"
                   onClick={() => setChartType('pie')}
-                  className={`px-2 py-1 rounded text-[11px] font-semibold tabular-nums cursor-pointer ${chartType === 'pie' ? 'bg-blue text-white shadow' : 'text-label-3 text-label-2 hover:text-label'}`}
+                  className={`px-2 py-1 rounded text-[11px] font-semibold tabular-nums cursor-pointer ${chartType === 'pie' ? 'bg-label text-canvas shadow' : 'text-label-3 text-label-2 hover:text-label'}`}
                 >
                   PIE
                 </button>
@@ -1703,7 +1703,7 @@ if __name__ == "__main__":
                onClick={() => setSandboxTab('script')}
                className={`text-xs py-1.5 px-3 rounded-lg tabular-nums font-semibold transition-all cursor-pointer ${
                  sandboxTab === 'script'
-                   ? 'bg-blue text-white'
+                   ? 'bg-label text-canvas'
                    : 'text-label-2 hover:text-label'
                }`}
             >
@@ -1713,7 +1713,7 @@ if __name__ == "__main__":
               onClick={() => setSandboxTab('guide')}
               className={`text-xs py-1.5 px-3 rounded-lg tabular-nums font-semibold transition-all cursor-pointer ${
                 sandboxTab === 'guide'
-                  ? 'bg-blue text-white'
+                  ? 'bg-label text-canvas'
                   : 'text-label-2 hover:text-label'
               }`}
             >

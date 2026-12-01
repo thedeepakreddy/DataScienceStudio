@@ -29,7 +29,7 @@ const Chips: React.FC<{ id: string; label: string; options: string[]; value: str
     <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={id}>
       {options.map(c => (
         <button key={c} type="button" aria-pressed={value.includes(c)} onClick={() => onChange(value.includes(c) ? value.filter(x => x !== c) : [...value, c])}
-          className={`px-2.5 py-1 rounded-full text-sm border transition-colors ${value.includes(c) ? 'bg-blue text-white border-blue' : 'border-separator text-label hover:bg-fill'}`}>
+          className={`px-2.5 py-1 rounded-full text-sm border transition-colors ${value.includes(c) ? 'bg-label text-canvas border-label' : 'border-separator text-label hover:bg-fill'}`}>
           {c}
         </button>
       ))}

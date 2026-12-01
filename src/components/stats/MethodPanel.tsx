@@ -122,7 +122,7 @@ const FieldInput: React.FC<{ field: Field; dataset: Dataset; value: any; onChang
       <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={id}>
         {cols.map(c => (
           <button key={c} type="button" aria-pressed={sel.includes(c)} onClick={() => toggle(c)} data-agent={`field-${id}-${c}`}
-            className={`px-2.5 py-1 rounded-full text-sm border transition-colors ${sel.includes(c) ? 'bg-blue text-white border-blue' : 'border-separator text-label hover:bg-fill'}`}>
+            className={`px-2.5 py-1 rounded-full text-sm border transition-colors ${sel.includes(c) ? 'bg-label text-canvas border-label' : 'border-separator text-label hover:bg-fill'}`}>
             {c}
           </button>
         ))}

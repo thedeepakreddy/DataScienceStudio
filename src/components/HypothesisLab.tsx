@@ -173,7 +173,7 @@ export default function HypothesisLab({ dataset }: HypothesisLabProps) {
             <button
               onClick={generateHypotheses}
               disabled={loading}
-              className="bg-blue hover:bg-blue disabled:bg-fill disabled:text-label-2 text-white font-semibold py-3 px-6 rounded-xl transition-all inline-flex items-center justify-center gap-2 w-full text-sm"
+              className="bg-label hover:opacity-90 disabled:bg-fill disabled:text-label-2 disabled:opacity-100 text-canvas font-semibold py-3 px-6 rounded-xl transition-all inline-flex items-center justify-center gap-2 w-full text-sm"
             >
               {loading ? <Orb state="searching" label="Looking for patterns" /> : <Lightbulb className="w-4 h-4" />}
               {loading ? 'Looking for patterns…' : 'Generate Deep Hypotheses'}

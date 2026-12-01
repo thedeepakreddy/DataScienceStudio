@@ -185,7 +185,7 @@ export const RecipeEditor: React.FC<EditorProps<RecipeValue>> = ({ value, onChan
                     <div key={f.key} className="sm:col-span-3 flex flex-wrap gap-1.5" role="group" aria-label={f.label}>
                       <span className="text-xs text-label-2 w-full">{f.label}</span>
                       {cols.map(c => <button key={c} type="button" aria-pressed={sel.includes(c)} onClick={() => set(i, { [f.key]: sel.includes(c) ? sel.filter(x => x !== c) : [...sel, c] })}
-                        className={`px-2 py-0.5 rounded-full text-xs border ${sel.includes(c) ? 'bg-blue text-white border-blue' : 'border-separator text-label'}`}>{c}</button>)}
+                        className={`px-2 py-0.5 rounded-full text-xs border ${sel.includes(c) ? 'bg-label text-canvas border-label' : 'border-separator text-label'}`}>{c}</button>)}
                     </div>
                   );
                 }

@@ -1101,7 +1101,7 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                   onClick={runDeepEda}
                   disabled={loadingDeepEda}
                   aria-busy={loadingDeepEda}
-                  className="relative z-10 bg-blue hover:bg-blue text-white font-semibold text-xs py-3 px-6 rounded-xl flex items-center justify-center gap-2.5 transition-all duration-300 shadow-sm border-0 cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed shrink-0"
+                  className="relative z-10 bg-label hover:opacity-90 text-canvas font-semibold text-xs py-3 px-6 rounded-xl flex items-center justify-center gap-2.5 transition-all duration-300 shadow-sm border-0 cursor-pointer disabled:opacity-75 disabled:cursor-not-allowed shrink-0"
                 >
                   {loadingDeepEda ? (
                     <>
