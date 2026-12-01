@@ -21,7 +21,7 @@ import Orb from './Orb';
 import DashboardToolbar from './DashboardToolbar';
 import DashGrid, { type GridItem } from './dashboard/DashGrid';
 import { designDashboard } from '../swarm/dashboardDesign';
-import AiGlow from './AiGlow';
+import AiPanel from './AiPanel';
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -385,8 +385,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       
       {/* Insight Banner */}
       {shownInsights && (
-        <div className="card p-4 sm:p-5 mb-6 relative group isolate overflow-hidden">
-          <AiGlow />
+        <AiPanel as="div" design="sunset" label={insightsAreAi ? 'AI insights' : 'Summary'} className="mb-6 group">
           <div className="absolute top-3 right-3 flex gap-1">
             <button onClick={getInsights} className="btn btn-icon w-8 h-8" title="Refresh insights" aria-label="Refresh insights">
               {loadingInsights ? <Orb state="composing" label="Writing insights" /> : <RefreshCw className="w-4 h-4" />}
@@ -396,9 +395,6 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
             </button>
           </div>
           <div className="flex items-start gap-4">
-            <div className="text-blue flex items-center justify-center shrink-0">
-              <AiIcon className="w-5 h-5" />
-            </div>
             <div>
               <h3 className="card-title mb-2">{insightsAreAi ? 'AI insights' : 'Key insights'}</h3>
               {insightsAreAi && insightsRowCount !== null && insightsRowCount !== filteredData.length && (
@@ -415,7 +411,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
               </ul>
             </div>
           </div>
-        </div>
+        </AiPanel>
       )}
 
       {/* Main Layout Area */}

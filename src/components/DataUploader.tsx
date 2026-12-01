@@ -19,7 +19,7 @@ import GitHubDialog from './github/GitHubDialog';
 import ImportHero from './import/ImportHero';
 import SampleCard from './import/SampleCard';
 import { DATA_FILE } from '../github/client';
-import AiGlow from './AiGlow';
+import AiPanel from './AiPanel';
 
 interface DataUploaderProps {
   onDatasetLoaded: (dataset: Dataset) => void;
@@ -241,10 +241,8 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
 
       {/* AI recommendation for this dataset + goal. */}
       {currentDataset && (isGeneratingIntel || pipelineIntelligence) && (
-        <section className="card p-4 sm:p-5 animate-fade-in relative isolate overflow-hidden" aria-label="Recommended approach">
-          <AiGlow />
+        <AiPanel design="aurora" label="AI suggestion" className="animate-fade-in" aria-label="Recommended approach">
           <div className="flex items-center gap-2">
-            <AiIcon className="w-[18px] h-[18px] text-blue" />
             <h2 className="text-lg font-semibold tracking-tight text-label">Recommended approach</h2>
           </div>
 
@@ -274,7 +272,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
               </div>
             </dl>
           )}
-        </section>
+        </AiPanel>
       )}
 
       {/* Goal — optional, and editable at any time. */}

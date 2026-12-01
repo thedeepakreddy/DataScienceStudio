@@ -38,7 +38,7 @@ import { usePipelineContext } from '../contexts/PipelineContext';
 import { apiFetch } from '../utils/api';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import Orb from './Orb';
-import AiGlow from './AiGlow';
+import AiPanel from './AiPanel';
 
 interface EDAReportProps {
   dataset: Dataset;
@@ -197,11 +197,7 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
 
       {/* AI advisory — the one action this stage is built around. */}
       {!aiAnalysis && (
-        <section className="card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center gap-4 relative isolate overflow-hidden" aria-label="AI advisory">
-          <AiGlow />
-          <div className="text-blue flex items-center justify-center shrink-0">
-            <AiIcon className="w-6 h-6" />
-          </div>
+        <AiPanel design="nebula" label="AI insights" innerClassName="flex flex-col sm:flex-row sm:items-center gap-4" aria-label="AI advisory">
           <div className="flex-1 min-w-0">
             <h2 className="card-title">Get AI insights on this dataset</h2>
             <p className="mt-0.5 text-sm text-label-2 max-w-2xl">
@@ -219,14 +215,12 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
               'Run AI Advisory'
             )}
           </button>
-        </section>
+        </AiPanel>
       )}
 
       {aiAnalysis && (
-        <section className="card p-4 sm:p-5 animate-fade-in relative isolate overflow-hidden" aria-label="AI advisory results">
-          <AiGlow />
+        <AiPanel design="ocean" label={aiAnalysis.source === 'rules' ? 'Summary' : 'AI insights'} wide={false} className="animate-fade-in" aria-label="AI advisory results">
           <div className="flex items-center gap-2">
-            <AiIcon className="w-[18px] h-[18px] text-blue" />
             <h2 className="card-title">{aiAnalysis.source === 'rules' ? 'Automatic summary' : 'AI insights'}</h2>
             {aiAnalysis.source === 'rules' && <span className="tag">Computed from column statistics — AI unavailable</span>}
           </div>
@@ -264,7 +258,7 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
               ))}
             </div>
           )}
-        </section>
+        </AiPanel>
       )}
 
       {/* Views */}

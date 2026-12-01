@@ -4,7 +4,7 @@ import { AlertCircle, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'luc
 import { Dataset, AgentRunResult, AgentStep } from '../types';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
-import AiGlow from './AiGlow';
+import AiPanel from './AiPanel';
 
 interface AgentAnalysisProps {
   dataset: Dataset;
@@ -61,12 +61,8 @@ export default function AgentAnalysis({ dataset, target, features, championModel
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="bg-surface border border-separator rounded-xl p-6 sm:p-8 relative isolate overflow-hidden">
-        <AiGlow />
+      <AiPanel as="div" design="ember" label="AI agents" wide={false}>
         <div className="flex items-start gap-4 mb-6">
-          <div className="flex items-center justify-center shrink-0">
-            <AiIcon className="w-6 h-6 text-blue" />
-          </div>
           <div>
             <h3 className="text-lg font-semibold text-label">AI agent analysis</h3>
             <p className="text-sm text-label-2 mt-1 max-w-2xl">
@@ -141,7 +137,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
             </div>
           </div>
         )}
-      </div>
+      </AiPanel>
     </div>
   );
 }
