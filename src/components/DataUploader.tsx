@@ -4,6 +4,7 @@
  */
 
 import EngineImport from './engine/EngineImport';
+import WorkspaceProjects from './engine/WorkspaceProjects';
 import React, { useState, useRef } from 'react';
 import { Upload, FileSpreadsheet, AlertTriangle, Sparkles, ArrowRight, ChevronRight, Users, TrendingUp, Activity, type LucideIcon } from 'lucide-react';
 import { Dataset } from '../types';
@@ -595,6 +596,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
 
         </>
       )}
+      <WorkspaceProjects />
       <EngineImport />
     </div>
   );

@@ -18,6 +18,10 @@ import { automlHeadline } from '../model/AutoMLPanel';
 import { explainHeadline } from '../model/ExplainPanel';
 import { StatusPill, monitorHeadline } from '../model/MonitorPanel';
 import Orb from '../Orb';
+import NotebookPinBody from './NotebookPinBody';
+import type { NotebookPinResult } from '../../notebook/pins';
+import { requestOpenNotebook } from '../../notebook/navigation';
+import { onCatalogEvents } from '../../engine/live';
 
 /** The headline for a pin, recomputed from its result so it always matches what's shown. */
 export function pinHeadline(pin: Pick<PinRecord, 'view' | 'result' | 'headline'>): string {
@@ -36,7 +40,7 @@ export function pinHeadline(pin: Pick<PinRecord, 'view' | 'result' | 'headline'>
 }
 
 /** Whether the pin can be recomputed on today's data from the dashboard. */
-export const refreshable = (pin: Pick<PinRecord, 'view'>) => pin.view.kind !== 'automl' && pin.view.kind !== 'predict';
+export const refreshable = (pin: Pick<PinRecord, 'view'>) => pin.view.kind !== 'automl' && pin.view.kind !== 'predict' && pin.view.kind !== 'notebook';
 
 /** Does running this pin's capability need the studio's data? */
 export function pinNeedsData(pin: Pick<PinRecord, 'view' | 'capability'>): boolean {
@@ -71,6 +75,8 @@ export function PinBody({ pin }: { pin: Pick<PinRecord, "view" | "result"> }) {
           <StatusPill status={r.summary?.status} />
           {(r.alerts ?? []).length > 0 && <ul className="text-sm text-label-2 list-disc pl-5">{r.alerts.slice(0, 5).map((a: any, i: number) => <li key={i}>{a.message}</li>)}</ul>}
         </div>;
+      case 'notebook':
+        return <NotebookPinBody result={r as NotebookPinResult} />;
       case 'scenarios':
         return <DataTable limit={12} rows={(r.scenarios ?? []).map((s: any) => ({ ...s.inputs, prediction: s.prediction }))}
           columns={[...Object.keys(r.scenarios?.[0]?.inputs ?? {}).map(k => ({ key: k, label: k })), { key: 'prediction', label: 'Prediction' }]} />;
@@ -82,11 +88,29 @@ export function PinBody({ pin }: { pin: Pick<PinRecord, "view" | "result"> }) {
   }
 }
 
-const PinCard: React.FC<{ pin: PinRecord; first: boolean; last: boolean; dataset: Dataset; versionId: string | null }> = ({ pin, first, last, dataset, versionId }) => {
+/** Where a notebook pin came from, whether its tables moved on since, and a way back to the cell. */
+function NotebookPinFooter({ pin, heads }: { pin: PinRecord; heads: Record<string, number> }) {
+  const r = pin.result as NotebookPinResult;
+  const view = pin.view as Extract<PinRecord['view'], { kind: 'notebook' }>;
+  const moved = Object.entries(r?.reads ?? {}).filter(([t, v]) => heads[t] !== undefined && heads[t] !== v);
+  return (
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-label-2">
+      <span>From the {r?.language === 'sql' ? 'SQL' : r?.language === 'r' ? 'R' : 'Python'} notebook “{r?.notebookName}”{r?.cellNo ? `, cell [${r.cellNo}]` : ''}
+        {Object.keys(r?.reads ?? {}).length > 0 && <> · used {Object.entries(r.reads).map(([t, v]) => `${t} v${v}`).join(', ')}</>}</span>
+      {moved.length > 0 && <span className="text-orange">· {moved.map(([t]) => `${t} is now v${heads[t]}`).join(', ')}: run the cell again and this updates itself</span>}
+      {view.notebookId && (
+        <button type="button" className="btn btn-sm btn-secondary ml-auto" data-agent="pinned-open-notebook"
+          onClick={() => requestOpenNotebook({ id: view.notebookId!, kind: view.language === 'sql' ? 'sql' : 'jupyter', cell: view.cellId })}>Open in notebook</button>
+      )}
+    </div>
+  );
+}
+
+const PinCard: React.FC<{ pin: PinRecord; first: boolean; last: boolean; dataset: Dataset; versionId: string | null; heads: Record<string, number> }> = ({ pin, first, last, dataset, versionId, heads }) => {
   const logRun = useLogRun();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const stale = !!versionId && !!pin.versionId && pin.versionId !== versionId;
+  const stale = pin.view.kind !== 'notebook' && !!versionId && !!pin.versionId && pin.versionId !== versionId;
 
   const refresh = async () => {
     setBusy(true); setError(null);
@@ -110,7 +134,7 @@ const PinCard: React.FC<{ pin: PinRecord; first: boolean; last: boolean; dataset
         <div className="min-w-0">
           <h3 className="card-title">{pin.title}</h3>
           <p className="mt-0.5 text-xs text-label-3">
-            Computed {new Date(pin.computedAt).toLocaleString()} by the engine
+            {pin.view.kind === 'notebook' ? 'Ran' : 'Computed'} {new Date(pin.computedAt).toLocaleString()} {pin.view.kind === 'notebook' ? 'in a notebook' : 'by the engine'}
             {stale && <span className="ml-1 text-orange">· the data has changed since</span>}
           </p>
         </div>
@@ -127,7 +151,8 @@ const PinCard: React.FC<{ pin: PinRecord; first: boolean; last: boolean; dataset
       </header>
       <p className="text-[17px] font-semibold text-label">{pinHeadline(pin)}</p>
       <PinBody pin={pin} />
-      {!refreshable(pin) && stale && <p className="text-xs text-label-3">To update this, run it again in the Model step and pin the new result.</p>}
+      {pin.view.kind === 'notebook' && <NotebookPinFooter pin={pin} heads={heads} />}
+      {!refreshable(pin) && stale && pin.view.kind !== 'notebook' && <p className="text-xs text-label-3">To update this, run it again in the Model step and pin the new result.</p>}
       {error && <p className="text-sm text-red" role="alert">{error}</p>}
     </article>
   );
@@ -136,6 +161,17 @@ const PinCard: React.FC<{ pin: PinRecord; first: boolean; last: boolean; dataset
 /** The dashboard's pinned engine results, for one dataset. */
 export default function PinnedResults({ dataset, datasetId, versionId }: { dataset: Dataset; datasetId: string | null; versionId: string | null }) {
   const [pins, setPins] = useState<PinRecord[] | null>(null);
+  // The project's current table versions, for notebook pins that used an older one.
+  const [heads, setHeads] = useState<Record<string, number>>({});
+  const anyNotebook = !!pins?.some(p => p.view.kind === 'notebook');
+  const loadHeads = useCallback(() => {
+    engine.catalog.get().then(c => setHeads(Object.fromEntries(c.datasets.map(d => [d.name, d.head])))).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!anyNotebook) return;
+    loadHeads();
+    return onCatalogEvents(events => { if (events.some(e => e.kind.startsWith('dataset.'))) loadHeads(); });
+  }, [anyNotebook, loadHeads]);
   const load = useCallback(() => {
     if (!datasetId) { setPins([]); return; }
     listPins(datasetId).then(setPins).catch(() => setPins([]));
@@ -151,7 +187,7 @@ export default function PinnedResults({ dataset, datasetId, versionId }: { datas
   if (!pins.length) {
     return (
       <p className="mb-6 text-sm text-label-2 flex items-center gap-2" data-agent="pinned-empty">
-        <Pin className="w-4 h-4 text-label-3" /> Pin any result from Statistics or Model and it will appear here, ready to refresh when the data changes.
+        <Pin className="w-4 h-4 text-label-3" /> Pin any result from Statistics, Model or a notebook cell and it will appear here, ready to refresh when the data changes.
       </p>
     );
   }
@@ -162,7 +198,7 @@ export default function PinnedResults({ dataset, datasetId, versionId }: { datas
         <span className="text-sm text-label-2">{pins.length} pinned</span>
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-        {pins.map((p, i) => <PinCard key={p.id} pin={p} first={i === 0} last={i === pins.length - 1} dataset={dataset} versionId={versionId} />)}
+        {pins.map((p, i) => <PinCard key={p.id} pin={p} first={i === 0} last={i === pins.length - 1} dataset={dataset} versionId={versionId} heads={heads} />)}
       </div>
     </section>
   );

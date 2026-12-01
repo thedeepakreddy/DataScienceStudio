@@ -27,9 +27,19 @@ browser ── signed session cookie ──▶ studio server ── X-Engine-Tok
    refuses any request that doesn't name a workspace.
 4. **Cloud Storage imports are fenced.** From the engine's own bucket, a
    workspace may only import files it uploaded itself.
+5. **Notebook kernels hold a key to one workspace.** Python and R code in the
+   Jupyter Notebook runs on the kernel service, which only the studio's server
+   can call (`X-Kernel-Token`), for the visitor's workspace. Each kernel gets a
+   short-lived key signed with `ENGINE_WORKSPACE_KEY` (`X-Workspace-Token`) that
+   opens that one workspace on the engine, and nothing else: no other workspace,
+   no erasing a workspace, no schedule ticks, no classic endpoints. The kernel
+   never sees the engine's token. Each kernel runs as its own unprivileged user,
+   with a memory cap and a folder no other kernel can read.
 
-These guarantees are tested: `mlops_service/tests/test_v2_tenancy.py` (engine)
-and `src/utils/auth.test.ts` (sessions, sign-in, workspaces, limits).
+These guarantees are tested: `mlops_service/tests/test_v2_tenancy.py` and
+`test_v2_workspace_keys.py` (engine), `kernel_service/tests/test_kernels.py`
+(kernels: a kernel can't reach another workspace, its tokens or another
+kernel's session) and `src/utils/auth.test.ts` (sessions, sign-in, workspaces, limits).
 
 ## Data lifecycle
 
@@ -87,7 +97,16 @@ issuer, audience and expiry. Unverified emails and other domains are refused.
 | `ENGINE_ANON_TTL_DAYS` | 30 | Idle anonymous workspaces are erased after this. 0 = never. |
 | `RATE_LIMIT_API_PER_MIN` | 600 | All `/api` requests, per person (or per address when anonymous). |
 | `RATE_LIMIT_AI_PER_MIN` | 30 | Requests that call an AI model. |
-| `RATE_LIMIT_HEAVY_PER_MIN` | 20 | Engine analyses, training, uploads and predictions. |
+| `RATE_LIMIT_HEAVY_PER_MIN` | 20 | Engine analyses, training, uploads, predictions, and starting or restarting a notebook kernel. |
+| `ENGINE_WORKSPACE_KEY` | unset (off) | 32+ random characters, on the engine and the kernel service: signs the notebook kernels' one-workspace keys. The kernel deploy script generates it. |
+| `KERNEL_TOKEN` | unset (notebooks off) | Shared secret between the studio and the kernel service. |
+| `KERNEL_MAX_PER_WORKSPACE` | 2 | Kernels one workspace may run at once. |
+| `KERNEL_MAX_TOTAL` | 8 (deploy script: 3) | Kernels the service runs at once. |
+| `KERNEL_MEMORY_MB` | 2048 | Memory cap per kernel. |
+| `KERNEL_CELL_TIMEOUT_S` | 600 | Longest a cell may run before it is interrupted. |
+| `KERNEL_IDLE_MINUTES` | 30 | An unused kernel stops after this. |
+| `RATE_LIMIT_LIVE_PER_MIN` | 1200 | Live-channel signals (presence, shared typing), per person. |
+| `LIVE_POLL_MS` | 1000 | How often the studio's server asks the engine for news while someone in a workspace is connected. |
 | `RATE_LIMIT` | on | `0` turns limits off (local development only). |
 | `USAGE_LOGGING` | on | `0` turns off anonymous usage counts. |
 
@@ -98,13 +117,17 @@ state-changing requests from other sites.
 ## Scaling
 
 - **Studio:** sessions are signed cookies, so any instance can serve any
-  request. Long requests park their result in the instance's memory, so the
+  request. Data changes reach every instance's tabs through the engine; passing
+  signals (presence, shared typing) are relayed between tabs on the same instance. Long requests park their result in the instance's memory, so the
   deploy script turns on Cloud Run **session affinity**; raise
   `MAX_INSTANCES` for more visitors. Rate limits are counted per instance.
 - **Engine:** stateless apart from running jobs; job records and results live
   in Cloud Storage. Run more instances with `--max-instances`; each runs
   `ENGINE_JOB_WORKERS` jobs at once. For heavy use, give it more CPU and
   memory (`--cpu 4 --memory 16Gi`) or use `--no-cpu-throttling`.
+- **Notebook kernels:** they live inside the kernel service's one instance, so
+  it runs with `--max-instances 1` and serves `KERNEL_MAX_TOTAL` kernels at
+  once. For more, see "Notebook kernels at scale" in `docs/DEPLOY_ENGINE.md`.
 
 ## Enterprise readiness: what's done and what's next
 
@@ -115,6 +138,8 @@ state-changing requests from other sites.
 | Per-organisation shared workspaces | Done (`WORKSPACE_MODE=org`) |
 | Delete-my-data, automatic retention, storage quotas | Done |
 | Rate limits, security headers, cross-site request protection | Done |
+| Notebook kernels isolated per workspace (key, user, memory, folder) | Done, tested |
+| Notebook kernels across many machines (one per container) | Next (see `docs/DEPLOY_ENGINE.md`) |
 | Audit log per workspace, with the signed-in user | Done |
 | Privacy policy and terms | Drafts in `public/`. **Have them reviewed by a lawyer** |
 | Roles inside an organisation (admin, analyst, viewer) | Next |

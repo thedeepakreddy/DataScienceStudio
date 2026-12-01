@@ -15,7 +15,7 @@ import type { AgentRole } from './agents';
 // a capability that wasn't sent, the gateway asks again once with the full list.
 
 /** Capabilities almost any plan may need. */
-const CORE = ['quality.check', 'explore.profile', 'stats.compare', 'stats.screen', 'models.train', 'models.automl', 'dashboard.design', 'report.build'];
+const CORE = ['notebook.sql', 'quality.check', 'explore.profile', 'stats.compare', 'stats.screen', 'models.train', 'models.automl', 'dashboard.design', 'report.build'];
 
 /** Plain words → capability ids (or id prefixes ending in "."). */
 const TOPICS: [RegExp, string[]][] = [
@@ -38,6 +38,12 @@ const TOPICS: [RegExp, string[]][] = [
   [/basket|bought together|association/, ['analysis.basket']],
   [/optimi[sz]|simulat|monte carlo|what.?if|scenario/, ['analysis.optimize', 'analysis.montecarlo', 'models.']],
   [/sample|reset|undo|workflow|import|load/, ['import.', 'data.reset', 'workflow.']],
+  // The notebooks: SQL over every table, Python and R in a kernel, keeping derived tables up to date.
+  [/notebook|python|pandas|\br\b|dplyr|ggplot|jupyter|kernel|code|script/, ['notebook.']],
+  [/sql|query|table|join|tables/, ['notebook.sql', 'notebook.sql_save']],
+  [/lineage|downstream|out of date|stale|derived|depend|refresh|up to date/, ['lineage.', 'notebook.run']],
+  [/version|history|what changed|restore|roll ?back|open|workspace|another device|teammate/, ['catalog.']],
+  [/pin/, ['notebook.pin']],
 ];
 
 const MAX_CAPS = 26;

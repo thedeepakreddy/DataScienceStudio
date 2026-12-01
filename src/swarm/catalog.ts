@@ -13,10 +13,11 @@ import { isEmpty } from '../utils/columnProfile';
 import { isIdentifierColumn } from '../utils/csvParser';
 import { detectDuplicateRecords, findExtremeOutliers } from '../utils/edaEngine';
 import { computeReportFindings } from '../utils/reportFindings';
-import { runReadOnlySql } from '../utils/safeSql';
+import { runReadOnlySql, runSql } from '../utils/safeSql';
 import type { AgentRole } from './agents';
 import type { RunInput } from '../contexts/WorkspaceContext';
 import { ENGINE_AGENT_CAPABILITIES } from './engineCapabilities';
+import { NOTEBOOK_CAPABILITIES } from './notebookCapabilities';
 import { abTest } from '../utils/abTest';
 import { UI_SCRIPTS, type UiScript } from './uiScripts';
 import { reviewDataChange, reviewModel, reviewTest } from './review';
@@ -55,6 +56,8 @@ export interface StudioPort {
   logRun?: (run: RunInput) => void;
   /** Which dataset and version results are pinned to on the dashboard. */
   getPinTarget?: () => { datasetId: string | null; versionId: string | null };
+  /** Starts working on another dataset (a table opened from the workspace). */
+  openDataset?: (ds: Dataset) => void;
 }
 
 export interface CapabilityResult {
@@ -333,7 +336,7 @@ const OTHER: Capability[] = [
       try { runReadOnlySql(p?.sql ?? '', [], 1); return null; } catch (err) { return (err as Error).message; }
     },
     run: async (p, port) => {
-      const r = runReadOnlySql(p.sql, port.getDataset()!.rows, 50);
+      const r = await runSql(p.sql, port.getDataset()!.rows, 50);
       return { summary: `${r.total.toLocaleString()} rows returned.`, data: r };
     },
     selfCheck: passthroughCheck,
@@ -609,7 +612,7 @@ const OTHER: Capability[] = [
 ];
 
 export const CAPABILITIES: Record<string, Capability> = Object.fromEntries(
-  [...(Object.keys(DATA_OPS) as OperationId[]).filter(op => op in OPERATIONS).map(dataCapability), ...OTHER, ...ENGINE_AGENT_CAPABILITIES]
+  [...(Object.keys(DATA_OPS) as OperationId[]).filter(op => op in OPERATIONS).map(dataCapability), ...OTHER, ...ENGINE_AGENT_CAPABILITIES, ...NOTEBOOK_CAPABILITIES]
     .map(c => [c.id, UI_SCRIPTS[c.id] ? { ...c, ui: UI_SCRIPTS[c.id] } : c]),
 );
 
@@ -631,6 +634,8 @@ export const NOT_FOR_AGENTS: Record<string, string> = {
   'analysis.from-sql': 'Needs your database password; only you connect to a database.',
   'analysis.from-bigquery': 'Runs queries that can cost money in your BigQuery project; only you run them.',
   'analysis.from-gcs': 'Reads files from your cloud storage; only you choose what comes in.',
+  'sync.keep-mine': 'Saves your version over a newer one someone else made; only you decide to replace a teammate’s work.',
+  'sync.autoload': 'A personal setting for how your screen follows changes made elsewhere; only you choose it.',
   'import.bi-workbook': 'Needs a Tableau or Power BI file you choose; agents can’t pick files from your computer.',
 };
 

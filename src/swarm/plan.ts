@@ -95,7 +95,12 @@ export interface RulePlan { tasks: TaskSpec[]; reply: string }
 export function rulePlan(request: string, ds: Dataset | null, opts: { hasModel?: boolean; engine?: 'starting' | 'ready' | 'error' } = {}): RulePlan {
   const hasModel = !!opts.hasModel;
   const text = request.toLowerCase();
-  if (!ds) return { tasks: [], reply: 'Import a dataset first, then tell me what you need.' };
+  const nb = notebookCommand(request, text);
+  if (nb.length) {
+    const tasks = nb.map((d, i) => ({ id: `t${i + 1}`, capability: d.capability, params: d.params, role: CAPABILITIES[d.capability].defaultRole, dependsOn: [], why: d.why }));
+    return { tasks, reply: `I’ll ${tasks[0].why.charAt(0).toLowerCase()}${tasks[0].why.slice(1)}` };
+  }
+  if (!ds) return { tasks: [], reply: 'Import a dataset first (or ask about the notebooks and the workspace’s tables), then tell me what you need.' };
   const cols = mentionedColumns(request, ds);
   const tasks: TaskSpec[] = [];
   const add = (capability: string, params: Record<string, unknown>, why: string, dependsOn: string[] = []) => {
@@ -274,10 +279,42 @@ const STEP_WORDS: [RegExp, string][] = [
 
 type Direct = { capability: string; params: Record<string, unknown>; why: string };
 
+/** Requests about the notebooks and the workspace's tables (these don't need data on screen). */
+function notebookCommand(request: string, text: string): Direct[] {
+  if (has(text, 'update (all |everything )?downstream', 'refresh (the )?(downstream|derived|lineage)', 'update (the )?lineage', 'bring everything up to date', 'update (the )?(out.of.date|stale) tables')) {
+    return [{ capability: 'lineage.update', params: {}, why: 'Make every out-of-date table again from its latest inputs (SQL on the engine, notebook-made tables by re-running their notebook).' }];
+  }
+  if (has(text, "what'?s out of date", 'what is out of date', 'check (the )?lineage', 'stale tables', 'is anything out of date')) {
+    return [{ capability: 'lineage.check', params: {}, why: 'Check which tables, models, notebook cells and pinned results are out of date.' }];
+  }
+  if (has(text, 'merge (my|our|the) (changes|steps|work)', 'merge (onto|with|into) (the )?(latest|newer|their)', 're-?apply my (changes|steps)')) {
+    return [{ capability: 'catalog.merge', params: {}, why: 'Load the newer version made somewhere else and re-apply this screen’s steps on top (it changes the data on screen, so it needs its own approval).' }];
+  }
+  const changed = request.match(/what changed in\s+[“"']?([A-Za-z_]\w*)[”"']?/i);
+  if (changed) return [{ capability: 'catalog.history', params: { table: changed[1] }, why: `List every version of ${changed[1]}: what changed, where and by whom.` }];
+  const restore = request.match(/\b(?:restore|roll ?back|revert)\s+(?:the\s+table\s+)?[“"']?([A-Za-z_]\w*)[”"']?\s+(?:to\s+)?(?:version|v)\s*(\d+)/i);
+  if (restore) return [{ capability: 'catalog.restore', params: { table: restore[1], version: Number(restore[2]) }, why: `Make version ${restore[2]} of ${restore[1]} current again for everyone (nothing is deleted).` }];
+  const rerun = request.match(/\b(?:re-?run|run)\s+(?:the\s+)?notebook\s+[“"']?(.+?)[”"']?\s*\.?$/i);
+  if (rerun) return [{ capability: 'notebook.run', params: { notebook: rerun[1] }, why: `Run the notebook “${rerun[1]}” again, top to bottom, and save its results.` }];
+  const openTable = request.match(/\b(?:open|load)\s+(?:the\s+)?table\s+[“"']?([A-Za-z_]\w*)[”"']?(?:\s+(?:version|v)\s*(\d+))?/i);
+  if (openTable) return [{ capability: 'catalog.load', params: { table: openTable[1], ...(openTable[2] ? { version: Number(openTable[2]) } : {}) }, why: `Open ${openTable[1]} in the studio (it replaces the data on screen, so it needs its own approval).` }];
+  const lang = /\b(?:in|using|with|write)\s+(?:a\s+)?python\b|\bpython (?:code|notebook|cell)\b/i.test(request) ? 'python'
+    : /\b(?:in|using|with|write)\s+(?:an?\s+)?r\b(?!\w)|\br (?:code|notebook|cell)\b|\b(?:dplyr|ggplot2?|tidyverse)\b/i.test(request) ? 'r' : null;
+  if (lang) {
+    return [{ capability: `notebook.${lang}`, params: { question: request.trim() }, why: `Write ${lang === 'python' ? 'Python' : 'R'} for this and run it in a notebook kernel; the cell and its output are kept in the agents’ notebook.` }];
+  }
+  if (/^\s*(select|with)\b/i.test(request) && /\b(save|store|keep)\b.*\bas\b/i.test(request)) {
+    const m = request.match(/^([\s\S]*?)\s*(?:;|,)?\s*(?:and\s+)?(?:save|store|keep)\b.*\bas\s+(?:a\s+)?(?:table\s+)?[“"']?([A-Za-z_]\w*)/i);
+    if (m) return [{ capability: 'notebook.sql_save', params: { sql: m[1].trim(), name: m[2] }, why: `Run the query on the project's tables and save the full result as ${m[2]}.` }];
+  }
+
+  return [];
+}
+
 /** Exact single commands. Returns nothing when the request isn't one. */
 function commandPlan(request: string, text: string, ds: Dataset, cols: string[]): Direct[] {
   const out: Direct[] = [];
-  if (/^\s*(select|with)\b/i.test(request)) return [{ capability: 'sql.query', params: { sql: request.trim() }, why: 'Run your SQL query on the data.' }];
+  if (/^\s*(select|with)\b/i.test(request) && !/\b(save|store|keep)\b.*\bas\b/i.test(request)) return [{ capability: 'sql.query', params: { sql: request.trim() }, why: 'Run your SQL query on the data.' }];
   if (has(text, 'reset', 'restore (the )?(original|data)', 'undo everything')) return [{ capability: 'data.reset', params: {}, why: 'Restore the data as it was imported.' }];
 
   if (cols.length && /\b(drop|remove|delete)\b/.test(text) && /\bcolumns?\b/.test(text)) {

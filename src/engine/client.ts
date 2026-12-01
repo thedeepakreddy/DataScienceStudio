@@ -83,7 +83,9 @@ export interface RunRecord {
   capability: CapabilityName | string;
   experiment: string | null;
   tags: string[];
-  source: 'api' | 'pipeline' | 'schedule';
+  source: 'api' | 'pipeline' | 'schedule' | 'notebook';
+  /** Who started it (the signed-in person, or a notebook kernel). */
+  actor?: string | null;
   status: 'running' | 'queued' | 'done' | 'error';
   startedAt: string;
   finishedAt?: string;
@@ -170,6 +172,123 @@ export interface EngineInfo {
   /** The workspace this request ran in (the studio's server sets it from the visitor's session). */
   tenant?: string | null;
   tenantRequired?: boolean;
+}
+
+/** One version of a named dataset in the workspace catalog. */
+export interface CatalogVersion {
+  version: number;
+  datasetId: string;
+  parent: number | null;
+  label: string;
+  surface: CatalogSurface;
+  actor?: string | null;
+  createdAt: string;
+  rows?: number | null;
+  clientRef?: string | null;
+  forced?: boolean;
+  operation?: Record<string, unknown> | null;
+  code?: string | null;
+  codeLanguage?: 'sql' | 'python' | 'r' | null;
+  /** Other tables (name → version) this version was made from: its lineage. */
+  inputs?: Record<string, number> | null;
+}
+/** What changed between two versions of a table, along its versions' parents. */
+export interface CatalogHistory {
+  name: string;
+  from: number | null;
+  to: number;
+  /** The last version both share (null: no shared history). */
+  common: number | null;
+  /** From the shared version to `to`, oldest first, with operation and code. */
+  steps: CatalogVersion[];
+  /** Versions `from` had that `to` doesn't (undone, or another line of work). */
+  undone: CatalogVersion[];
+  complete: boolean;
+}
+/** What each table was made from, and what is out of date. */
+export interface CatalogLineage {
+  seq: number;
+  /** Tables, inputs first: the order to update them in. */
+  order: string[];
+  tables: Array<{
+    name: string; head: number; label?: string; surface?: CatalogSurface; actor?: string | null; codeLanguage?: 'sql' | 'python' | 'r' | null;
+    inputs: Record<string, number>; staleInputs: Array<{ name: string; used: number; now: number }>; upstreamOutOfDate: string[];
+    outOfDate: boolean; notebook: string | null; cell: string | null; refreshable: boolean;
+  }>;
+  models: Array<{ id: string; name?: string | null; version?: number | null; stage?: string; table: string; trainedOn: number; now: number; outOfDate: boolean }>;
+  notebooks: Array<{ id: string; name: string; language: 'sql' | 'python' | 'r'; reads: string[]; outOfDateCells: number; cells: string[] }>;
+  /** The studio's dashboards and pinned results, per table, and those built on an older version. */
+  dashboards?: Array<{ table: string; now: number; items: number; outOfDate: Array<{ kind: 'pin' | 'dashboard'; id: string; title: string; builtOn: number }> }>;
+  outOfDate: string[];
+}
+export type CatalogSurface = 'studio' | 'notebook' | 'agent' | 'api' | 'schedule';
+/** A named dataset: every version, and which one is current (head). */
+export interface CatalogDataset {
+  name: string;
+  head: number;
+  createdAt?: string;
+  current: CatalogVersion | null;
+  versions: CatalogVersion[];
+}
+/** Something that happened in the workspace (seq orders them). */
+export interface CatalogEvent {
+  seq: number;
+  at: string;
+  kind: 'dataset.version' | 'dataset.head' | 'run.finished' | string;
+  name?: string;
+  version?: number;
+  previous?: number;
+  parent?: number | null;
+  label?: string;
+  surface?: CatalogSurface;
+  actor?: string;
+  origin?: string;
+  runId?: string;
+  capability?: string;
+  status?: string;
+  /** notebook.saved / notebook.deleted */
+  notebookId?: string;
+  /** run.finished: the run's tags (a notebook run carries notebook:<id> and cell:<id>), and where it was started. */
+  tags?: string[];
+  source?: 'api' | 'pipeline' | 'schedule' | 'notebook';
+  revision?: number;
+}
+export interface CatalogVersionBody {
+  dataset_id: string;
+  base: number | null;
+  label?: string;
+  surface?: CatalogSurface;
+  origin?: string;
+  operation?: Record<string, unknown> | null;
+  code?: string;
+  code_language?: 'sql' | 'python' | 'r';
+  /** Other tables (name → version) this version was made from. */
+  inputs?: Record<string, number>;
+  client_ref?: string;
+  force?: boolean;
+}
+
+/** A notebook SQL result. `read` says which version of each table it used. */
+export interface CatalogQueryResult {
+  columns: string[];
+  types: string[];
+  rows: Record<string, unknown>[];
+  truncated: boolean;
+  read: Record<string, number>;
+  ms: number;
+  where: 'cloud' | 'browser';
+  saved?: { name: string; version: number; datasetId: string; rows: number };
+}
+/** A notebook stored on the engine (Jupyter nbformat 4 JSON inside). */
+export interface StoredNotebookMeta {
+  id: string;
+  name: string;
+  /** The notebook's kind: a SQL Notebook, or a Jupyter Notebook in Python or R. */
+  language?: 'sql' | 'python' | 'r';
+  revision: number;
+  updatedAt: string;
+  updatedBy?: string | null;
+  cells: number;
 }
 
 /** The caller's own engine workspace: what it holds and its storage quota. */
@@ -319,6 +438,24 @@ export const CLIENT_ROUTES = {
   'schedules.remove': 'DELETE /v2/schedules/{sid}',
   'schedules.tick': 'POST /v2/schedules/tick',
   audit: 'GET /v2/audit',
+  'catalog.get': 'GET /v2/catalog',
+  'catalog.dataset': 'GET /v2/catalog/datasets/{name}',
+  'catalog.downloadUrl': 'GET /v2/catalog/datasets/{name}/data',
+  'catalog.history': 'GET /v2/catalog/datasets/{name}/history',
+  'catalog.lineage': 'GET /v2/catalog/lineage',
+  'catalog.refresh': 'POST /v2/catalog/datasets/{name}/refresh',
+  'catalog.addVersion': 'POST /v2/catalog/datasets/{name}/versions',
+  'catalog.setHead': 'POST /v2/catalog/datasets/{name}/head',
+  'catalog.changes': 'GET /v2/catalog/changes',
+  'catalog.query': 'POST /v2/catalog/query',
+  'projects.list': 'GET /v2/projects',
+  'projects.get': 'GET /v2/projects/{name}',
+  'projects.save': 'PUT /v2/projects/{name}',
+  'notebooks.list': 'GET /v2/notebooks',
+  'notebooks.get': 'GET /v2/notebooks/{nb_id}',
+  'notebooks.create': 'POST /v2/notebooks',
+  'notebooks.save': 'PUT /v2/notebooks/{nb_id}',
+  'notebooks.remove': 'DELETE /v2/notebooks/{nb_id}',
   'workspace.get': 'GET /v2/tenant',
   'workspace.erase': 'DELETE /v2/tenant',
 } as const satisfies Record<string, EngineRoute>;
@@ -487,6 +624,51 @@ export function createEngineClient(options: EngineClientOptions = {}) {
     },
     schedules,
     audit: (limit = 200) => call<AuditEvent[]>('GET', `/audit${query({ limit })}`),
+    /** The workspace catalog shared by the studio, notebooks and agents (named datasets and their versions). */
+    catalog: {
+      get: () => call<{ seq: number; datasets: CatalogDataset[] }>('GET', '/catalog'),
+      dataset: (name: string, version?: number) =>
+        call<CatalogDataset | CatalogVersion>('GET', `/catalog/datasets/${enc(name)}${query({ version })}`),
+      /** What changed from version `from` to `to` (default: the current one), with each step's code. */
+      history: (name: string, from?: number | null, to?: number) =>
+        call<CatalogHistory>('GET', `/catalog/datasets/${enc(name)}/history${query({ from: from ?? undefined, to })}`),
+      /** What every table was made from, and what is out of date (tables, models, notebook cells). */
+      lineage: () => call<CatalogLineage>('GET', '/catalog/lineage'),
+      /** Makes a SQL-made table again from the latest versions of its inputs. */
+      refresh: (name: string, body: { base?: number; origin?: string } = {}) =>
+        call<{ name: string; version: number; datasetId: string; rows?: number; read: Record<string, number>; label: string }>('POST', `/catalog/datasets/${enc(name)}/refresh`, body),
+      /** A link that downloads a whole table (the latest version, or the one named) as CSV or Parquet. */
+      downloadUrl: (name: string, opts: { version?: number; format?: 'csv' | 'parquet' } = {}) =>
+        `${base}/catalog/datasets/${enc(name)}/data${query({ version: opts.version, format: opts.format ?? 'csv' })}`,
+      /** Records a new version; refused with 409 version_conflict when `base` is no longer the head. */
+      addVersion: (name: string, body: CatalogVersionBody) => call<CatalogVersion>('POST', `/catalog/datasets/${enc(name)}/versions`, body),
+      setHead: (name: string, body: { version: number; base: number | null; reason?: string; surface?: CatalogSurface; origin?: string; force?: boolean }) =>
+        call<CatalogDataset>('POST', `/catalog/datasets/${enc(name)}/head`, body),
+      /** Activity after `after`; with `wait` (s) it waits for the next change (live updates). */
+      changes: (after = 0, wait = 0, signal?: AbortSignal) =>
+        call<{ seq: number; events: CatalogEvent[]; truncated: boolean }>('GET', `/catalog/changes${query({ after, wait })}`, undefined, signal),
+      /** Read-only SQL where every named dataset is a table; `save_as` also saves the full result as a new version. */
+      query: (body: { sql: string; limit?: number; versions?: Record<string, number>; save_as?: string; save_base?: number | null;
+        save_label?: string; origin?: string; force?: boolean }, signal?: AbortSignal) =>
+        call<CatalogQueryResult>('POST', '/catalog/query', body, signal),
+    },
+    /** The studio's work around each table (pinned results, dashboards, analysis history), shared by devices and teammates. */
+    projects: {
+      list: () => call<Array<{ name: string; revision: number; updatedAt: string; updatedBy?: string | null; pins: number; dashboards: number; runs: number }>>('GET', '/projects'),
+      get: (name: string) => call<{ name: string; revision: number; updatedAt?: string; updatedBy?: string | null; project: Record<string, unknown> }>('GET', `/projects/${enc(name)}`),
+      save: (name: string, project: Record<string, unknown>, baseRevision: number, origin?: string) =>
+        call<{ name: string; revision: number; updatedAt: string }>('PUT', `/projects/${enc(name)}`, { project, base_revision: baseRevision, origin }),
+    },
+    /** Notebooks, stored per workspace in Jupyter format; saves are revision-checked. */
+    notebooks: {
+      list: () => call<StoredNotebookMeta[]>('GET', '/notebooks'),
+      get: (id: string) => call<StoredNotebookMeta & { notebook: Record<string, unknown> }>('GET', `/notebooks/${enc(id)}`),
+      create: (name: string, notebook: Record<string, unknown>, origin?: string) =>
+        call<StoredNotebookMeta>('POST', '/notebooks', { name, notebook, origin }),
+      save: (id: string, name: string, notebook: Record<string, unknown>, baseRevision: number, origin?: string) =>
+        call<StoredNotebookMeta>('PUT', `/notebooks/${enc(id)}`, { name, notebook, base_revision: baseRevision, origin }),
+      remove: (id: string) => call<{ deleted: string }>('DELETE', `/notebooks/${enc(id)}`),
+    },
     workspace: {
       get: () => call<WorkspaceInfo>('GET', '/tenant'),
       /** Erases everything this workspace stored on the engine. Cannot be undone. */

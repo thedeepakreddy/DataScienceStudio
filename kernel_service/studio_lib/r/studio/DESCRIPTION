@@ -1,0 +1,8 @@
+Package: studio
+Title: The Project's Data and Engine from a Data Science Studio Notebook
+Version: 1.0.0
+Description: Reads and saves the project's tables and runs the engine's analyses
+    from an R notebook in Data Science Studio, using the notebook's workspace key.
+License: file LICENSE
+Encoding: UTF-8
+Imports: httr, jsonlite, utils

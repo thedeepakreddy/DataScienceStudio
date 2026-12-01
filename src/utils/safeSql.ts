@@ -107,3 +107,27 @@ export function runReadOnlySql(sql: string, data: Record<string, unknown>[], lim
   all.slice(0, limit).forEach(r => Object.keys(r).forEach(k => { if (!columns.includes(k)) columns.push(k); }));
   return { rows: all.slice(0, limit), columns, total: all.length, truncated: all.length > limit };
 }
+
+/**
+ * Runs a read-only query on `dataset` with DuckDB in the browser (the same SQL as the
+ * engine and the notebooks). Falls back to the built-in engine only if this browser
+ * can't load DuckDB.
+ */
+export async function runSql(sql: string, data: Record<string, unknown>[], limit = DEFAULT_ROW_LIMIT): Promise<SqlResult & { engine: 'duckdb' | 'basic' }> {
+  validateReadOnlySql(sql);
+  const { browserSqlAvailable, loadBrowserSql, runBrowserSql } = await import('./duckdbBrowser');
+  let duck = browserSqlAvailable();
+  if (duck) {
+    try { await loadBrowserSql(); } catch { duck = false; }
+  }
+  if (!duck) return { ...runReadOnlySql(sql, data, limit), engine: 'basic' };
+  try {
+    const r = await runBrowserSql(sql, { dataset: data }, limit);
+    return { rows: r.rows, columns: r.columns, total: r.total, truncated: r.truncated, engine: 'duckdb' };
+  } catch (err) {
+    const message = String((err as Error)?.message || err).split('\n').slice(0, 3).join('\n');
+    throw new SqlError(/syntax error|Parser Error/i.test(message)
+      ? `${message}\nTip: if a column name is also a SQL word (such as total, value or count), put it in "double quotes".`
+      : message);
+  }
+}

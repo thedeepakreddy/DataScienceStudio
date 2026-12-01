@@ -32,14 +32,14 @@ export default function KPICard({ column }: KPICardProps) {
 
   return (
     <div className="card p-4 flex flex-col min-h-32">
-      <span className="text-xs text-label-2 truncate" title={column}>{column}</span>
+      <span className="shrink-0 text-xs text-label-2 truncate" title={column}>{column}</span>
 
-      <div className="mt-1 flex flex-wrap items-baseline gap-x-1.5">
+      <div className="mt-1 shrink-0 flex flex-wrap items-baseline gap-x-1.5">
         <span className="text-[30px] leading-none font-numeral tabular-nums text-label">{format(avg)}</span>
         <span className="text-xs text-label-3">average</span>
       </div>
 
-      <div className="mt-3 h-9 -mx-1" aria-hidden="true">
+      <div className="mt-3 h-9 min-h-0 -mx-1" aria-hidden="true">
         <ResponsiveContainer width="100%" height="100%">
           <LineChart data={sparkData}>
             <YAxis domain={['dataMin', 'dataMax']} hide />
@@ -48,7 +48,7 @@ export default function KPICard({ column }: KPICardProps) {
         </ResponsiveContainer>
       </div>
 
-      <p className="mt-2 text-xs text-label-2 tabular-nums">
+      <p className="mt-2 shrink-0 text-xs text-label-2 tabular-nums">
         Range {format(min)} – {format(max)}
       </p>
     </div>

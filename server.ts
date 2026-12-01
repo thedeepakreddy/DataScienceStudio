@@ -4,6 +4,7 @@
  */
 
 import express from 'express';
+import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
 import { randomUUID } from 'crypto';
@@ -19,6 +20,7 @@ import { compactJson } from './promptUtils';
 import { arcConfigFromEnv, arcGenerateContent, arcSetup, arcUserUrl, describeArcFailure, describeVisitorArcFailure, isArcKey } from './arcClient';
 import { authConfigFromEnv, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
 import { rateLimitMiddleware, securityHeaders } from './security';
+import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
 
 const app = express();
 // Render (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's address.
@@ -37,6 +39,8 @@ if (AUTH.secretIsEphemeral) {
 if (AUTH.authRequired && !AUTH.oidc) console.warn('[auth] AUTH_REQUIRED=1 but single sign-on (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET) is not configured: no one can sign in.');
 const oidc = createOidc(AUTH);
 app.disable('x-powered-by');
+// Compressed responses: the app's scripts and the in-browser SQL engine (DuckDB, ~33 MB) download several times smaller.
+app.use(compression());
 app.use(securityHeaders({ hsts: AUTH.secureCookies }));
 app.use(sessionMiddleware(AUTH));
 app.use(sameOriginGuard(AUTH));
@@ -1401,7 +1405,7 @@ app.post('/api/log-training-data', async (req, res) => {
 
 // MODULE 1: SQL Assistant
 app.post('/api/sql-assistant', async (req, res) => {
-  const { schema, question } = req.body || {};
+  const { schema, question, dialect, fix } = req.body || {};
   const client = getGeminiClient();
   const hasKey = aiKeyAvailable();
 
@@ -1410,9 +1414,16 @@ app.post('/api/sql-assistant', async (req, res) => {
   }
 
   try {
+    // Notebooks send the DuckDB dialect and, to fix a failed query, the query and its error.
+    const dialectLine = dialect === 'duckdb'
+      ? 'Write DuckDB SQL. Use only the tables and columns listed; quote names that are SQL words with "double quotes". One read-only SELECT (or WITH … SELECT); no semicolons.\n'
+      : '';
+    const task = fix && typeof fix.sql === 'string'
+      ? `This query failed:\n${String(fix.sql).slice(0, 4000)}\nError: ${String(fix.error ?? '').slice(0, 1000)}\nReturn the corrected query, changing as little as possible, and explain the fix in one or two sentences.`
+      : `User question: ${question}`;
     const prompt = `You are an expert SQL Generator. Given the following database schema (or csv headers):
-${schema}
-User question: ${question}
+${String(schema ?? '').slice(0, 12000)}
+${dialectLine}${task}
 
 Generate the correct SQL query, and provide a line-by-line plain English explanation of the query.
 Return strict JSON with exactly this structure:
@@ -1438,6 +1449,67 @@ Return strict JSON with exactly this structure:
   } catch (err: any) {
     console.error('[studio] SQL Assistant error:', err);
     return res.status(503).json({ error: 'AI SQL generation is temporarily unavailable (the model is likely rate-limited). Please try again in a moment.' });
+  }
+});
+
+// Code assistant for the Jupyter Notebook (Python and R): writes a cell from a request, or
+// fixes one that failed. It writes code only; the numbers come from running it in the kernel.
+app.post('/api/code-assistant', async (req, res) => {
+  const { language, question, tables, context, fix } = req.body || {};
+  if (language !== 'python' && language !== 'r') return res.status(400).json({ error: 'language must be python or r.' });
+  if (!aiKeyAvailable()) {
+    return res.status(503).json({ error: 'Writing code needs an AI key. Add one under your account (AI keys), or write the cell yourself.' });
+  }
+  const lib = language === 'python'
+    ? `Python 3 with pandas, numpy, scipy, statsmodels, scikit-learn, lightgbm, matplotlib, seaborn and plotly. The project's data comes from the \`studio\` module (already importable):
+  import studio
+  df = studio.table("name")                 # a table as a pandas DataFrame (latest version; version=N for an older one)
+  studio.tables()                           # every table with its current version
+  studio.sql("SELECT ... FROM name")        # read-only DuckDB SQL over the tables, as a DataFrame
+  studio.save(df, "name", "what changed")   # saves a new version that the studio sees at once
+  studio.run("capability", table="name", **params)  # runs one of the engine's analyses
+Show charts with matplotlib (plt.show()) or plotly.`
+    : `R 4 with dplyr, tidyr, readr, data.table, ggplot2, httr and jsonlite. The project's data comes from the \`studio\` package (already installed):
+  df <- studio::table("name")               # a table as a data.frame (latest version; version = N for an older one)
+  studio::tables()                          # every table with its current version
+  studio::sql("SELECT ... FROM name")       # read-only DuckDB SQL over the tables, as a data.frame
+  studio::save(df, "name", "what changed")  # saves a new version that the studio sees at once
+  studio::run("capability", table = "name", ...)  # runs one of the engine's analyses
+Draw charts with ggplot2 (print the plot).`;
+  const tableLines = Array.isArray(tables)
+    ? tables.slice(0, 40).map((t: any) => `- ${String(t?.name ?? '').slice(0, 80)} (version ${Number(t?.version) || '?'}): ${
+      Array.isArray(t?.columns) ? t.columns.slice(0, 80).map((c: any) => String(c).slice(0, 60)).join(', ') : 'columns unknown'}`).join('\n')
+    : '';
+  const earlier = Array.isArray(context) ? context.slice(-6).map((c: any) => String(c ?? '').slice(0, 2000)).join('\n# ---\n') : '';
+  const task = fix && typeof fix.code === 'string'
+    ? `This cell failed:\n${String(fix.code).slice(0, 8000)}\nError:\n${String(fix.error ?? '').slice(0, 3000)}\nReturn the corrected cell, changing as little as possible, and explain the fix in one or two sentences.`
+    : `Write one notebook cell that does this: ${String(question ?? '').slice(0, 2000)}`;
+  const prompt = `You write code for a data science notebook.
+Language: ${lib}
+Tables in this project:
+${tableLines || '(none yet)'}
+${earlier ? `Earlier cells in this notebook (their variables exist):\n${earlier}\n` : ''}
+${task}
+
+Rules: only use tables and columns listed above. Never type numbers, results or data into the code as if they were findings: compute them. Don't install packages. Keep the cell short and readable, with a comment only where it helps.
+Return strict JSON: {"code": "...", "explanation": "..."} where explanation is one or two plain sentences.`;
+  try {
+    const aiResponse = await generateContentWithRetry(getGeminiClient(), {
+      contents: prompt,
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: { code: { type: Type.STRING }, explanation: { type: Type.STRING } },
+          required: ['code', 'explanation'],
+        },
+      },
+    });
+    const out = JSON.parse(aiResponse.text || '{}');
+    return res.json({ code: String(out.code ?? ''), explanation: String(out.explanation ?? '') });
+  } catch (err: any) {
+    console.error('[studio] Code assistant error:', err?.message || err);
+    return res.status(503).json({ error: 'Writing code is unavailable right now (the AI model is likely busy). Try again in a moment.' });
   }
 });
 
@@ -2449,6 +2521,47 @@ app.get('/api/ml/download/:modelId', async (req, res) => {
   }
 });
 
+// ---- The live channel: every tab of a workspace hears about changes within about a second ----
+const LIVE_POLL_MS = Math.max(250, Number(process.env.LIVE_POLL_MS) || 1000);
+const liveHub = new LiveHub({
+  pollMs: LIVE_POLL_MS,
+  fetchChanges: async (workspace, after) => {
+    const r = await fetch(`${await getMlServiceUrl()}/v2/catalog/changes?after=${after}`, {
+      headers: mlHeaders({ 'X-Engine-Tenant': workspace }), signal: AbortSignal.timeout(10_000),
+    });
+    if (!r.ok) throw new Error(`engine ${r.status}`);
+    return r.json();
+  },
+});
+
+app.get('/api/live', (req, res) => {
+  if (!req.workspace) return res.status(400).json({ error: 'No workspace for this visitor.' });
+  const tab = String(req.query.tab || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40) || randomUUID().slice(0, 12);
+  // no-transform: compression must not buffer the stream.
+  res.writeHead(200, {
+    'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache, no-transform',
+    Connection: 'keep-alive', 'X-Accel-Buffering': 'no',
+  });
+  res.write('retry: 3000\n\n');
+  const send = (e: { type: string; data: unknown; id?: number }) => { res.write(sseFrame(e)); };
+  const lastId = Number(req.get('last-event-id') ?? req.query.after);
+  const leave = liveHub.subscribe(req.workspace, { id: tab, send }, Number.isFinite(lastId) ? lastId : null);
+  send({ type: 'hello', data: { tab, pollMs: LIVE_POLL_MS } });
+  const ping = setInterval(() => res.write(': ping\n\n'), 20_000);
+  req.on('close', () => { clearInterval(ping); leave(); });
+});
+
+// Passing signals between a workspace's tabs (who is where, typing in a cell). Never stored.
+app.post('/api/live/publish', (req, res) => {
+  const { type, tab, data } = req.body || {};
+  if (!req.workspace || !RELAYED_TYPES.has(type)) return res.status(400).json({ error: 'Unknown live signal.' });
+  const size = JSON.stringify(data ?? null).length;
+  if (size > 64_000) return res.status(413).json({ error: 'Signal too large.' });
+  const who = req.session?.kind === 'user' ? (req.session.name || req.session.email || 'Signed-in user') : 'Guest';
+  const delivered = liveHub.publish(req.workspace, type, { ...(data ?? {}), tab: String(tab ?? '').slice(0, 40), who }, String(tab ?? ''));
+  return res.json({ delivered });
+});
+
 // Engine v2 (datasets, analyses, jobs, models, monitoring, runs, schedules):
 // /api/engine/<path> is passed through to <engine>/v2/<path> with the token added.
 // JSON bodies are re-sent as JSON; anything else (file uploads) is streamed as is.
@@ -2480,6 +2593,7 @@ app.all('/api/engine/*', async (req, res) => {
       else { init.body = req; init.duplex = 'half'; }
     }
     const upstream = await fetch(`${baseUrl}/v2/${tail}`, init);
+    if (hasBody) liveHub.kick(req.workspace);   // a write: tell the workspace's other tabs now
     res.status(upstream.status);
     const contentType = upstream.headers.get('content-type') || '';
     // JSON goes back through res.json so the background-job layer (X-Async-Job) can capture it.
@@ -2499,6 +2613,56 @@ app.all('/api/engine/*', async (req, res) => {
     const timedOut = err?.name === 'AbortError';
     return res.status(timedOut ? 504 : 503).json({
       error: timedOut ? 'The engine took too long to answer.' : 'The analysis engine is unavailable right now.',
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+});
+
+// Notebook kernels (Python and R, for the Jupyter Notebook): /api/kernel/<path> is passed to the
+// kernel service with its token, the visitor's workspace and who acted. Only these paths exist,
+// so the browser can't reach anything else there. Cells can run for minutes; the client sends
+// X-Async-Job so the background-job layer above holds the result.
+const KERNEL_SERVICE_URL = (process.env.KERNEL_SERVICE_URL || '').replace(/\/+$/, '');
+const KERNEL_TOKEN = process.env.KERNEL_TOKEN || '';
+const KERNEL_PATHS = /^(info|sessions|sessions\/k_[a-f0-9]{16}(\/(execute|interrupt|restart))?)$/;
+const KERNEL_PROXY_TIMEOUT_MS = 65 * 60 * 1000; // the longest a cell may run (1 h), plus a margin
+app.all('/api/kernel/*', async (req, res) => {
+  const tail = req.originalUrl.replace(/^\/api\/kernel\/?/, '').split('?')[0];
+  if (!KERNEL_PATHS.test(tail)) return res.status(404).json({ error: 'Unknown notebook kernel path.' });
+  if (!KERNEL_SERVICE_URL || !KERNEL_TOKEN) {
+    return res.status(503).json({
+      error: 'Python and R notebooks aren\'t set up on this deployment (KERNEL_SERVICE_URL). The SQL Notebook works without them.',
+      code: 'kernels_not_configured',
+    });
+  }
+  if (!req.workspace) return res.status(400).json({ error: 'No workspace for this visitor.' });
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), KERNEL_PROXY_TIMEOUT_MS);
+  try {
+    const hasBody = !['GET', 'HEAD'].includes(req.method);
+    const upstream = await fetch(`${KERNEL_SERVICE_URL}/${tail}`, {
+      method: req.method,
+      headers: {
+        'X-Kernel-Token': KERNEL_TOKEN,
+        'X-Engine-Tenant': req.workspace,
+        ...(req.session?.kind === 'user' && req.session.email ? { 'X-Engine-User': req.session.email } : {}),
+        ...(hasBody ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: hasBody ? JSON.stringify(req.body ?? {}) : undefined,
+      signal: controller.signal,
+    });
+    const text = await upstream.text();
+    if (hasBody) liveHub.kick(req.workspace);   // a cell may have saved a table
+    let parsed: unknown = null;
+    try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { error: text.slice(0, 500) }; }
+    return res.status(upstream.status).json(parsed);
+  } catch (err: any) {
+    console.error('[studio] /api/kernel proxy failed:', err?.message || err);
+    const timedOut = err?.name === 'AbortError';
+    return res.status(timedOut ? 504 : 503).json({
+      error: timedOut ? 'The notebook kernel took too long to answer.' : 'The notebook kernels are unavailable right now.',
+      code: timedOut ? 'kernel_timeout' : 'kernels_unavailable',
     });
   } finally {
     clearTimeout(timeoutId);

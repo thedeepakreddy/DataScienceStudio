@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { AlertCircle, Copy, CheckCircle, Database, Play, Sparkles, Table as TableIcon } from 'lucide-react';
 import { Dataset } from '../types';
 import { apiFetch } from '../utils/api';
-import { SqlError, SqlResult, runReadOnlySql } from '../utils/safeSql';
+import { SqlError, SqlResult, runSql } from '../utils/safeSql';
 import { datasetFromRecords } from '../utils/csvParser';
 import { listRuns } from '../utils/workspaceStore';
 import { useLogRun } from '../contexts/WorkspaceContext';
@@ -51,10 +51,10 @@ export default function SQLAssistant({ dataset, onUseResult }: SQLAssistantProps
   };
   useEffect(refreshRecent, []);
 
-  const run = (query = sql) => {
+  const run = async (query = sql) => {
     setSqlError(null);
     try {
-      const r = runReadOnlySql(query, dataset.rows);
+      const r = await runSql(query, dataset.rows);
       setResult(r);
       setRanSql(query);
       logRun({

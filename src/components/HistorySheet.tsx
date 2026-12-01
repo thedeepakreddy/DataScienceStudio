@@ -8,6 +8,8 @@ import { motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, Download, History, Lock, Upload, XCircle } from 'lucide-react';
 import Orb from './Orb';
 import { DatasetVersion, RunRecord, listRuns, listVersions } from '../utils/workspaceStore';
+import { requestOpenNotebook } from '../notebook/navigation';
+import TableHistory from './engine/TableHistory';
 
 const RUN_KIND_LABEL: Record<RunRecord['kind'], string> = {
   'ai-advisory': 'AI advisory',
@@ -194,11 +196,17 @@ export default function HistorySheet({ onClose, datasetId, activeVersionId, onUs
                       {RUN_KIND_LABEL[r.kind]} · {r.status === 'failed' ? (r.error || 'Failed') : r.summary} · {when(r.createdAt)}
                     </p>
                   </div>
+                  {(r.params as { source?: string; notebookId?: string | null; cellId?: string | null } | undefined)?.source === 'notebook' && (r.params as any).notebookId && (
+                    <button type="button" className="btn btn-sm btn-secondary shrink-0" data-agent="history-open-notebook"
+                      onClick={() => requestOpenNotebook({ id: (r.params as any).notebookId, kind: 'jupyter', cell: (r.params as any).cellId ?? undefined })}>Open in notebook</button>
+                  )}
                 </li>
               ))}
             </ul>
           )}
         </section>
+
+        <TableHistory />
 
         <section className="mt-6">
           <h3 className="text-[15px] font-semibold text-label">Back up or move your work</h3>

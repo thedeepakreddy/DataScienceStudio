@@ -17,6 +17,8 @@
 - [Your work is saved, versioned and reproducible](#your-work-is-saved-versioned-and-reproducible)
 - [Beginner and Expert modes](#beginner-and-expert-modes)
 - [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
+- [Notebooks: Jupyter (Python and R) and SQL](#notebooks-jupyter-python-and-r-and-sql)
+- [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
 - [Accounts, privacy and security](#accounts-privacy-and-security)
 - [Architecture](#architecture)
 - [Technology](#technology)
@@ -78,7 +80,7 @@ A typical project moves between several tools, exporting and re-importing the da
 
 **Do it yourself, or let the agents automate it.** Every step has its own controls: you write the SQL, pick the test, choose the model and drag the charts. Or describe the goal in the **Ask AI** chat and the agent team runs the same steps on your page, checks the results, and can be undone in one click. Work you repeat can be saved as a pipeline and scheduled (Model → Automate).
 
-The studio doesn't try to be a full database client or a general-purpose notebook: SQL here is read-only and works on your imported data, and custom code runs as sandboxed JavaScript transforms. When you need Python, export the script or notebook.
+The studio doesn't try to be a full database client: SQL here is read-only and works on your project's tables. When you want code, the **Jupyter Notebook** runs Python or R on the same tables, and what it saves is back in the studio at once (see [Notebooks](#notebooks-jupyter-python-and-r-and-sql)).
 
 ---
 
@@ -162,6 +164,14 @@ The **SQL** and **Code** tabs in the chat run a read-only query (results shown a
 
 Every number shown is computed from the sample. Then the team flies into the Ask AI button. The × (with a ring showing the time left), Esc or a tap skips it; with reduced motion it shows the finished picture.
 
+**Agents in the notebooks.** Everything you do in the notebooks, the agents can do too, through the same engine and kernels, with no data on screen needed. Ask, for example, *"In Python, plot amount by region"*, *"Update everything downstream"* or *"Restore orders to version 2"*:
+- **SQL, Python and R:** the SQL Analyst queries every table of the project (`notebook.sql`) or saves a query as a table (`notebook.sql_save`); Python and R questions are written as code by AI and run in a real kernel (`notebook.python`, `notebook.r`, each with its own approval). Their cells and outputs are kept in notebooks anyone can open (*Agents' work (SQL / Python / R)*), marked with the agent's name, so the work can be read and run again.
+- **Keeping things current:** re-run a notebook (`notebook.run`), see what is out of date (`lineage.check`) and update everything downstream, inputs first (`lineage.update`).
+- **Versions:** what changed in a table (`catalog.history`), restore an earlier version for everyone (`catalog.restore`, its own approval), open any table of the workspace in the studio (`catalog.load`), and merge this screen's steps onto a newer version made elsewhere (`catalog.merge`, as **Apply mine on top** does).
+- **Results:** pin a cell's result to the Dashboard and Report (`notebook.pin`).
+
+Two sync choices stay yours: **Keep mine** (replacing a teammate's newer version) and **Always load automatically** (a personal setting).
+
 > Agents can operate every feature that changes data or produces a result. A test (`src/swarm/coverage.test.ts`) fails if a new feature isn't registered for them. A few things are deliberately left to you, such as picking files from your computer or deleting all saved work. Details: [`docs/SWARM.md`](docs/SWARM.md).
 
 ---
@@ -192,7 +202,8 @@ The app opens on a dark front page (there is no separate loading screen or welco
 - **Motion throughout:** the counts count up and the API code types itself out. three.js and GSAP load separately, only for this page. With reduced motion, the field is still and everything shows its finished state.
 - **Ask AI** shows the studio's own thinking orb, cycling through the states it uses (waiting, planning, running an analysis, training, writing) inside a turning glass sphere.
 - **The engine** lists its analyses by discipline, counted from the engine contract, with sample code (Python, TypeScript, cURL) for the real API.
-- **Where it runs** describes the deployment: your browser, the web server and the engine on Google Cloud Run, Cloud Storage for large files, and AI routing (ARC, then Gemini, or your own keys).
+- **Notebooks** describes the Jupyter (Python and R) and SQL notebooks and how they stay in sync with the studio and the agents: live sync, lineage, what changed, merge, reactive cells, working together, pins, and the work following the table across devices.
+- **Where it runs** describes the deployment: your browser, the web server, the engine and the notebook kernels on Google Cloud Run, Cloud Storage for large files, and AI routing (ARC, then Gemini, or your own keys).
 - **The seven steps**, the agents and links to the source.
 
 ## The seven steps
@@ -278,6 +289,59 @@ The agents work in both.
 
 ---
 
+## Notebooks: Jupyter (Python and R) and SQL
+
+Two switches at the right end of the step bar, **Jupyter Notebook** and **SQL Notebook**, open the notebooks from any step; a step button brings you back to where you were. Both work on the same, current tables as the studio and the agents, so you can do the whole job in a notebook, in the steps, or both.
+
+### Jupyter Notebook (Python or R)
+
+- **Real Jupyter kernels in the cloud.** Each notebook is Python 3 or R, run by ipykernel or IRkernel on the notebook kernel service (`kernel_service/`), with pandas, NumPy, SciPy, statsmodels, scikit-learn, LightGBM, matplotlib, seaborn and plotly, or dplyr, tidyr, readr, data.table and ggplot2. Variables carry from cell to cell; **Run all** stops at the first error; **Stop** interrupts a cell and **Restart** clears the kernel.
+- **The project's tables, by name.** `studio` is ready in every Python kernel (R: `studio::`). `studio.table("sales")` (R: `studio::table("sales")`) loads the latest version, or `version=4`; `studio.sql("SELECT …")` runs read-only DuckDB SQL over every table; `studio.tables()` lists them. **Insert** in the side panel writes the line for you.
+- **Saves are versions the studio sees at once.** `studio.save(df, "sales", "Removed test rows")` saves a new version. It builds on the version the notebook read, and if someone changed the table since, it is refused (with `force=True` to replace on purpose). The studio, the SQL Notebook and the agents see it straight away.
+- **The engine's analyses from code.** `studio.run("ml.automl", table="sales", target="churned")` runs any of the 66 analyses and returns its full result. It also joins the studio's history and Report, reading exactly as when the studio runs it, marked as run from a notebook, with **Open in notebook** back to the cell.
+- **Cells know their data.** Each cell shows which table versions it used and saved, and says when one moved on since it ran (*Re-run on the latest*). A version asked for by number (`version=4`) is kept on purpose and never called out of date.
+- **What changed, as code.** *What changed* (on an out-of-date cell) and *History* (on any table) list every version in between: where it was made (a studio step, an agent, a notebook cell, the SQL Notebook), by whom, and its code. Studio steps are written out in the notebook's language, pandas or R (dplyr), and **Insert as a cell** adds code that rebuilds the newer version from the older one. A step that can't replay on its own (an import, SQL, another notebook's cell) is shown as comments and its saved version is loaded, so the result stays exact. Every pandas/R pair is checked in CI to give the same table.
+- **Lineage: what depends on what.** The **Lineage** panel (in both notebooks) shows every table made from other tables, with the versions it used, and what is out of date: tables whose inputs changed (directly or further up), models trained on an older version, and notebook cells that read one. **Update all downstream** makes each out-of-date table again, inputs first: SQL-made tables on the engine, notebook-made ones by re-running their notebook. The studio's bar says so too when the table on screen was made from tables that have changed.
+- **Pin results to the Dashboard and Report.** **Pin to Dashboard** on any cell's result (a chart, a pandas or R table, printed text; in the SQL Notebook, the result table) puts it on the studio's Dashboard, and so in the Report, with where it came from, the table versions it used and the code behind it. Tables are drawn natively, so they print in the PDF. When the cell runs again, its pins take the new result; when a table it used moves on, the pin says so, and **Open in notebook** goes back to the cell.
+- **Reactive cells.** When a table changes elsewhere, the notebook says which cells depend on it: those that read it, and those that use a variable one of them defines (`df` read in one cell, grouped two cells later). **Re-run them** runs exactly those (from the top if the kernel has restarted); tick **Re-run automatically** and the notebook does it by itself, about a second after the change. Changes the notebook made itself never set it off, a failing re-run isn't retried for the same change, and automatic re-runs pause if the tables keep changing (more than three times a minute). The SQL Notebook does the same for cells that read a changed table.
+- **Merging a refused save.** When `studio.save` is refused because someone changed the table, the cell offers **Re-run on version N**: it runs the cells again from the one that read the table, so your change is made again on top of theirs. In the SQL Notebook, a save whose query reads the table it saves to simply runs again on the newest version; one that doesn't would replace someone's newer version, so you choose to replace it or save under a new name.
+- **Every save says how it was made.** A table saved from a cell records that cell's code, its notebook and cell, and the other tables the notebook read; a SQL Notebook save records its SQL and the versions it read.
+- **Outputs:** text, tables (pandas and R data frames), charts (PNG), and HTML in a sandboxed frame that can't reach the studio or its cookies.
+- **The agents write and fix code.** Ask in plain English and the Data Scientist writes a cell, which runs only after you approve it. A failed cell offers **Fix it**, shown before and after. The AI writes code; every number comes from running it.
+- **Working together, live.** Everyone with the notebook open sees who else is there and which cell each person is in (and when an agent is writing a cell for someone). Typing in a cell reaches the others within a fraction of a second, never over the cell someone is in. When two people's saves meet, the notebook is merged cell by cell against the version both started from: each keeps their changes, cells added or removed on either side are kept in place, and only a cell both changed differently keeps yours, with a note. The SQL Notebook works the same way.
+- **Jupyter files.** Notebooks are saved on the engine as real `.ipynb` files with their outputs (revision-checked, so two people can't overwrite each other). **Download** gives the `.ipynb` file to open in Jupyter, and you can open any `.ipynb` from your computer.
+- **Isolation.** Every kernel runs as its own unprivileged user with a memory cap, a time limit per cell (10 minutes by default) and its own folder, and holds a short-lived key that opens only its own workspace on the engine: never the engine's token, never another workspace. A workspace runs at most two kernels at once; an idle kernel stops after 30 minutes.
+
+### SQL Notebook
+
+- **Every table in the project, by name.** `SELECT … FROM customer_churn JOIN segments …`: each dataset in the project is a table, always at its latest version (or a version you keep on purpose). The side panel lists the tables, their versions and columns.
+- **Small data in the browser, large data in the cloud.** A query that only reads the data the studio already holds runs in your browser with DuckDB (WebAssembly, loaded from the studio's own server on first use); anything else runs on the engine with the same SQL. Each cell says where it ran and which version of each table it read.
+- **Read-only, and safe.** One `SELECT` (or `WITH … SELECT`) per cell; no writes, files or extensions.
+- **Save as dataset.** Saves the full result as a new version of a table (an existing name builds on its latest version; nothing is overwritten). It appears in the studio straight away, which offers to load it.
+- **Stale cells.** When the studio, an agent or another notebook changes a table a cell read, the cell says so: *Re-run on the latest* or *Keep v4*.
+- **The agents write and fix SQL.** Ask in plain English and the SQL Analyst writes a cell, which runs only after you approve it. **Fix it** works as in the Jupyter Notebook (at most three tries).
+- **Saved on the engine** in Jupyter (`.ipynb`) format, per workspace, with revision checks.
+- **What changed** and **History** show each version's steps and code, as in the Jupyter Notebook.
+
+Explore's SQL box and the agents' SQL use the same DuckDB SQL.
+
+---
+
+## One shared record of your work (workspace catalog)
+
+Every change to your data is recorded in one shared place on the engine, so the studio, notebooks and agents always work on the same, current data:
+
+- **Named datasets with versions.** Your data is a table such as `customer_churn` with versions 1, 2, 3…; each says what changed, where (a studio step, a notebook, an agent) and which version it was built from. Names work as SQL tables and Python or R variables.
+- **The studio records everything automatically.** Imports, cleaning steps, agent changes, undo and restore all reach the record, with each version uploaded once; undo just moves the current version back. Each step is recorded with its settings and its pandas code (`GET /v2/catalog/datasets/{name}/history` gives what changed between two versions, along the versions' parents, including anything undone on the way).
+- **Changes made elsewhere appear here, live.** When a newer version is made somewhere else (a notebook, an agent, another window, a colleague), a bar says so within about a second and **Load it** brings it into the studio. Tick **Always load automatically** and it loads by itself (undo brings back the one before). The notebooks' table lists, and notebooks saved by someone else, update the same way.
+- **Merge instead of refuse.** If the data moved on since this screen last saw it, nothing is overwritten, and you see both sides (theirs: the version, where and who; yours: your steps). **Apply mine on top** loads their version and re-applies your own steps on it, each still its own undoable version with its code; if a step doesn't fit theirs (say its column was removed), the bar says which and why, and you choose **Load theirs** or **Keep mine** (recorded as a deliberate replacement).
+- **Activity log.** Finished analyses are recorded too, so everything that happened in the project can be followed in order.
+- **Your work follows the table, to other devices and teammates.** The work around each table (pinned results, saved dashboards and analysis history) is kept on the engine with it (`/v2/projects/{name}`) and synced live: a pin or dashboard added on one device appears on the others within a couple of seconds, and a removal is removed everywhere. Changes merge item by item against what was last synced, so two people working at once keep both sides. **Continue a project from your workspace** (on the Import step) lists every table with its latest change and the work around it; **Open** brings its data and work onto this device. The history panel lists every version of the table from all devices and teammates, and **Restore** makes an earlier one current for everyone. Dashboards and pinned results join the lineage: one built on an older version of its table is flagged.
+
+**The live channel.** Each open tab keeps one stream to the studio's server (`/api/live`, server-sent events). While anyone in a workspace is connected, the server asks the engine for news about once a second (a metadata check that reads nothing unless something changed, and isn't written to the audit log), and at once after any write that passes through it, then pushes changes to every tab of that workspace. A hidden tab lets go after a minute and catches up when shown again; without the stream, screens check every 10 seconds by themselves. Nobody connected means no checks, so an idle engine still scales to zero. Details: `live.ts`, `src/engine/live.ts`, `mlops_service/engine/catalog.py` and `src/engine/catalogSync.ts`.
+
+---
+
 ## Accounts, privacy and security
 
 The studio is safe to open to the public and to companies:
@@ -325,6 +389,12 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 │  Classic: /train /predict /eda /forecast /stats/* /monitor/drift        │
 │  scikit-learn · XGBoost · LightGBM · CatBoost · statsmodels · SciPy ·   │
 │  SHAP · Optuna · DuckDB · pandas · NumPy · sentence-transformers        │
+└───────────────▲─────────────────────────────────────────────────────────┘
+                │ workspace key (one workspace, short-lived)
+┌───────────────┴──────── Notebook kernels (kernel_service/) ─────────────┐
+│  Python (ipykernel) and R (IRkernel), one unprivileged user, memory cap │
+│  and folder per kernel; `studio` helper for tables, SQL, saves and runs │
+│  Only the studio's server calls it (/api/kernel/*, X-Kernel-Token)      │
 └─────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -345,7 +415,7 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 | Compute service | Python 3.13, FastAPI, scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels, SciPy, SHAP, Optuna, DuckDB, pandas, NumPy; deployed on Google Cloud Run |
 | Reports | jsPDF, html-to-image (charts in the PDF), generated Jupyter notebooks |
 | Testing | Vitest (frontend), pytest (ML service) |
-| CI | GitHub Actions: typecheck, unit tests, ESLint, build, ruff, pytest |
+| CI | GitHub Actions: typecheck, unit tests, ESLint, build, ruff, pytest, notebook kernels (Python and R) |
 | Containers | Docker, docker-compose |
 
 ---
@@ -354,8 +424,9 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 
 | Suite | What it covers |
 |---|---|
-| **Vitest (~210 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, and the agent swarm (described below) |
-| **pytest (~190 tests)** | Real metric ranges, EDA cross-checked against independent pandas computation, statistics against reference values (Cohen's tables, SciPy, scikit-learn, pingouin), forecast backtests, same-seed reproducibility, agent functions |
+| **Vitest (~320 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, the notebooks' models (Jupyter format, stale cells), and the agent swarm (described below) |
+| **pytest (~220 tests)** | Real metric ranges, EDA cross-checked against independent pandas computation, statistics against reference values (Cohen's tables, SciPy, scikit-learn, pingouin), forecast backtests, same-seed reproducibility, agent functions, workspaces and workspace keys |
+| **Kernel tests** | Real Python and R kernels against a real engine: reading and saving versions, refused stale saves, engine analyses from code, timeouts, limits, and that a kernel can't reach another workspace |
 
 The Vitest suite checks the agent swarm in detail:
 - the planner, runtime, approvals, reviews and self-healing,
@@ -404,6 +475,18 @@ Start the studio in another:
 npm run dev        # http://localhost:3000
 ```
 
+For the Jupyter Notebook (Python and R), start the kernel service in a third terminal, with a key shared with the engine (start the engine with the same `ENGINE_WORKSPACE_KEY`):
+
+```bash
+export ENGINE_WORKSPACE_KEY=$(openssl rand -hex 32) KERNEL_TOKEN=dev-kernel-token
+cd kernel_service
+pip install -r requirements.txt          # R kernels also need R and IRkernel (see kernel_service/Dockerfile)
+ENGINE_URL=http://127.0.0.1:8000 uvicorn app:app --port 8090
+# and start the studio with: KERNEL_SERVICE_URL=http://127.0.0.1:8090 KERNEL_TOKEN=dev-kernel-token npm run dev
+```
+
+Without it, everything else works and the Jupyter Notebook says that Python and R aren't set up.
+
 The server finds the ML service in this order:
 1. `ML_SERVICE_URL`, if set.
 2. Otherwise a service on `127.0.0.1:8000`.
@@ -415,7 +498,7 @@ The server finds the ML service in this order:
 GEMINI_API_KEY=your_gemini_api_key docker compose up --build
 ```
 
-The studio is at `http://localhost:3000` and the ML service at `http://localhost:8000`. The containers talk to each other through `ML_SERVICE_URL=http://ml-service:8000`.
+The studio is at `http://localhost:3000` and the ML service at `http://localhost:8000`. The containers talk to each other through `ML_SERVICE_URL=http://ml-service:8000`. For Python and R notebooks, also pass `ENGINE_WORKSPACE_KEY` and `KERNEL_TOKEN` (each `openssl rand -hex 32`); the `kernels` container then runs them.
 
 ---
 
@@ -426,8 +509,11 @@ The studio and the engine both run on Google Cloud Run, in the same project and 
 ```bash
 git clone https://github.com/thedeepakreddy/DataScienceStudio.git && cd DataScienceStudio
 SKIP_RENDER=1 PROJECT_ID=<your-project> bash scripts/deploy_engine_cloudrun.sh   # the engine
+PROJECT_ID=<your-project> bash scripts/deploy_kernels_cloudrun.sh                 # Python and R notebooks (optional)
 PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh                  # the studio
 ```
+
+`deploy_kernels_cloudrun.sh` deploys `kernel_service/` as `askdeepakai-kernels` (one instance, 8 GB, up to three kernels at once; `KERNEL_MAX_TOTAL` and `MEMORY` change that), generates its token and the shared workspace key in Secret Manager, and gives the engine the key. The studio script then connects to it on its own (`KERNEL_SERVICE_URL`, `KERNEL_TOKEN`). Skip it and the SQL Notebook and everything else still work.
 
 `deploy_studio_cloudrun.sh` builds the root `Dockerfile` with Cloud Build and deploys it as the `askdeepakai-studio` service. It:
 
@@ -484,6 +570,8 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── utils/                Parsers, SQL safety, statistics helpers, storage, AI key
 │   └── index.css             Tailwind v4 theme, agent colours, animations
 ├── mlops_service/            Python FastAPI engine (engine/capabilities/*) + pytest suite
+├── kernel_service/           Notebook kernels (Python and R), the `studio` helper for
+│                             Python and R, sandboxed launcher, tests
 ├── docs/
 │   ├── SWARM.md              How the agent team works; how to add a feature for agents
 │   ├── ENGINE_CAPABILITIES.md  Every engine analysis and its parameters (generated)
@@ -501,11 +589,12 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 
 ## Known limits
 
-- **Your work is stored in your browser.** Steps, dashboards and reports aren't synced across devices yet, even when signed in (use workspace export/import); only what's on the engine (datasets sent for analysis, models, runs) follows your sign-in. Browser storage quotas apply.
+- **What follows you across devices.** Your tables and every version of them, notebooks, pinned results, saved dashboards and analysis history follow your workspace (signed in, or this browser's session). The step-by-step undo history of a studio session, report layouts and AI chat stay in the browser that made them (workspace export/import moves them). Browser storage quotas apply.
 - **Organisations:** there are no roles inside an organisation yet (everyone in an `org` workspace can do everything), and sign-in is OpenID Connect only (no SAML or SCIM). See [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md).
 - **Free hosting:** the ML service sleeps when idle and has little memory, so very large datasets or training many models at once can be slow.
 - **Database and API imports** are copies taken when you import; to refresh them, re-import (Model → Automate can re-import on a schedule for public sources).
 - **Tableau and Power BI imports rebuild the essentials, not a pixel copy:** formatting, maps, parameters, table calculations, level-of-detail expressions and complex DAX aren't carried over, and old `.tde` extracts and live connections can't be read. The conversion report says exactly what came across.
+- **Notebook kernels run on one server.** Kernels live in the kernel service's single instance (three at once by default, two per workspace), and stop when idle or when the service restarts; a cell can then be run again on a fresh kernel. Code in a kernel can reach the internet (to install a package, for example), but only its own workspace on the engine. Serving many people at once needs a kernel per container (see [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md)).
 - **AI features need an AI key:** ARC first (the owner's `ARC_API_KEY` or your own ARC key), with a Gemini key as the backup. Everything else works without one.
 
 ---
@@ -516,6 +605,7 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 - [`docs/ENGINE_CAPABILITIES.md`](docs/ENGINE_CAPABILITIES.md): all 65 engine analyses with their parameters.
 - [`docs/STUDIO_AUDIT.md`](docs/STUDIO_AUDIT.md): what was audited, removed and rebuilt, phase by phase.
 - [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md): workspaces, single sign-on, security settings and enterprise readiness.
+- [`kernel_service/README.md`](kernel_service/README.md): the notebook kernels, the `studio` helper for Python and R, and how kernels are kept apart.
 - [`CASE_STUDY.md`](CASE_STUDY.md): what was hard to build.
 
 <details>

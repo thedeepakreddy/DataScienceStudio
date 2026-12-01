@@ -3,6 +3,9 @@ services:
     build: ./mlops_service
     environment:
       ENGINE_REQUIRE_TENANT: "1"
+      # Python and R notebooks: set ENGINE_WORKSPACE_KEY and KERNEL_TOKEN (each: openssl rand -hex 32).
+      # Shared with the kernels: signs each notebook kernel's key to its own workspace.
+      ENGINE_WORKSPACE_KEY: ${ENGINE_WORKSPACE_KEY:-}
     ports:
       - "8000:8000"
     healthcheck:
@@ -10,6 +13,17 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
+
+  # Python and R for the Jupyter Notebook. Runs as root only to start each kernel as its own user.
+  kernels:
+    build: ./kernel_service
+    environment:
+      ENGINE_URL: http://ml-service:8000
+      ENGINE_WORKSPACE_KEY: ${ENGINE_WORKSPACE_KEY:-}
+      KERNEL_TOKEN: ${KERNEL_TOKEN:-}
+    depends_on:
+      ml-service:
+        condition: service_healthy
 
   web:
     build: .
@@ -19,6 +33,8 @@ services:
       NODE_ENV: production
       PORT: 3000
       ML_SERVICE_URL: http://ml-service:8000
+      KERNEL_SERVICE_URL: http://kernels:8080
+      KERNEL_TOKEN: ${KERNEL_TOKEN:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       # 32+ random characters (openssl rand -hex 32); without it sessions reset on restart.
       SESSION_SECRET: ${SESSION_SECRET:-}

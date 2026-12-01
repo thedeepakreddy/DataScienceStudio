@@ -72,6 +72,8 @@ can be shown to the user.
 
 | Panel | Calls |
 |---|---|
+| Notebook | `catalog.query` (SQL over every named table, `save_as`), `notebooks.list` / `get` / `create` / `save` / `remove` (src/components/notebook/NotebookView.tsx) |
+| Workspace catalog (background sync) | `catalog.addVersion` / `setHead` / `changes` (src/engine/catalogSync.ts); `catalog.dataset` (CatalogSyncBar); `catalog.get` (notebooks and scripts) |
 | Datasets and connectors | `datasets.upload` / `uploadLarge` / `fromRows` / `list` / `get` / `preview` / `query` (read-only SQL over `data`) / `remove`; `run('connect.url' \| 'connect.gcs' \| 'connect.bigquery' \| 'connect.sql')` |
 | Profiling and quality | `data.profile`, `data.validate`, `data.outliers`, `data.pii_scan`, `data.pii_mask`, `data.estimate` |
 | Preparation | `data.recipe` (`preview: true` while editing, then save) |

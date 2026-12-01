@@ -102,10 +102,22 @@ if [ -n "${OIDC_ISSUER:-}" ]; then
   ask_secret OIDC_CLIENT_SECRET studio-oidc-client-secret "The sign-in app's client secret (OIDC_CLIENT_SECRET)"
 fi
 
+# Python and R notebooks: connect the kernel service when it has been deployed
+# (scripts/deploy_kernels_cloudrun.sh). Without it the SQL Notebook still works.
+KERNELS_URL=$(gcloud run services describe "${KERNEL_SERVICE:-askdeepakai-kernels}" --region "$REGION" --format='value(status.url)' 2>/dev/null || true)
+if [ -n "$KERNELS_URL" ] && gcloud secrets describe kernel-token >/dev/null 2>&1; then
+  grant kernel-token
+  SECRETS="$SECRETS,KERNEL_TOKEN=kernel-token:latest"
+  echo "  notebook kernels: $KERNELS_URL"
+else
+  echo "  notebook kernels: not deployed (Python and R notebooks off; run scripts/deploy_kernels_cloudrun.sh to add them)"
+fi
+
 # ---------------------------------------------------------------- settings
 # KEEP_AWAKE=0: on Cloud Run the studio scales to zero when idle and starts in seconds.
 # Pinging it would keep an instance running all month and use up the free allowance.
 ENV_VARS="NODE_ENV=production,ML_SERVICE_URL=${ENGINE_URL},KEEP_AWAKE=0"
+if [ -n "$KERNELS_URL" ]; then ENV_VARS="$ENV_VARS,KERNEL_SERVICE_URL=${KERNELS_URL}"; fi
 for key in ARC_BASE_URL ARC_USER_URL ARC_MODEL GEMINI_MODEL_TIER OIDC_ISSUER OIDC_CLIENT_ID OIDC_PROVIDER_NAME AUTH_REQUIRED \
            AUTH_ALLOWED_DOMAINS WORKSPACE_MODE PUBLIC_URL SESSION_DAYS USAGE_LOGGING; do
   if [ -n "${!key:-}" ]; then ENV_VARS="$ENV_VARS,$key=${!key}"; fi

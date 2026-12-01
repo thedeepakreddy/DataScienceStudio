@@ -21,7 +21,7 @@ export const MAX_H = 30;
 /** Default size for a kind of panel; `perRow` is how many charts sit side by side. */
 export function defaultSize(kind: Kind, perRow = 2): { w: number; h: number } {
   switch (kind) {
-    case 'kpi': return { w: COLS, h: 3 };
+    case 'kpi': return { w: COLS, h: 4 };   // 172px: a KPI card's label, value, sparkline and range
     case 'wide': return { w: COLS, h: 9 };
     case 'table': return { w: COLS, h: 10 };
     default: return { w: Math.max(MIN.w, Math.floor(COLS / Math.max(1, perRow))), h: 7 };

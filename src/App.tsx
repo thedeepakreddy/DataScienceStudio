@@ -12,6 +12,8 @@ import {
   FileSpreadsheet,
   Github,
   History,
+  NotebookPen,
+  Database,
   Users,
   Linkedin,
   Mail,
@@ -61,12 +63,21 @@ import AgentCursorLayer from './components/AgentCursorLayer';
 import SwarmTakeover from './components/SwarmTakeover';
 import { useSwarm } from './swarm/useSwarm';
 import { OPEN_STEP_EVENT, RUN_LOGGED_EVENT } from './swarm/interaction';
+import { OPEN_NOTEBOOK_EVENT, type OpenNotebookRequest } from './notebook/navigation';
+import { notebookRunEntry } from './notebook/notebookRuns';
+import { startProjectSync } from './engine/projectSync';
+import { onCatalogEvents } from './engine/live';
+import { engine } from './engine/client';
 import { runSandboxedDatasetJs } from './utils/sandbox';
 import { datasetFromRecords } from './utils/csvParser';
 import type { RuntimePort } from './swarm/runtime';
 import { WorkspaceContext, RunInput } from './contexts/WorkspaceContext';
 import { describeChange } from './utils/describeChange';
 import { usageAnalyticsAllowed } from './utils/privacy';
+import CatalogSyncBar from './components/CatalogSyncBar';
+import NotebookView from './components/notebook/NotebookView';
+import JupyterNotebookView from './components/notebook/JupyterNotebookView';
+import { followCatalog, syncActiveVersion } from './engine/catalogSync';
 import type { AppliedOperation } from './operations/registry';
 import {
   DatasetVersion, clearWorkspace, exportWorkspace, getVersion, importWorkspace, listVersions, loadSession, recordRun, saveModelFile, saveSession, saveVersion,
@@ -228,6 +239,23 @@ export default function App() {
   // Who this browser is signed in as, and its private workspace (see AccountSheet).
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
+  // The notebooks (switches beside the step bar) open in place of the step content; the
+  // steps stay mounted underneath, and each notebook stays mounted once opened.
+  const [notebook, setNotebookState] = useState<'jupyter' | 'sql' | null>(null);
+  const [notebooksVisited, setNotebooksVisited] = useState<{ jupyter?: boolean; sql?: boolean }>({});
+  /** Shows a notebook (or the steps, with null); a notebook stays mounted once opened, so its kernel and work survive. */
+  const setNotebook = useCallback((kind: 'jupyter' | 'sql' | null) => {
+    setNotebookState(kind);
+    if (kind) setNotebooksVisited(v => (v[kind] ? v : { ...v, [kind]: true }));
+  }, []);
+  // Lineage and other screens can open a notebook, or a step (which leaves the notebooks).
+  useEffect(() => {
+    const onNotebook = (e: Event) => { const kind = (e as CustomEvent<OpenNotebookRequest>).detail?.kind; if (kind) setNotebook(kind); };
+    const onStep = () => setNotebook(null);
+    window.addEventListener(OPEN_NOTEBOOK_EVENT, onNotebook);
+    window.addEventListener(OPEN_STEP_EVENT, onStep);
+    return () => { window.removeEventListener(OPEN_NOTEBOOK_EVENT, onNotebook); window.removeEventListener(OPEN_STEP_EVENT, onStep); };
+  }, [setNotebook]);
   const [signInProblem, setSignInProblem] = useState<string | null>(() => describeSignInProblem(new URLSearchParams(window.location.search).get('signin')));
   useEffect(() => {
     void fetchSession().then(setSession);
@@ -287,6 +315,8 @@ export default function App() {
         });
         applyVersionIds(v, isImport ? v.id : undefined);
         setStorageError(null);
+        // Recorded in the workspace catalog in order (quick successive changes are each kept).
+        void syncActiveVersion(v);
       })
       .catch(storageFailed);
   };
@@ -316,6 +346,23 @@ export default function App() {
     // Agents operating the page read the results of the buttons they press here.
     window.dispatchEvent(new CustomEvent(RUN_LOGGED_EVENT, { detail: { ...run, versionId: activeVersionRef.current } }));
   }, []);
+
+  // The work around the table (pins, dashboards, analyses) follows it to other devices and teammates.
+  const datasetIdRef = useRef<string | null>(null);
+  useEffect(() => { datasetIdRef.current = datasetId; }, [datasetId]);
+  useEffect(() => startProjectSync(() => ({ datasetId: datasetIdRef.current, versionId: activeVersionRef.current })), []);
+
+  // Analyses run from a notebook (studio.run) join the studio's history and Report, like its own.
+  useEffect(() => onCatalogEvents(async events => {
+    for (const e of events) {
+      if (e.kind !== 'run.finished' || e.source !== 'notebook' || !e.runId) continue;
+      try {
+        const run = await engine.runs.get(e.runId);
+        const rec = await recordRun({ ...notebookRunEntry(run), id: `nbrun-${run.id}`, versionId: activeVersionRef.current });
+        window.dispatchEvent(new CustomEvent(RUN_LOGGED_EVENT, { detail: rec }));
+      } catch { /* the engine is away: the run stays in the engine's own run list */ }
+    }
+  }), []);
 
   const handleDatasetLoaded = (dataset: Dataset) => {
     activeDatasetRef.current = dataset;
@@ -475,6 +522,24 @@ export default function App() {
     return () => clearTimeout(timer);
   }, [restoreDone, activeVersionId, originalVersionId, activeTab, mlResult, aiAnalysis]);
 
+  // The workspace catalog: every version the studio makes (any step, any agent, undo or
+  // restore) is recorded there, so notebooks and other screens see it; and changes made
+  // elsewhere are announced here (CatalogSyncBar). See src/engine/catalogSync.ts.
+  useEffect(() => {
+    if (!restoreDone || !activeVersionId) return;
+    getVersion(activeVersionId).then(v => { if (v) void syncActiveVersion(v); }).catch(() => undefined);
+  }, [restoreDone, activeVersionId]);
+  useEffect(() => {
+    if (!restoreDone) return;
+    const follow = new AbortController();
+    void followCatalog(follow.signal);
+    return () => follow.abort();
+  }, [restoreDone]);
+  const keepMineInCatalog = () => {
+    const id = activeVersionRef.current;
+    if (id) getVersion(id).then(v => { if (v) void syncActiveVersion(v, { force: true }); }).catch(() => undefined);
+  };
+
   // 1. RUN GEMINI AUTOMATED EXPLORATORY SCAN
   const triggerAIScan = async () => {
     if (!activeDataset) return;
@@ -632,7 +697,7 @@ export default function App() {
   // Engine-made data (imports, masked copies, recipes) reaching the studio.
   const studioData = {
     open: (ds: Dataset) => handleDatasetLoaded(ds),
-    replace: (ds: Dataset, summary: string) => handleUpdateDataset(ds, undefined, summary),
+    replace: (ds: Dataset, summary: string, operation?: AppliedOperation) => handleUpdateDataset(ds, operation, summary),
   };
   const pinTarget = React.useMemo(() => ({ datasetId, versionId: activeVersionId }), [datasetId, activeVersionId]);
 
@@ -665,6 +730,7 @@ export default function App() {
     runAdvisory: async () => { await triggerAIScan(); return aiAnalysisRef.current; },
     logRun,
     getPinTarget: () => ({ datasetId, versionId: activeVersionRef.current }),
+    openDataset: ds => handleDatasetLoaded(ds),
     settle: async () => { await saveQueue.current; return activeVersionRef.current; },
     findAppliedVersion: async (parentId, capability, params) => {
       if (!capability.startsWith('data.') || !datasetId) return null;
@@ -700,11 +766,11 @@ export default function App() {
 
       {/* Toolbar: identity on the left, global controls on the right. */}
       <header className="bg-canvas">
-        <div className="mx-auto max-w-[1400px] h-14 px-3 min-[380px]:px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="mx-auto max-w-[1400px] h-14 px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setActiveTab('ingest')}
-            className="flex items-center gap-2.5 min-w-0 rounded-lg -ml-1 px-1 py-1"
+            className="flex items-center gap-2.5 shrink-0 sm:shrink sm:min-w-0 rounded-lg -ml-1 px-1 py-1"
             id="brand_logo"
             aria-label="Data Science Studio — go to Import"
           >
@@ -722,7 +788,7 @@ export default function App() {
               </span>
             )}
 
-            <div className="segmented segmented-compact hidden min-[380px]:inline-flex" role="group" aria-label="Experience level">
+            <div className="segmented segmented-compact hidden min-[440px]:inline-flex" role="group" aria-label="Experience level">
               <button
                 type="button"
                 aria-pressed={!expertMode}
@@ -782,7 +848,7 @@ export default function App() {
             {/* Phones: the less-used controls live in one menu so the toolbar fits. */}
             <MoreMenu
               items={[
-                { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[380px]:hidden' },
+                { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[440px]:hidden' },
                 { label: 'History', icon: <History className="w-4 h-4" />, onSelect: () => setHistoryOpen(true) },
                 { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
               ]}
@@ -808,11 +874,14 @@ export default function App() {
 
       {/* Stage bar: the seven-step workflow. Stays in view while the page scrolls. */}
       <div className="material sticky top-0 z-40 border-b border-separator">
-        <div ref={stageBarRef} className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 overflow-x-auto scrollbar-none">
-          <nav className="flex w-max mx-auto p-[3px] rounded-[11px] bg-fill" aria-label="Workflow steps">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          <div className="hidden xl:block flex-1" aria-hidden="true" />
+          {/* The steps scroll inside their own box on narrow screens; the notebooks wrap to their own row. */}
+          <div ref={stageBarRef} className="max-w-full overflow-x-auto scrollbar-none rounded-[11px]">
+          <nav className="flex w-max p-[3px] rounded-[11px] bg-fill" aria-label="Workflow steps">
             {STAGE_ORDER.map((id, idx) => {
               const stage = STAGES[id];
-              const isSelected = activeTab === id;
+              const isSelected = activeTab === id && !notebook;
               const isLocked = id !== 'ingest' && !activeDataset;
               const isDone = stageComplete[id];
 
@@ -821,7 +890,7 @@ export default function App() {
                   key={id}
                   type="button"
                   data-agent={`nav-${id}`}
-                  onClick={() => setActiveTab(id)}
+                  onClick={() => { setNotebook(null); setActiveTab(id); }}
                   disabled={isLocked}
                   aria-current={isSelected ? 'step' : undefined}
                   title={isLocked ? 'Import a dataset first' : stage.title}
@@ -849,8 +918,29 @@ export default function App() {
               );
             })}
           </nav>
+          </div>
+          {/* The notebooks: one joined pill in the corner, separate from the steps. */}
+          <div className="xl:flex-1 flex justify-end">
+            <nav className="flex w-max shrink-0 p-[3px] rounded-[11px] bg-fill" aria-label="Notebooks">
+              {([['jupyter', 'Jupyter Notebook', NotebookPen], ['sql', 'SQL Notebook', Database]] as const).map(([kind, label, Icon]) => {
+                const on = notebook === kind;
+                return (
+                  <button key={kind} type="button" data-agent={`nav-notebook-${kind}`} aria-pressed={on}
+                    onClick={() => setNotebook(on ? null : kind)}
+                    title={kind === 'jupyter' ? 'Python and R on the project’s data' : 'SQL on every table in the project'}
+                    className={`flex items-center gap-2 h-8 px-3 rounded-[8px] text-xs font-medium whitespace-nowrap ${on
+                      ? 'bg-raised text-label shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong'
+                      : 'text-label-2 hover:text-label'}`}>
+                    <Icon className="w-4 h-4" />{label}
+                  </button>
+                );
+              })}
+            </nav>
+          </div>
         </div>
       </div>
+
+      <CatalogSyncBar onKeepMine={keepMineInCatalog} />
 
       <main className="flex-1 w-full mx-auto max-w-[1400px] px-4 sm:px-6 pt-8 sm:pt-12 pb-16">
         {errorLine && (
@@ -967,6 +1057,10 @@ export default function App() {
           </div>
         )}
 
+        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'}><JupyterNotebookView dataset={activeDataset} active={notebook === 'jupyter'} /></div>}
+        {notebooksVisited.sql && <div hidden={notebook !== 'sql'}><NotebookView dataset={activeDataset} active={notebook === 'sql'} /></div>}
+
+        <div hidden={!!notebook}>
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
@@ -1098,6 +1192,7 @@ export default function App() {
               canContinue={!!activeDataset}
               stageComplete={stageComplete[activeTab]}
             />
+        </div>
       </main>
 
       <footer className="border-t border-separator">
