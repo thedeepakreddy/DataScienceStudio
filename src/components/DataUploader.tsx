@@ -15,6 +15,8 @@ import { usePipelineContext } from '../contexts/PipelineContext';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
 import GitHubDialog from './github/GitHubDialog';
+import ImportHero from './import/ImportHero';
+import SampleCard from './import/SampleCard';
 import { DATA_FILE } from '../github/client';
 
 interface DataUploaderProps {
@@ -337,7 +339,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
             onChange={(e) => setProblemInput(e.target.value)}
             placeholder="For example: predict which customers are likely to churn"
             aria-labelledby="goal-heading"
-            className="field flex-1"
+            className="field flex-1 h-12 text-[15px] rounded-2xl transition-shadow focus:shadow-[0_0_0_4px_rgba(10,132,255,0.18),0_10px_30px_-12px_rgba(94,92,230,0.45)]"
           />
           {currentDataset && (
             <button type="submit" disabled={isGeneratingIntel} className="btn btn-secondary btn-lg shrink-0">
@@ -492,19 +494,18 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
         </>
       ) : (
         <>
-      {/* Data source */}
+      {/* Data source: the polished drop area (ShaderGradient, a 3D data field, liquid glass). */}
       <section aria-labelledby="source-heading">
-        <h2 id="source-heading" className="text-xl font-semibold tracking-tight text-label">
-          {currentDataset ? 'Use a different dataset' : 'Add your data'}
-        </h2>
-        <p className="mt-1 text-sm text-label-2">
-          {expertMode
-            ? 'Upload a file or connect a database. Your data stays in this session.'
-            : 'Upload a file from your computer. Your data stays in this session.'}
-        </p>
-
-        <div className={`mt-4 grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-2' : ''}`}>
-          <div className="card p-3 flex flex-col">{dropZone(!!currentDataset)}{fromGitHub}</div>
+        <h2 id="source-heading" className="sr-only">Add your data</h2>
+        <div className={`grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
+          <ImportHero dragging={isDragging} reading={readingFile} maxMb={MAX_FILE_BYTES / 1048576}
+            onOpen={() => fileInputRef.current?.click()}
+            dropHandlers={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
+            input={<input type="file" ref={fileInputRef} onChange={handleFileChange} accept={ACCEPT_ATTRIBUTE} className="hidden" />}
+            extra={<span onClick={e => e.stopPropagation()}>
+              <button type="button" className="btn btn-lg btn-secondary" onClick={() => setGhOpen(true)} data-agent="import-github"><Github className="w-4 h-4" /> From GitHub</button>
+            </span>} />
+          {ghOpen && <GitHubDialog mode="open" title="Open data from GitHub" accept={DATA_FILE} onClose={() => setGhOpen(false)} onPick={file => processFile(file)} />}
 
           {expertMode && (
             <div className="animate-fade-in">
@@ -527,41 +528,15 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
         )}
       </section>
 
-      {/* Samples */}
+      {/* Samples: each with its own living colour (Paper Shaders). */}
       <section aria-labelledby="samples-heading" data-agent="area-samples">
-        <h2 id="samples-heading" className="text-xl font-semibold tracking-tight text-label">
-          {currentDataset ? 'Or switch to a sample' : 'Or start with a sample'}
-        </h2>
-        <p className="mt-1 text-sm text-label-2">Ready-made datasets for trying the full workflow.</p>
-
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {SAMPLES.map(({ key, match, title, description, icon: Icon, tint }) => {
-            const isActive = !!currentDataset?.filename.includes(match);
-            return (
-              <button
-                key={key}
-                type="button"
-                data-agent={`sample-${key}`}
-                onClick={() => loadSample(key)}
-                aria-pressed={isActive}
-                className={`card group text-left p-4 flex items-start gap-4 hover:shadow-md ${
-                  isActive ? 'ring-2 ring-blue' : ''
-                }`}
-              >
-                <span className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 ${tint}`}>
-                  <Icon className="w-5 h-5" />
-                </span>
-                <span className="flex-1 min-w-0">
-                  <span className="flex items-center gap-2">
-                    <span className="text-base font-semibold tracking-tight text-label">{title}</span>
-                    {isActive && <span className="tag bg-blue/12 text-blue">In use</span>}
-                  </span>
-                  <span className="mt-1 block text-sm text-label-2 leading-snug">{description}</span>
-                </span>
-                <ChevronRight className="w-4 h-4 text-label-3 shrink-0 mt-1 group-hover:text-label-2" />
-              </button>
-            );
-          })}
+        <h2 id="samples-heading" className="text-[22px] font-semibold tracking-[-0.02em] text-label">Or start with a sample</h2>
+        <p className="mt-1 text-[15px] text-label-2">Ready-made datasets for trying the whole workflow.</p>
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          {SAMPLES.map(({ key, match, title, description, icon }) => (
+            <SampleCard key={key} id={key} title={title} description={description} icon={icon}
+              active={!!currentDataset?.filename.includes(match)} onClick={() => loadSample(key)} />
+          ))}
         </div>
       </section>
 
@@ -586,7 +561,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
             onChange={(e) => setProblemInput(e.target.value)}
             placeholder="For example: predict which customers are likely to churn"
             aria-labelledby="goal-heading"
-            className="field flex-1"
+            className="field flex-1 h-12 text-[15px] rounded-2xl transition-shadow focus:shadow-[0_0_0_4px_rgba(10,132,255,0.18),0_10px_30px_-12px_rgba(94,92,230,0.45)]"
           />
           {currentDataset && (
             <button type="submit" disabled={isGeneratingIntel} className="btn btn-secondary btn-lg shrink-0">

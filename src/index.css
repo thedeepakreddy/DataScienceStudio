@@ -137,7 +137,7 @@
   --scrim: rgba(0, 0, 0, 0.32);
   --focus-ring: rgba(0, 113, 227, 0.32);
 
-  --elevation-1: 0 0 0 0.5px rgba(0, 0, 0, 0.04), 0 1px 2px rgba(0, 0, 0, 0.04), 0 4px 16px rgba(0, 0, 0, 0.04);
+  --elevation-1: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 1px 2px rgba(0, 0, 0, 0.04), 0 12px 32px -14px rgba(30, 45, 90, 0.16);
   --elevation-2: 0 0 0 0.5px rgba(0, 0, 0, 0.05), 0 4px 12px rgba(0, 0, 0, 0.06), 0 12px 32px rgba(0, 0, 0, 0.06);
   --elevation-3: 0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 12px 32px rgba(0, 0, 0, 0.12), 0 32px 72px rgba(0, 0, 0, 0.14);
 }
@@ -186,6 +186,7 @@
   --agent-code: #8a3f2f;
 }
 :root[data-theme="dark"] {
+  --card-sheen: rgba(255, 255, 255, 0.028);
   --agent-orchestrator: #5b78b3;
   --agent-data-engineer: #c07a52;
   --agent-data-scientist: #8a76b0;
@@ -266,7 +267,7 @@
   --scrim: rgba(0, 0, 0, 0.56);
   --focus-ring: rgba(10, 132, 255, 0.45);
 
-  --elevation-1: 0 0 0 0.5px rgba(255, 255, 255, 0.06);
+  --elevation-1: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 18px 40px -20px rgba(0, 0, 0, 0.9);
   --elevation-2: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.4);
   --elevation-3: 0 0 0 0.5px rgba(255, 255, 255, 0.1), 0 24px 64px rgba(0, 0, 0, 0.6);
 }
@@ -414,7 +415,8 @@
 
   .card {
     background-color: var(--surface);
-    /* Softly curved panels. */
+    /* Softly curved panels, with a faint light from above (Apple's materials). */
+    background-image: linear-gradient(180deg, var(--card-sheen, transparent), transparent 140px);
     border-radius: var(--radius-3xl);
     box-shadow: var(--elevation-1);
   }

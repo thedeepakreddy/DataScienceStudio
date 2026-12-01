@@ -37,7 +37,7 @@ export function useRichEffects() {
 }
 
 /** Paper Shaders' mesh gradient, mounted on a div (the core library, without React's extra types). */
-function MeshGradient({ colors, distortion, swirl, speed, grainOverlay, style }: { colors: string[]; distortion: number; swirl: number; speed: number; grainOverlay: number; style?: React.CSSProperties }) {
+export function MeshGradient({ colors, distortion, swirl, speed, grainOverlay, style }: { colors: string[]; distortion: number; swirl: number; speed: number; grainOverlay: number; style?: React.CSSProperties }) {
   const ref = useRef<HTMLDivElement | null>(null);
   const key = colors.join(',');
   useEffect(() => {

@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
+import PageBand from '../PageBand';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import GitHubMenu from '../github/GitHubMenu';
 import { slug } from '../../github/client';
@@ -502,8 +503,9 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
 
   return (
     <div className="space-y-6">
-      {/* Header, in the studio's step style */}
-      <div className="flex flex-wrap items-end gap-4">
+      {/* Header, in the studio's step style, over the living colour band */}
+      <div className="relative isolate flex flex-wrap items-end gap-4 pt-2">
+        <PageBand tone="jupyter" />
         <div className="flex-1 min-w-[18rem] space-y-2">
           <p className="text-[13px] font-semibold tracking-[0.12em] text-label-2">JUPYTER NOTEBOOK</p>
           <label htmlFor="jnb-name" className="sr-only">Notebook name</label>
