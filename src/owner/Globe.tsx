@@ -21,7 +21,7 @@ import { C, useRichEffects } from './ui';
 export type GlobePoint = { lat: number; lon: number; n: number; online?: number; errors?: number; label?: string };
 
 const R = 1;
-const TEX = '/owner/earth/';
+const TEX = '/earth/';
 
 /** A place on the sphere (three's sphere UVs: longitude −180° at u = 0). */
 function toXYZ(lat: number, lon: number, r = R) {

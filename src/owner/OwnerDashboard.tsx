@@ -36,7 +36,7 @@ export function Shell({ section, onSection, alerts, owner, children, tone = 'cal
 }) {
   const title = NAV.find(n => n[0] === section)![1];
   return (
-    <div className="owner-root min-h-screen text-[15px] antialiased" style={{ color: C.text, fontFamily: FONT, colorScheme: 'dark' }}>
+    <div className="owner-root relative isolate min-h-screen text-[15px] antialiased" style={{ color: C.text, fontFamily: FONT, colorScheme: 'dark' }}>
       {/* Apple's sans-serif for every title here (the studio's display serif stays in the studio). */}
       <style>{`.owner-root h1, .owner-root h2, .owner-root h3 { font-family: inherit; }
 .owner-spot-light { background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(255,255,255,0.075), transparent 45%); opacity: 0; transition: opacity .3s; }
@@ -119,7 +119,7 @@ function TabBar({ section, onSection, alerts }: { section: Section; onSection: (
 }
 
 // ------------------------------------------------------------------ overview
-export function OverviewView({ data, onGo, updated = 'just now' }: { data: Overview; onGo: (s: Section) => void; updated?: string }) {
+export function OverviewView({ data, onGo, updated = 'just now', days = '30', onDays }: { data: Overview; onGo: (s: Section) => void; updated?: string; days?: string; onDays?: (d: string) => void }) {
   const k = data.kpis;
   const tone = k.errors24h > Math.max(20, k.errorsPrev24h * 2) ? 'alert' : data.attention.some(a => a.level === 'high') ? 'warn' : 'calm';
   const totalMethods = Object.values(data.methods).reduce((a, b) => a + b, 0) || 1;
@@ -129,7 +129,7 @@ export function OverviewView({ data, onGo, updated = 'just now' }: { data: Overv
       <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.45fr] gap-5">
         <Pulse tone={tone} online={k.online} activeToday={k.activeToday} errors24h={k.errors24h} updated={updated} />
         <Panel title="Where people are, right now" pad="p-5">
-          <Globe points={data.points ?? []} hub={(data.points ?? []).find(p => p.online)} height={420} />
+          <Globe points={data.points ?? []} hub={[...(data.points ?? [])].filter(p => p.online).sort((a, b) => (b.online ?? 0) - (a.online ?? 0))[0]} height={420} />
           <div className="mt-2 flex flex-wrap gap-3 text-[12px]" style={{ color: C.text2 }}>
             <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: C.green }} /> online</span>
             <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: C.blue }} /> users</span>
@@ -138,15 +138,15 @@ export function OverviewView({ data, onGo, updated = 'just now' }: { data: Overv
         </Panel>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-        <Kpi label="Users" value={k.users} delta={`+${k.newUsers.toLocaleString()} new`} icon={Users} tint={C.blue} spark={data.series.map(r => r.signups)} />
+        <Kpi label="Users" value={k.users} delta={`+${k.newUsers.toLocaleString()} new`} deltaNote={`in ${days} d`} icon={Users} tint={C.blue} spark={data.series.map(r => r.signups)} />
         <Kpi label="Signed in" value={k.signedIn} icon={Github} tint={C.purple} />
-        <Kpi label="Active (30 d)" value={k.active} delta={pct(k.active, k.activePrev)} good={k.active >= k.activePrev} icon={Activity} tint={C.green} spark={data.series.map(r => r.active)} />
+        <Kpi label={`Active (${days} d)`} value={k.active} delta={pct(k.active, k.activePrev)} good={k.active >= k.activePrev} icon={Activity} tint={C.green} spark={data.series.map(r => r.active)} />
         <Kpi label="Active today" value={k.activeToday} icon={Globe2} tint={C.teal} spark={data.series.map(r => r.uses)} />
         <Kpi label="Errors (24 h)" value={k.errors24h} delta={pct(k.errors24h, k.errorsPrev24h)} good={k.errors24h <= k.errorsPrev24h} icon={Bug} tint={C.red} spark={data.series.map(r => r.errors)} />
         <Kpi label="Revenue" value={0} icon={CircleDollarSign} tint={C.yellow} format={() => '—'} />
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
-        <Panel title="Active people and sign-ups" className="xl:col-span-2" action={<Segmented value="30" options={[['7', '7 d'], ['30', '30 d'], ['90', '90 d']]} />}>
+        <Panel title="Active people and sign-ups" className="xl:col-span-2" action={<Segmented value={days} onChange={onDays} options={[['7', '7 d'], ['30', '30 d'], ['90', '90 d']]} />}>
           <div style={{ height: 240 }}>
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={data.series}>
@@ -155,7 +155,7 @@ export function OverviewView({ data, onGo, updated = 'just now' }: { data: Overv
                   <linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={C.green} stopOpacity={0.35} /><stop offset="1" stopColor={C.green} stopOpacity={0} /></linearGradient>
                 </defs>
                 <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
-                <XAxis dataKey="day" {...axis} tickFormatter={d => String(d).slice(5)} interval={6} /><YAxis {...axis} width={34} /><Tooltip {...tip} />
+                <XAxis dataKey="day" {...axis} tickFormatter={d => String(d).slice(5)} interval={Math.max(0, Math.round(data.series.length / 5) - 1)} /><YAxis {...axis} width={34} /><Tooltip {...tip} />
                 <Area dataKey="active" name="Active" stroke={C.blue} strokeWidth={2.5} fill="url(#gA)" />
                 <Area dataKey="signups" name="Sign-ups" stroke={C.green} strokeWidth={2} fill="url(#gS)" />
               </AreaChart>

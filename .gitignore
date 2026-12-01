@@ -24,3 +24,4 @@ deepakllm_training_data.jsonl
 
 # Engine token written by scripts/deploy_engine_hf.py
 .engine-token
+geo/

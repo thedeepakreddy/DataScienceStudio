@@ -51,6 +51,15 @@ In short: <strong>your data is yours, it is kept in a private workspace no one e
   email). The server uses your network address briefly in memory to limit abuse. Request logs are kept by Google Cloud for up to 30 days.</li>
 </ul>
 
+<h2>Service records for the studio's owner</h2>
+<p>To keep the studio working and stop abuse, the server records for the studio's owner: your account (or, without signing in, your anonymous
+workspace), your name and email if you signed in and how you signed in, your browser and system, a device cookie, and a rough place — the city
+and country and a position rounded to about 10 km, looked up from your network address with the DB-IP Lite database (IP geolocation by DB-IP).
+Your full network address is <strong>never stored</strong>; only the network with its last part removed is kept, to spot many free workspaces made
+from one place. It also records which features you use (never your data, file names, prompts or code), errors you run into (the error message and
+where it happened), and requests refused by the rate limits. Only the studio's owner sees these records; they are used to fix problems, plan the
+service and stop abuse. The owner can suspend an account that breaks the terms.</p>
+
 <h2>Anonymous usage counts</h2>
 <p>To improve the studio, it counts which steps and buttons are used, with the size of the data (rows and columns). These counts never include your
 data, file names, column names or who you are. You can turn them off under <em>Account</em>, and they are never collected if your browser sends
@@ -61,6 +70,7 @@ Global Privacy Control or Do Not Track.</p>
   <tr><th>Cookie</th><th>Why</th><th>How long</th></tr>
   <tr><td><code>dss_session</code></td><td>Keeps your private workspace and, if you signed in, your sign-in. Strictly necessary.</td><td>Up to a year without signing in; your organisation's setting (7 days by default) when signed in</td></tr>
   <tr><td><code>dss_oidc</code>, <code>dss_ghflow</code></td><td>Protect the sign-in and GitHub connection steps against forgery. Only while signing in or connecting.</td><td>10 minutes</td></tr>
+  <tr><td><code>dss_device</code></td><td>A random number for this browser, so the studio's owner can see which devices an account uses and spot misuse (see “Service records”). Strictly necessary for security.</td><td>2 years</td></tr>
   <tr><td><code>dss_gh</code></td><td>Your GitHub connection (encrypted), if you connected GitHub. Strictly necessary for that feature.</td><td>As long as your sign-in, or until you disconnect</td></tr>
 </table>
 <p>There are no advertising or third-party tracking cookies.</p>

@@ -21,6 +21,7 @@
 - [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
 - [GitHub: your repositories in the studio](#github-your-repositories-in-the-studio)
 - [Accounts, privacy and security](#accounts-privacy-and-security)
+- [Owner dashboard](#owner-dashboard)
 - [Architecture](#architecture)
 - [Technology](#technology)
 - [Tests and CI](#tests-and-ci)
@@ -374,6 +375,22 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 
 ---
 
+## Owner dashboard
+
+The person who runs the studio gets their own dashboard at **`/owner`**: black, in Apple's liquid glass style, on any screen size. It opens for signed-in people whose verified email is in `OWNER_EMAILS` (comma-separated); everyone else sees "Owners only". Owners also find **Owner dashboard** in **Account**.
+
+- **Overview.** Who is online now, active today and in 7, 30 or 90 days, sign-ups, errors in 24 h, countries, how people sign in, the most used features, and what needs attention. A real Earth shows where people are: NASA's Blue Marble by day and Earth at Night city lights, lit by the Sun where it is right now, with clouds and relief; each city has a mark, a column of light and a pulse for people online or hitting errors, and live sessions fly as arcs. Drag to turn it, scroll or pinch to zoom, hover a place for its numbers.
+- **Users.** Everyone, signed in or not: name, email, how they signed in, city and country, first and last visit, analyses, AI calls, errors, devices and risk. A person's sheet shows their devices and places, recent activity, other accounts on the same device, flags and a private note. **Suspend** (everything) or **Block AI only**, with a reason that only owners see; the person gets a polite message, and it takes effect within seconds.
+- **Errors & logs.** Errors from the engine, the studio server, the notebook kernels and people's browsers, grouped by cause (whatever the numbers or names in the message), with how often, how many people, the stack trace, the request and the version. Mark an issue New, Looking, Known or Resolved (a resolved one that happens again is new again). **Copy fix prompt for Claude** copies a ready task with the error, where it happens and the stack, and no one's name or email.
+- **Abuse & security.** Flags from simple rules: very heavy use, many accounts on one device, many free workspaces from one network, throwaway email domains and repeated rate-limit refusals. Review, suspend or dismiss each.
+- **Usage, Health, Settings.** What is used per day; whether the studio, engine, kernels and AI are working and how fast; an **announcement banner** for everyone; the owners; and a log of what owners did. **Sales** shows "Sales start with Stripe" until payments are added.
+
+**What is collected, and how.** The studio's server notes each person's account (or anonymous workspace), how they signed in, browser and system, a device cookie (`dss_device`), and a rough place: the city, country and a position rounded to about 10 km from the [DB-IP Lite](https://db-ip.com) city database, plus the network with its last part removed (`/24` or `/48`). The full IP address is never stored. It also counts what features are used (never data, file names, prompts or code), the errors people hit, and rate-limit refusals. Events go to the engine in batches every 20 s and are kept under `_owner/` in its storage, outside every workspace. Every number is a count of these events. *IP geolocation by DB-IP*, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the Docker image downloads the database when it is built.
+
+**Security.** The engine's owner area (`/v2/owner/*`) only answers the studio's server, with a key derived from `ENGINE_TOKEN` that never reaches a browser; the studio's `/api/engine` proxy refuses owner paths, and `/api/owner/*` checks the owner's verified email on every request. Agents can't suspend people or change the owner's settings (`NOT_FOR_AGENTS`).
+
+---
+
 ## Architecture
 
 ```text
@@ -590,6 +607,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 ├── github.ts                 Continue with GitHub and the GitHub connector (one GitHub App)
 ├── emailSignIn.ts            Email sign-in links (Resend)
 ├── security.ts               Rate limits and security headers
+├── telemetry.ts, geo.ts      What the owner dashboard knows (users, places, uses, errors) and suspensions
 ├── public/privacy.html, terms.html   Privacy policy and terms (drafts)
 ├── src/
 │   ├── App.tsx               Steps, toolbar, workspace state, agent wiring

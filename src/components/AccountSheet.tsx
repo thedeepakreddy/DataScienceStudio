@@ -5,7 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
-import { AlertTriangle, CheckCircle2, ChevronRight, CircleUser, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, CircleUser, Gauge, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
 import { github, type GitHubStatus } from '../github/client';
@@ -22,6 +22,10 @@ export type SessionInfo = {
   sso: { provider: string } | null;
   /** Other ways to sign in this studio offers. */
   signIn?: { google: boolean; github: boolean; email: boolean };
+  /** This person is one of the studio's owners (OWNER_EMAILS). */
+  owner?: boolean;
+  /** The owner suspended this account: everything, or AI only. */
+  suspended?: { scope: 'all' | 'ai' } | null;
 };
 
 export async function fetchSession(): Promise<SessionInfo | null> {
@@ -134,7 +138,11 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
               {session.user?.provider && session.user.provider !== 'oidc' && (
                 <p className="text-xs text-label-3">Signed in with {({ google: 'Google', github: 'GitHub', email: 'an email link' } as const)[session.user.provider]}</p>
               )}
-              <button type="button" className="btn btn-sm btn-secondary" onClick={signOut}><LogOut className="w-4 h-4" /> Sign out</button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className="btn btn-sm btn-secondary" onClick={signOut}><LogOut className="w-4 h-4" /> Sign out</button>
+                {session.owner && <a href="/owner" className="btn btn-sm bg-label text-canvas hover:opacity-90" data-agent="account-owner-dashboard"><Gauge className="w-4 h-4" /> Owner dashboard</a>}
+              </div>
+              {session.suspended && <p className="text-xs text-red">{session.suspended.scope === 'ai' ? 'AI features are turned off for this account.' : 'This account is suspended.'} Contact the studio’s owner if you think this is a mistake.</p>}
             </>
           ) : (
             <>

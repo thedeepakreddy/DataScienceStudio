@@ -108,8 +108,9 @@ class OwnerStore:
             if not isinstance(e, dict) or e.get("kind") not in KINDS:
                 continue
             t = float(e.get("t") or now)
-            if t > now + 60_000 or t < now - 7 * 86_400_000:
-                t = now
+            if t < now - 7 * 86_400_000:
+                continue                      # too old to be true (a queue that waited a week): not counted as now
+            t = min(t, now)                   # a clock ahead of ours
             e = {k: _clip(v, 8000 if k == "stack" else 600) for k, v in e.items() if v is not None and k != "t"}
             e["t"] = t
             if e["kind"] == "error":
@@ -147,6 +148,10 @@ class OwnerStore:
                         u["devices"].pop(oldest)
                 if e.get("country"):
                     u["country"], u["city"] = e["country"], e.get("city")
+                    if isinstance(e.get("lat"), (int, float)) and isinstance(e.get("lon"), (int, float)):
+                        u["lat"], u["lon"] = round(float(e["lat"]), 1), round(float(e["lon"]), 1)
+                    else:
+                        u.pop("lat", None), u.pop("lon", None)
                     place = f"{e.get('city') or ''}|{e['country']}"
                     u["places"][place] = max(u["places"].get(place, 0), e["t"])
                     if len(u["places"]) > 20:
@@ -218,6 +223,7 @@ class OwnerStore:
         active_cur = len({e["acct"] for e in cur if e.get("acct")})
         active_prev = len({e["acct"] for e in prev if e.get("acct")})
         return {
+            "points": self.points(users, cur, now),
             "kpis": {
                 "users": len(users), "signedIn": sum(1 for u in users.values() if u.get("provider")),
                 "activeToday": len(active_today), "online": len(online), "active": active_cur, "activePrev": active_prev,
@@ -232,6 +238,22 @@ class OwnerStore:
                           for i in self.issues(days=1)["issues"] if i["status"] == "new"][:3]
                          + [{"level": f["level"], "where": "abuse", "text": f"{f['kind']}: {f['who']}"} for f in self.flags(evs=cur)["flags"][:4]],
         }
+
+    @staticmethod
+    def points(users: dict, evs: list[dict], now: float) -> list[dict]:
+        """People on the map: one point per city (rounded place), with how many are online and hit errors."""
+        online = {e["acct"] for e in evs if e.get("acct") and e["t"] >= now - 5 * 60_000}
+        erred = {e["acct"] for e in evs if e.get("acct") and e["kind"] == "error" and e["t"] >= now - 86_400_000}
+        places: dict[tuple, dict] = {}
+        for acct, u in users.items():
+            if not isinstance(u.get("lat"), (int, float)) or not isinstance(u.get("lon"), (int, float)):
+                continue
+            p = places.setdefault((u["lat"], u["lon"]), {"lat": u["lat"], "lon": u["lon"], "n": 0, "online": 0, "errors": 0,
+                                                          "label": ", ".join(x for x in (u.get("city"), u.get("country")) if x) or None})
+            p["n"] += 1
+            p["online"] += acct in online
+            p["errors"] += acct in erred
+        return sorted(places.values(), key=lambda p: -p["n"])[:400]
 
     def user_list(self, q: str = "", limit: int = 100, offset: int = 0, sort: str = "last") -> dict:
         now = time.time() * 1000

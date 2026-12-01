@@ -7,7 +7,7 @@ import express from 'express';
 import compression from 'compression';
 import path from 'path';
 import fs from 'fs';
-import { randomUUID } from 'crypto';
+import { createHash, randomUUID } from 'crypto';
 import { AsyncLocalStorage } from 'async_hooks';
 import { buildAdvisoryFallback } from './src/utils/advisoryFallback';
 import { buildQualityFixes } from './src/utils/qualityAuditFixes';
@@ -23,6 +23,8 @@ import { rateLimitMiddleware, securityHeaders } from './security';
 import { createEmailSignIn } from './emailSignIn';
 import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
+import { createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
+import { openGeo, type GeoLookup } from './geo';
 
 const app = express();
 // Render (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's address.
@@ -49,13 +51,52 @@ app.use(compression());
 app.use(securityHeaders({ hsts: AUTH.secureCookies }));
 app.use(sessionMiddleware(AUTH));
 app.use(sameOriginGuard(AUTH));
+
+// --- THE OWNER'S VIEW ---
+// Who uses the studio, from where, what they use and what fails, sent to the engine's owner area
+// in batches; suspensions and the announcement come back from it (telemetry.ts, geo.ts).
+// Owners are the signed-in people with a verified email in OWNER_EMAILS.
+const OWNERS = ownerEmails();
+const STUDIO_VERSION = (process.env.STUDIO_VERSION || process.env.K_REVISION || '').slice(0, 60) || undefined;
+const ownerKey = () => createHash('sha256').update(`${ENGINE_TOKEN}:owner`).digest('hex');
+const ownerHeaders = (extra: Record<string, string> = {}) => mlHeaders({ 'X-Owner-Key': ownerKey(), ...extra });
+let geo: GeoLookup | null = null;
+const telemetry = createTelemetry({
+  version: STUDIO_VERSION,
+  secureCookies: AUTH.secureCookies,
+  geo: ip => geo?.(ip) ?? null,
+  send: async events => {
+    const r = await fetch(`${await getMlServiceUrl()}/v2/owner/events`, {
+      method: 'POST', headers: ownerHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ events }), signal: AbortSignal.timeout(20_000),
+    });
+    if (!r.ok) throw new Error(`the engine answered ${r.status}`);
+  },
+  readState: async () => {
+    const r = await fetch(`${await getMlServiceUrl()}/v2/owner/state`, { headers: ownerHeaders(), signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`the engine answered ${r.status}`);
+    return await r.json() as OwnerState;
+  },
+});
+app.use(telemetry.middleware);
 app.use(rateLimitMiddleware());
 
 app.use(express.json({ limit: '50mb' }));
+app.use(telemetry.enforce);
 
 app.get('/api/auth/me', (req, res) => {
   res.set('Cache-Control', 'no-store');
-  res.json(describeSession(AUTH, req));
+  const s = telemetry.suspensionOf(req);
+  res.json({ ...describeSession(AUTH, req), owner: isOwner(req, OWNERS), suspended: s ? { scope: s.scope } : null });
+});
+// The banner the owner turned on, for everyone.
+app.get('/api/announcement', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const a = telemetry.state.announcement;
+  res.json(a?.on && a.text ? { text: a.text, at: a.at ?? null } : { text: null });
+});
+// Errors the page itself hits (window errors, unhandled promise failures, React crashes).
+app.post('/api/telemetry/error', (req, res) => {
+  res.status(telemetry.browserError(req, req.body) ? 204 : 400).end();
 });
 app.get('/api/auth/login', (req, res) => { void oidc.login(req, res); });
 app.get('/api/auth/callback', (req, res) => { void oidc.callback(req, res); });
@@ -2598,6 +2639,8 @@ app.all('/api/engine/*', async (req, res) => {
   if (tail.split('?')[0].split('/').some(part => part === '..')) {
     return res.status(400).json({ error: 'Invalid engine path.' });
   }
+  // The owner area is reached only through /api/owner (owners only), never from here.
+  if (/^owner(\/|\?|$)/i.test(decodeURIComponent(tail))) return res.status(404).json({ error: 'Not found.' });
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), ENGINE_PROXY_TIMEOUT_MS);
   try {
@@ -2695,6 +2738,73 @@ app.all('/api/kernel/*', async (req, res) => {
   }
 });
 
+// The owner dashboard's data: /api/owner/<path> → the engine's /v2/owner/<path>, for owners only.
+// The key that opens the owner area is derived from ENGINE_TOKEN and never leaves this server.
+const OWNER_PATHS = /^(overview|users|users\/[^?]+|issues|log|flags|state|audit|actions)$/;
+app.get('/api/owner/whoami', (req, res) => {
+  if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
+  res.set('Cache-Control', 'no-store');
+  res.json({ email: req.session!.email, owners: [...OWNERS], location: !!geo });
+});
+app.get('/api/owner/health', async (req, res) => {
+  if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
+  res.set('Cache-Control', 'no-store');
+  const timed = async (url: string, headers: Record<string, string> = {}) => {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(url, { headers, signal: AbortSignal.timeout(8000) });
+      const body: any = await r.json().catch(() => ({}));
+      return { ok: r.ok, ms: Date.now() - t0, body };
+    } catch (err: any) {
+      return { ok: false, ms: null as number | null, body: { error: err?.message || String(err) } };
+    }
+  };
+  const engineUrl = await getMlServiceUrl().catch(() => '');
+  const [eng, ker] = await Promise.all([
+    engineUrl ? timed(`${engineUrl}/health`) : Promise.resolve(null),
+    KERNEL_SERVICE_URL ? timed(`${KERNEL_SERVICE_URL}/health`) : Promise.resolve(null),
+  ]);
+  const ai = currentAiStatus();
+  const mem = process.memoryUsage();
+  res.json({ services: [
+    { name: 'Studio', id: process.env.K_SERVICE || 'studio', status: 'up', ms: 0, version: STUDIO_VERSION ?? null,
+      detail: `up ${Math.round(process.uptime() / 60)} min · ${Math.round(mem.rss / 1048576)} MB · ${telemetry.queued} events waiting${geo ? '' : ' · no location database'}` },
+    eng ? { name: 'Engine', id: engineUrl.replace(/^https?:\/\//, ''), status: eng.ok ? (eng.ms! > 3000 ? 'degraded' : 'up') : 'down', ms: eng.ms,
+      version: eng.body?.engine_version ?? null, detail: eng.ok ? undefined : String(eng.body?.error ?? 'not answering').slice(0, 200) }
+      : { name: 'Engine', id: 'not set', status: 'down', ms: null, detail: 'ML_SERVICE_URL is not set.' },
+    ker ? { name: 'Notebook kernels', id: KERNEL_SERVICE_URL.replace(/^https?:\/\//, ''), status: ker.ok ? (ker.ms! > 3000 ? 'degraded' : 'up') : 'down', ms: ker.ms,
+      version: Array.isArray(ker.body?.languages) ? ker.body.languages.join(' + ') : null, detail: ker.ok ? undefined : String(ker.body?.error ?? 'not answering').slice(0, 200) }
+      : { name: 'Notebook kernels', id: 'not set', status: 'down', ms: null, detail: 'KERNEL_SERVICE_URL is not set (Python and R notebooks are off).' },
+    { name: 'AI', id: ai.model ?? (ARC ? 'ARC' : 'Gemini'), status: ai.state === 'ok' ? 'up' : ai.state === 'unknown' ? 'degraded' : 'down', ms: null, detail: ai.message },
+    { name: 'Suspensions and banner', id: 'engine owner area', status: telemetry.stateAge < 120_000 ? 'up' : 'degraded', ms: null,
+      detail: `read ${Math.round(telemetry.stateAge / 1000)} s ago · ${Object.keys(telemetry.state.suspended).length} suspended` },
+  ] });
+});
+app.all('/api/owner/*', async (req, res) => {
+  if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
+  const [rawTail, query = ''] = req.originalUrl.replace(/^\/api\/owner\/?/, '').split('?');
+  if (!OWNER_PATHS.test(rawTail) || rawTail.split('/').includes('..') || (req.method !== 'GET' && rawTail !== 'actions')) {
+    return res.status(404).json({ error: 'Unknown owner path.' });
+  }
+  res.set('Cache-Control', 'no-store');
+  try {
+    const upstream = await fetch(`${await getMlServiceUrl()}/v2/owner/${rawTail}${query ? `?${query}` : ''}`, {
+      method: req.method,
+      headers: ownerHeaders({ 'X-Engine-User': req.session!.email!, ...(req.method === 'POST' ? { 'Content-Type': 'application/json' } : {}) }),
+      body: req.method === 'POST' ? JSON.stringify(req.body ?? {}) : undefined,
+      signal: AbortSignal.timeout(60_000),
+    });
+    const text = await upstream.text();
+    let parsed: unknown = null;
+    try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { error: text.slice(0, 500) }; }
+    if (rawTail === 'actions' && upstream.ok) await telemetry.refreshState();   // a suspension applies at once
+    return res.status(upstream.status).json(parsed);
+  } catch (err: any) {
+    console.error('[studio] /api/owner proxy failed:', err?.message || err);
+    return res.status(503).json({ error: 'The engine is unavailable right now.' });
+  }
+});
+
 // Render's free tier puts a web service to sleep after 15 minutes without
 // inbound traffic, and the next visitor waits ~1 minute for it to wake. While
 // running, ping our own public address (through Render's edge, so it counts as
@@ -2741,6 +2851,8 @@ async function start() {
     setInterval(() => { refreshGeminiModels(true).catch(() => {}); }, 24 * 60 * 60 * 1000).unref();
   }
   startKeepAwake();
+  geo = await openGeo();
+  telemetry.start();
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`[studio Working Server] Running on http://localhost:${PORT}`);
   });

@@ -187,8 +187,8 @@ export function Count({ value, format = (n: number) => Math.round(n).toLocaleStr
   return <motion.span>{text}</motion.span>;
 }
 
-export function Kpi({ label, value, format, delta, good = true, icon: Icon, tint = C.blue, spark }: {
-  spark?: number[];
+export function Kpi({ label, value, format, delta, deltaNote = 'vs previous', good = true, icon: Icon, tint = C.blue, spark }: {
+  spark?: number[]; deltaNote?: string;
   key?: string; label: string; value: number; format?: (n: number) => string; delta?: string; good?: boolean; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string;
 }) {
   return (
@@ -200,7 +200,7 @@ export function Kpi({ label, value, format, delta, good = true, icon: Icon, tint
         <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: `${tint}26`, color: tint }}><Icon className="w-[15px] h-[15px]" /></span>
       </div>
       <p className="relative mt-2.5 text-[30px] leading-none font-semibold tabular-nums tracking-[-0.02em]" style={{ color: C.text, fontFamily: ROUNDED }}><Count value={value} format={format} /></p>
-      {delta && <p className="relative mt-2 text-[12px]" style={{ color: good ? C.green : C.red }}>{delta} <span style={{ color: C.text3 }}>vs previous</span></p>}
+      {delta && <p className="relative mt-2 text-[12px]" style={{ color: good ? C.green : C.red }}>{delta} <span style={{ color: C.text3 }}>{deltaNote}</span></p>}
     </Glass>
     </motion.div>
   );
@@ -212,7 +212,7 @@ function Sparkline({ values, tint }: { values: number[]; tint: string }) {
   const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - ((v - min) / (max - min || 1)) * h}`).join(' ');
   const id = `sp${tint.slice(1)}`;
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="absolute right-3 top-[40%] h-8 w-[34%] opacity-80 pointer-events-none">
+    <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="absolute left-0 right-0 bottom-0 h-11 w-full opacity-70 pointer-events-none">
       <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={tint} stopOpacity={0.35} /><stop offset="1" stopColor={tint} stopOpacity={0} /></linearGradient></defs>
       <polygon points={`0,${h} ${pts} ${w},${h}`} fill={`url(#${id})`} />
       <polyline points={pts} fill="none" stroke={tint} strokeWidth={1.4} vectorEffect="non-scaling-stroke" />

@@ -42,6 +42,7 @@
     "liquid-glass-react": "^1.1.1",
     "lucide-react": "^0.546.0",
     "mathjs": "^15.2.0",
+    "maxmind": "^5.1.0",
     "motion": "^12.23.24",
     "node-cron": "^4.2.1",
     "pg": "^8.21.0",

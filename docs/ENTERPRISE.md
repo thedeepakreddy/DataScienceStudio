@@ -120,6 +120,9 @@ issuer, audience and expiry. Unverified emails and other domains are refused.
 | `LIVE_POLL_MS` | 1000 | How often the studio's server asks the engine for news while someone in a workspace is connected. |
 | `RATE_LIMIT` | on | `0` turns limits off (local development only). |
 | `USAGE_LOGGING` | on | `0` turns off anonymous usage counts. |
+| `OWNER_EMAILS` | none | Comma-separated verified emails that may open the owner dashboard at `/owner` (users, places, errors, abuse flags, suspensions, announcement). |
+| `GEOIP_DB` | `/app/geo/dbip-city-lite.mmdb` | The DB-IP Lite city database for rough places on the owner dashboard (the Docker image downloads it; without it, places stay empty). |
+| `ENGINE_OWNER_OPEN` | unset (engine) | Local development only: opens the engine's owner area without `ENGINE_TOKEN`. |
 
 The server also sends security headers (no framing by other sites, no MIME
 sniffing, a strict referrer policy, HSTS in production) and refuses

@@ -82,3 +82,27 @@ def test_owner_actions_are_kept_and_logged(client, owner):
 def test_fingerprints_ignore_numbers_ids_and_quoted_values():
     assert fingerprint("engine", "NaN in column 'a' (3 rows) id 9f8e7d6c5b") == fingerprint("engine", "NaN in column 'b' (70 rows) id 0a1b2c3d4e")
     assert fingerprint("engine", "x") != fingerprint("studio", "x")
+
+
+def test_people_on_the_map(client, owner):
+    t = now_ms()
+    events = [
+        {"kind": "seen", "t": t, "acct": "email:map1@example.com", "device": "m1", "city": "Lyon", "country": "FR", "lat": 45.7641, "lon": 4.8357},
+        {"kind": "seen", "t": t, "acct": "email:map2@example.com", "device": "m2", "city": "Lyon", "country": "FR", "lat": 45.76, "lon": 4.84},
+        {"kind": "seen", "t": t - 3 * 86_400_000, "acct": "email:map3@example.com", "device": "m3", "city": "Lyon", "country": "FR", "lat": 45.8, "lon": 4.8},
+        {"kind": "error", "t": t, "acct": "email:map2@example.com", "service": "browser", "message": "map test"},
+        {"kind": "seen", "t": t, "acct": "email:nomap@example.com", "device": "m4", "country": "FR"},
+    ]
+    assert client.post("/v2/owner/events", json={"events": events}, headers=owner).json()["stored"] == 5
+    pts = client.get("/v2/owner/overview", headers=owner).json()["points"]
+    lyon = [p for p in pts if p["label"] == "Lyon, FR"]
+    assert lyon == [{"lat": 45.8, "lon": 4.8, "n": 3, "online": 2, "errors": 1, "label": "Lyon, FR"}]   # rounded, never exact
+
+
+def test_old_events_are_dropped_not_counted_as_now(client, owner):
+    t = now_ms()
+    r = client.post("/v2/owner/events", json={"events": [{"kind": "seen", "t": t - 9 * 86_400_000, "acct": "email:old@example.com"},
+                                                         {"kind": "seen", "t": t + 3_600_000, "acct": "email:future@example.com"}]}, headers=owner)
+    assert r.json() == {"stored": 1}
+    users = client.get("/v2/owner/users", params={"q": "future"}, headers=owner).json()["users"]
+    assert users[0]["last"] <= now_ms()

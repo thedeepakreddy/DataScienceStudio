@@ -22,6 +22,8 @@
 #   Single sign-on (any OpenID Connect provider; see docs/ENTERPRISE.md):
 #     OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_PROVIDER_NAME (the client secret is asked for at a hidden prompt),
 #     AUTH_REQUIRED=1, AUTH_ALLOWED_DOMAINS, WORKSPACE_MODE=org, PUBLIC_URL
+#   OWNER_EMAILS   who may open the owner dashboard at /owner: your sign-in email(s), comma-separated
+#                  (use semicolons instead of commas here, e.g. OWNER_EMAILS="a@x.com;b@y.com")
 #   MAX_INSTANCES  how many studio instances may run (default 1); requests from one browser
 #                  stay on one instance (session affinity), so background jobs still work
 #   CUSTOM_DOMAIN  your own address for the studio (e.g. www.example.com), mapped with
@@ -140,9 +142,14 @@ ENV_VARS="NODE_ENV=production,ML_SERVICE_URL=${ENGINE_URL},KEEP_AWAKE=0"
 if [ -n "$KERNELS_URL" ]; then ENV_VARS="$ENV_VARS,KERNEL_SERVICE_URL=${KERNELS_URL}"; fi
 for key in ARC_BASE_URL ARC_USER_URL ARC_MODEL GEMINI_MODEL_TIER OIDC_ISSUER OIDC_CLIENT_ID OIDC_PROVIDER_NAME AUTH_REQUIRED \
            AUTH_ALLOWED_DOMAINS WORKSPACE_MODE PUBLIC_URL SESSION_DAYS USAGE_LOGGING \
-           GOOGLE_CLIENT_ID GITHUB_APP_CLIENT_ID GITHUB_APP_SLUG GITHUB_URL GITHUB_API_URL EMAIL_FROM; do
+           GOOGLE_CLIENT_ID GITHUB_APP_CLIENT_ID GITHUB_APP_SLUG GITHUB_URL GITHUB_API_URL EMAIL_FROM OWNER_EMAILS; do
   if [ -n "${!key:-}" ]; then ENV_VARS="$ENV_VARS,$key=${!key}"; fi
 done
+# Commas separate the settings above, so several owner emails are written with semicolons.
+ENV_VARS="${ENV_VARS//;/ }"
+[ -n "${OWNER_EMAILS:-}" ] && echo "  owner dashboard (/owner) for: ${OWNER_EMAILS}"
+# The version shown on the owner dashboard's Health page.
+ENV_VARS="$ENV_VARS,STUDIO_VERSION=$(git rev-parse --short HEAD 2>/dev/null || echo unknown)"
 
 # ---------------------------------------------------------------- deploy
 # - Long requests run as background jobs whose results are kept in the server's memory,
