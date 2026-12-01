@@ -7,8 +7,18 @@
 // a small cookie (dss_avatar), so the studio's server can show it to the owner too.
 import { useEffect, useState } from 'react';
 
-/** The pictures, in four sets (Account → Profile picture shows one set at a time). */
+/** The pictures, in six sets (Account → Profile picture shows one set at a time). */
 export const AVATAR_SETS = [
+  { id: 'people', label: 'People', items: [
+    ['moon-explorer', 'Moon explorer'], ['city-listener', 'City listener'], ['hiker', 'Hiker'], ['traveller', 'Traveller in a hat'], ['bookworm', 'Bookworm'], ['sakura', 'Sakura'],
+    ['aurora-beanie', 'Aurora beanie'], ['temple-dj', 'Temple DJ'], ['desert-scarf', 'Desert scarf'], ['neon-coder', 'Neon coder'], ['chemist', 'Chemist'], ['painter', 'Painter'],
+    ['snow-beanie', 'Snow beanie'], ['sunset-curls', 'Sunset curls'], ['gamer', 'Gamer'], ['jasmine', 'Jasmine'], ['maple', 'Maple'], ['blossom-music', 'Blossom music'],
+    ['alpine', 'Alpine'], ['skater', 'Skater'], ['sun-cap', 'Sun cap'], ['librarian', 'Librarian'], ['forest-curls', 'Forest curls'],
+  ] },
+  { id: 'pastel', label: 'Pastel', items: [
+    ['sunny', 'Sunny'], ['lilac-glasses', 'Lilac glasses'], ['mountain-beard', 'Mountain beard'], ['ginger-beanie', 'Ginger beanie'], ['artist', 'Artist'], ['daydreamer', 'Daydreamer'],
+    ['reader', 'Reader'], ['forest-cap', 'Forest cap'], ['analyst', 'Analyst'], ['cloud-gazer', 'Cloud gazer'], ['telescope', 'Telescope'], ['sakura-kimono', 'Sakura kimono'],
+  ] },
   { id: 'calm', label: 'Calm', items: [
     ['cat', 'Cat'], ['kid-cap', 'Kid in a cap'], ['bear', 'Bear'], ['goose', 'Goose in a scarf'], ['mountain', 'Mountain'], ['astronaut', 'Astronaut'],
     ['whale', 'Whale'], ['dog-headphones', 'Dog with headphones'], ['garden-robot', 'Garden robot'], ['campfire', 'Campfire'], ['fox', 'Fox'], ['bird', 'Bird'],
