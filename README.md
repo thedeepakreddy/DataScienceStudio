@@ -19,6 +19,7 @@
 - [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
 - [Notebooks: Jupyter (Python and R) and SQL](#notebooks-jupyter-python-and-r-and-sql)
 - [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
+- [GitHub: your repositories in the studio](#github-your-repositories-in-the-studio)
 - [Accounts, privacy and security](#accounts-privacy-and-security)
 - [Architecture](#architecture)
 - [Technology](#technology)
@@ -169,8 +170,9 @@ Every number shown is computed from the sample. Then the team flies into the Ask
 - **Keeping things current:** re-run a notebook (`notebook.run`), see what is out of date (`lineage.check`) and update everything downstream, inputs first (`lineage.update`).
 - **Versions:** what changed in a table (`catalog.history`), restore an earlier version for everyone (`catalog.restore`, its own approval), open any table of the workspace in the studio (`catalog.load`), and merge this screen's steps onto a newer version made elsewhere (`catalog.merge`, as **Apply mine on top** does).
 - **Results:** pin a cell's result to the Dashboard and Report (`notebook.pin`).
+- **GitHub:** list a repository's files (`github.files`), open a data file from it (`github.import`), and save a notebook (`github.save_notebook`) or the report (`github.save_report`) to it, as a commit or a pull request. Saving to GitHub always waits for your approval (see [GitHub](#github-your-repositories-in-the-studio)).
 
-Two sync choices stay yours: **Keep mine** (replacing a teammate's newer version) and **Always load automatically** (a personal setting).
+Some things stay yours alone: **Keep mine** (replacing a teammate's newer version), **Always load automatically** (a personal setting), connecting GitHub, and signing in.
 
 > Agents can operate every feature that changes data or produces a result. A test (`src/swarm/coverage.test.ts`) fails if a new feature isn't registered for them. A few things are deliberately left to you, such as picking files from your computer or deleting all saved work. Details: [`docs/SWARM.md`](docs/SWARM.md).
 
@@ -342,13 +344,28 @@ Every change to your data is recorded in one shared place on the engine, so the 
 
 ---
 
+## GitHub: your repositories in the studio
+
+Connect GitHub (**Account → Connect GitHub**, or sign in with GitHub) and work with your repositories without leaving the studio:
+
+- **Open data from a repository.** On the Import step, **Open from GitHub**: choose a repository, a branch and a CSV, Excel, JSON or Parquet file (up to 100 MB). It is read exactly as a file from your computer.
+- **Notebooks in and out.** In the Jupyter and SQL notebooks, the **GitHub** button opens a `.ipynb` from a repository, or saves the notebook to one.
+- **The report, its code and its data.** On the Report step, **GitHub** saves the report (PDF, HTML, Markdown), its code and notebook (pandas code, a Jupyter notebook, the steps, lineage, analyses, model card) and, if you tick it, the data (CSV) as a folder in a repository: the same files as the reproducibility package.
+- **A commit or a pull request.** Every save is one commit on the branch you choose, or a new branch with a pull request. Read-only repositories say so, and a branch that changed on GitHub while you saved is never overwritten.
+- **The agents can do it too.** Ask, for example, *"Open data/q3.csv from github ana/sales"*, *"Save the notebook Weekly churn to github ana/sales as a pull request"* or *"Push the report to ana/sales with the data"*. Listing files runs at once; opening a file replaces the data on screen, so it is approved like loading a sample; and every save to GitHub waits for your **Approve**, in every mode, even *Watch them work*.
+
+**Private by design.** The studio uses one GitHub App, and you choose which repositories it may use (**Choose repositories**), on GitHub, where you can also remove it at any time. Your GitHub token never reaches the browser's scripts and isn't stored on the server: it is kept in an encrypted, httpOnly cookie tied to your session (AES-256-GCM), renewed when it expires, and forgotten when you sign out or press **Disconnect**. Every call uses your own token, so GitHub's own permissions apply. GitHub Enterprise Server works too (`GITHUB_URL`). Details: `github.ts`, `src/github/client.ts`, `src/components/github/`.
+
+---
+
 ## Accounts, privacy and security
 
 The studio is safe to open to the public and to companies:
 
 - **A private workspace for everyone.** Each browser gets a signed session cookie. Without signing in, your work on the server is in an anonymous workspace tied to that browser, erased after 30 days without use. The server, not the browser, decides which workspace a request uses, and the engine stores every dataset, model, run, job, schedule and audit entry per workspace, so no one can list or open anyone else's.
+- **Sign in with Google, GitHub or an email link (optional).** **Continue with Google**, **Continue with GitHub**, or type your email and get a sign-in link (no password). The link works once, for 15 minutes, and opens a page with a **Sign in** button, so mail scanners that open links can't use it. Whichever way you sign in, the same verified email gets the same workspace, on any device. Each is turned on by its settings (`GOOGLE_CLIENT_ID`/`_SECRET`, `GITHUB_APP_*`, `RESEND_API_KEY` + `EMAIL_FROM`); see [Deploy → Sign-in and GitHub](#sign-in-and-github).
 - **Single sign-on (optional).** Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to let people sign in with Google, Microsoft Entra ID, Okta, Auth0, Keycloak or any OpenID Connect provider. Signed-in work follows the person across devices. `AUTH_REQUIRED=1` makes sign-in compulsory, `AUTH_ALLOWED_DOMAINS` limits it to your company's domains, and `WORKSPACE_MODE=org` gives everyone at one company a shared workspace.
-- **Your account, in one place.** The account icon at the top right opens **Account**: sign in or out, your own AI keys, settings (appearance, Beginner or Expert), and privacy: what your workspace holds and its quota, deleting everything in it on the server, and turning anonymous usage counts off. The page about the creator opens from **Designed and engineered by Deepak Reddy** at the bottom of the studio.
+- **Your account, in one place.** The account icon at the top right opens **Account**: sign in or out (and how you signed in), your GitHub connection, your own AI keys, settings (appearance, Beginner or Expert), and privacy: what your workspace holds and its quota, deleting everything in it on the server, and turning anonymous usage counts off. The page about the creator opens from **Designed and engineered by Deepak Reddy** at the bottom of the studio.
 - **Anonymous usage counts only.** The studio counts which steps and buttons are used, never data, file names or who you are, and skips browsers that send Global Privacy Control or Do Not Track. `USAGE_LOGGING=0` turns it off.
 - **Hardening.** Per-person rate limits (AI calls, heavy analyses, all requests), security headers, cross-site request protection, storage quotas per workspace, and a Cloud Storage import that can only read your own uploads.
 - **Policies.** [Privacy policy](public/privacy.html) and [terms](public/terms.html) (drafts: have them reviewed for your jurisdiction), and [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
@@ -424,7 +441,7 @@ Every setting, the single sign-on set-up for each provider, scaling notes, and w
 
 | Suite | What it covers |
 |---|---|
-| **Vitest (~320 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, the notebooks' models (Jupyter format, stale cells), and the agent swarm (described below) |
+| **Vitest (~340 tests)** | Operations registry, parsers, SQL safety, KPI parser, statistics helpers, provenance notebook, the notebooks' models (Jupyter format, stale cells), and the agent swarm (described below) |
 | **pytest (~220 tests)** | Real metric ranges, EDA cross-checked against independent pandas computation, statistics against reference values (Cohen's tables, SciPy, scikit-learn, pingouin), forecast backtests, same-seed reproducibility, agent functions, workspaces and workspace keys |
 | **Kernel tests** | Real Python and R kernels against a real engine: reading and saving versions, refused stale saves, engine analyses from code, timeouts, limits, and that a kernel can't reach another workspace |
 
@@ -527,6 +544,20 @@ PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh                
 
 Rerun either script after a code change (`git pull` first). Details: [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md).
 
+### Sign-in and GitHub
+
+All optional; each is turned on by passing its id to `deploy_studio_cloudrun.sh` (kept on reruns), which asks for its secret at a hidden prompt and keeps it in Secret Manager. Deploy the studio once first: the script prints its address and the exact callback addresses to register. If people use your own domain, pass `PUBLIC_URL=https://www.example.com` and register that address instead.
+
+1. **Continue with Google.** In Google Cloud Console → APIs & Services → OAuth consent screen, set up the app (External, with your app name and support email), then Credentials → Create credentials → OAuth client ID → *Web application*, with the authorized redirect URI `<studio address>/api/auth/google/callback`. Pass `GOOGLE_CLIENT_ID=<client id>`; paste the client secret at the prompt.
+2. **Continue with GitHub and the GitHub connector.** On GitHub → Settings → Developer settings → GitHub Apps → New GitHub App:
+   - Homepage URL: the studio's address. Callback URL: `<studio address>/api/github/callback`. Tick *Request user authorization (OAuth) during installation*. Leave *Expire user authorization tokens* on. Webhook: off.
+   - Repository permissions: **Contents** read and write, **Pull requests** read and write, **Metadata** read. Account permissions: **Email addresses** read.
+   - *Where can this GitHub App be installed?* **Any account**, so everyone can connect their own repositories.
+   - After creating it, generate a client secret. Pass `GITHUB_APP_CLIENT_ID=<Client ID>` and `GITHUB_APP_SLUG=<the name in github.com/apps/<slug>>`; paste the client secret at the prompt.
+3. **Email sign-in links.** Create a [Resend](https://resend.com) account, verify a domain you own, and create an API key. Pass `EMAIL_FROM="Data Science Studio <signin@your-domain>"`; paste the API key at the prompt.
+
+For example: `GOOGLE_CLIENT_ID=… GITHUB_APP_CLIENT_ID=… GITHUB_APP_SLUG=… EMAIL_FROM="…" PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh`. When it finishes, the script shows which sign-ins are on.
+
 **On Render instead.** Both can also run on Render's free tier:
 
 **1. ML service.** A **Web Service** from this repo:
@@ -555,7 +586,9 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 
 ```text
 ├── server.ts                 Express server: app, API, AI gateway, ML proxy, jobs
-├── auth.ts                   Sessions, single sign-on (OIDC) and workspaces
+├── auth.ts                   Sessions, sign-in (Google, single sign-on) and workspaces
+├── github.ts                 Continue with GitHub and the GitHub connector (one GitHub App)
+├── emailSignIn.ts            Email sign-in links (Resend)
 ├── security.ts               Rate limits and security headers
 ├── public/privacy.html, terms.html   Privacy policy and terms (drafts)
 ├── src/
@@ -563,6 +596,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── components/           Steps and panels (Clean, Statistics, Model, Deploy, …),
 │   │                         Ask AI chat, Agents panel, cursor layer, front page
 │   ├── engine/               Engine client, generated contract (65 analyses), dataset sync
+│   ├── github/               The GitHub connector's client (repos, files, commits)
 │   ├── report/               Report builder, layout editor, PDF/HTML/Markdown exporters
 │   ├── swarm/                Agent team: catalog, planner, runtime, UI scripts,
 │   │                         interaction engine, review, recovery, human motion

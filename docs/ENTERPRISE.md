@@ -53,6 +53,17 @@ kernel's session) and `src/utils/auth.test.ts` (sessions, sign-in, workspaces, l
 Each workspace has a storage quota (`ENGINE_TENANT_MAX_MB`, 1024 MB by default
 in the deploy script).
 
+## Sign-in for everyone: Google, GitHub and email links
+
+Besides single sign-on below, the studio can offer **Continue with Google**
+(`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`), **Continue with GitHub**
+(`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_CLIENT_SECRET`, `GITHUB_APP_SLUG`; the same
+GitHub App powers the GitHub connector) and **email sign-in links**
+(`RESEND_API_KEY`, `EMAIL_FROM`). These three give one workspace per verified
+email address, whichever is used; single sign-on keeps its own workspaces.
+`AUTH_ALLOWED_DOMAINS`, `AUTH_REQUIRED` and `WORKSPACE_MODE=org` apply to all of
+them. Set-up steps: README → Deploy → Sign-in and GitHub.
+
 ## Single sign-on
 
 Any OpenID Connect provider works: Google Workspace, Microsoft Entra ID (Azure

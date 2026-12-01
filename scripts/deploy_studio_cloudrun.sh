@@ -13,6 +13,12 @@
 #
 # Optional settings, passed the same way as PROJECT_ID (kept on reruns if left out):
 #   ARC_BASE_URL, ARC_USER_URL, ARC_MODEL, GEMINI_MODEL_TIER
+#   Sign-in and GitHub (see README → Deploy → Sign-in and GitHub). The script prints the
+#   callback addresses to register; the secrets are asked for at hidden prompts:
+#     GOOGLE_CLIENT_ID                     Continue with Google
+#     GITHUB_APP_CLIENT_ID, GITHUB_APP_SLUG  Continue with GitHub and the GitHub connector
+#     EMAIL_FROM                           email sign-in links (with a Resend API key)
+#     GITHUB_URL, GITHUB_API_URL           only for GitHub Enterprise Server
 #   Single sign-on (any OpenID Connect provider; see docs/ENTERPRISE.md):
 #     OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_PROVIDER_NAME (the client secret is asked for at a hidden prompt),
 #     AUTH_REQUIRED=1, AUTH_ALLOWED_DOMAINS, WORKSPACE_MODE=org, PUBLIC_URL
@@ -97,6 +103,20 @@ ask_secret() {  # ask_secret ENV_NAME secret-name "description"
 say "AI keys (stored in Secret Manager; nothing is shown)"
 ask_secret ARC_API_KEY studio-arc-api-key "The studio's ARC key (ARC_API_KEY, recommended)"
 ask_secret GEMINI_API_KEY studio-gemini-api-key "A Gemini key (GEMINI_API_KEY, optional fallback)"
+# Sign-in and GitHub: each is turned on by its (non-secret) id, then its secret is asked for.
+has_secret() { gcloud secrets describe "$1" >/dev/null 2>&1; }
+if [ -n "${GOOGLE_CLIENT_ID:-}" ] || has_secret studio-google-client-secret; then
+  say "Continue with Google"
+  ask_secret GOOGLE_CLIENT_SECRET studio-google-client-secret "The Google OAuth client's secret (GOOGLE_CLIENT_SECRET)"
+fi
+if [ -n "${GITHUB_APP_CLIENT_ID:-}" ] || has_secret studio-github-client-secret; then
+  say "Continue with GitHub, and the GitHub connector"
+  ask_secret GITHUB_APP_CLIENT_SECRET studio-github-client-secret "The GitHub App's client secret (GITHUB_APP_CLIENT_SECRET)"
+fi
+if [ -n "${EMAIL_FROM:-}" ] || has_secret studio-resend-api-key; then
+  say "Email sign-in links"
+  ask_secret RESEND_API_KEY studio-resend-api-key "Your Resend API key (RESEND_API_KEY)"
+fi
 if [ -n "${OIDC_ISSUER:-}" ]; then
   say "Single sign-on with ${OIDC_PROVIDER_NAME:-$OIDC_ISSUER}"
   ask_secret OIDC_CLIENT_SECRET studio-oidc-client-secret "The sign-in app's client secret (OIDC_CLIENT_SECRET)"
@@ -119,7 +139,8 @@ fi
 ENV_VARS="NODE_ENV=production,ML_SERVICE_URL=${ENGINE_URL},KEEP_AWAKE=0"
 if [ -n "$KERNELS_URL" ]; then ENV_VARS="$ENV_VARS,KERNEL_SERVICE_URL=${KERNELS_URL}"; fi
 for key in ARC_BASE_URL ARC_USER_URL ARC_MODEL GEMINI_MODEL_TIER OIDC_ISSUER OIDC_CLIENT_ID OIDC_PROVIDER_NAME AUTH_REQUIRED \
-           AUTH_ALLOWED_DOMAINS WORKSPACE_MODE PUBLIC_URL SESSION_DAYS USAGE_LOGGING; do
+           AUTH_ALLOWED_DOMAINS WORKSPACE_MODE PUBLIC_URL SESSION_DAYS USAGE_LOGGING \
+           GOOGLE_CLIENT_ID GITHUB_APP_CLIENT_ID GITHUB_APP_SLUG GITHUB_URL GITHUB_API_URL EMAIL_FROM; do
   if [ -n "${!key:-}" ]; then ENV_VARS="$ENV_VARS,$key=${!key}"; fi
 done
 
@@ -171,5 +192,13 @@ fi
 say "Done"
 echo "  Studio:  $URL"
 echo "  Engine:  $ENGINE_URL"
+SIGNIN=$(curl -fsS "$URL/api/auth/me" 2>/dev/null || true)
+BASE="${PUBLIC_URL:-$URL}"
+echo
+echo "  Sign-in and GitHub: $(echo "$SIGNIN" | grep -o '"signIn":{[^}]*}' || echo 'unknown')"
+echo "  Addresses to register (use the same address people open; set PUBLIC_URL to your own domain):"
+echo "    Google OAuth client, Authorized redirect URI:  $BASE/api/auth/google/callback"
+echo "    GitHub App, Callback URL:                      $BASE/api/github/callback"
+echo "    GitHub App, Homepage URL:                      $BASE"
 echo
 echo "  Your own domain: Cloud Run → $SERVICE → Integrations / Domain mappings."
