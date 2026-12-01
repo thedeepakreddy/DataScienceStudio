@@ -4,7 +4,8 @@
  */
 
 import { EngineApiError, engine, type CatalogDataset, type CatalogVersion, type StoredNotebookMeta } from '../engine/client';
-import { ORIGIN, activeCatalogName, expectRemoteVersion } from '../engine/catalogSync';
+import { ORIGIN, activeCatalogName, expectRemoteVersion, getSyncState } from '../engine/catalogSync';
+import { mergeOntoLatest } from '../engine/mergeLatest';
 import { kernels, type ExecuteResult } from '../notebook/kernelClient';
 import {
   fromJupyterIpynb, languageOf, newJupyterCell, toJupyterIpynb, errorText, type JupyterCell, type KernelLanguage,
@@ -19,7 +20,8 @@ import { AGENTS, type AgentRole } from './agents';
 // The agents in the notebooks. Everything a person does in the Jupyter and SQL Notebooks
 // an agent can do too, through the same engine and kernels: SQL over every table, Python
 // and R in a real kernel, re-running a notebook, keeping derived tables up to date, what
-// changed, restoring a version, opening a table, pinning a cell's result. The agent's
+// changed, restoring a version, opening a table, merging onto a newer version, pinning a
+// cell's result. The agent's
 // cells are written into a notebook anyone can open ("Agents' work"), marked with the
 // agent's name, with their outputs, so the work is visible and can be run again. AI may
 // write the code; every number comes from running it.
@@ -350,6 +352,20 @@ export const NOTEBOOK_CAPABILITIES: Capability[] = [
       else if (port.openDataset) port.openDataset(ds);
       else throw new Error('The studio can’t open another table here.');
       return { summary: `Opened ${p.table} version ${version} (${ds.rows.length.toLocaleString()} rows).`, data: { table: p.table, version } };
+    },
+    selfCheck: (_p, _b, after) => (after ? { ok: true, detail: `${after.rows.length} rows on screen.` } : { ok: false, detail: 'Nothing on screen.' }),
+  },
+  {
+    ...base,
+    id: 'catalog.merge', studio: 'Data', step: 'clean', label: () => 'Merge my steps onto the newer version', defaultRole: 'data_engineer',
+    // Same as the Merge button: loads the other screen's newer version and re-applies this
+    // screen's steps on top, each its own version. Changes the data on screen: approved on its own.
+    approval: 'separate', sideEffect: 'new-version', idempotent: false, timeoutMs: 5 * 60_000,
+    params: '{} /* only when the table was changed somewhere else while this screen had unsaved steps */',
+    validate: () => (getSyncState().state === 'conflict' ? null : 'Nothing to merge: the data on screen is up to date.'),
+    run: async (_p, port: StudioPort) => {
+      const r = await mergeOntoLatest(getSyncState(), (ds, label, op) => port.commitDataset(ds, op, label));
+      return { summary: `Merged: loaded version ${r.head} of ${r.name} and re-applied ${r.reapplied} step${r.reapplied === 1 ? '' : 's'} on top.`, data: r };
     },
     selfCheck: (_p, _b, after) => (after ? { ok: true, detail: `${after.rows.length} rows on screen.` } : { ok: false, detail: 'Nothing on screen.' }),
   },

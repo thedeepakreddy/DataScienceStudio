@@ -10,7 +10,7 @@ import { engine, type CatalogLineage, type CatalogVersion } from '../engine/clie
 import { ORIGIN, acknowledge, activeCatalogName, expectRemoteVersion, getSyncState, onRemoteChange, onSyncState, type RemoteChange, type SyncState } from '../engine/catalogSync';
 import { onCatalogEvents } from '../engine/live';
 import { requestOpenNotebook } from '../notebook/navigation';
-import { applyOperation, applyOperations, type AppliedOperation } from '../operations/registry';
+import { MergeClash, conflictSteps, mergeOntoLatest } from '../engine/mergeLatest';
 import { StudioDataContext, loadEngineDataset } from './engine/UseEngineDataset';
 import Orb from './Orb';
 
@@ -58,28 +58,12 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
   const mergeable = conflictSteps(sync);
   const merge = async () => {
     if (sync.state !== 'conflict' || !studio || !mergeable) return;
-    const { name, head } = sync;
     setBusy(true); setError(null); setClash(null);
     try {
-      const v = await engine.catalog.dataset(name, head) as CatalogVersion;
-      const theirs = await loadEngineDataset(v.datasetId, name, v.rows ?? undefined);
-      // Try first: nothing changes unless every step fits their version.
-      try { applyOperations(theirs, mergeable.map(p => p.operation)); }
-      catch (err) {
-        const failed = mergeable.find((_, i) => { try { applyOperations(theirs, mergeable.slice(0, i + 1).map(p => p.operation)); return false; } catch { return true; } });
-        setClash(`Your step “${failed?.label ?? 'change'}” doesn't fit their version: ${(err as Error).message} Load theirs, or keep yours.`);
-        return;
-      }
-      expectRemoteVersion(name, head);
-      studio.replace(theirs, `Loaded version ${head} of ${name}${v.label ? `: ${v.label}` : ''}`);
-      acknowledge(name, head);
-      let cur = theirs;
-      for (const p of mergeable) {
-        cur = applyOperation(cur, p.operation.op, p.operation.params as never).dataset;
-        studio.replace(cur, `${p.label} (re-applied on version ${head})`, p.operation);
-      }
+      await mergeOntoLatest(sync, (ds, label, op) => studio.replace(ds, label, op));
     } catch (err) {
-      setError((err as Error)?.message || 'Could not merge.');
+      if (err instanceof MergeClash) setClash(err.message);
+      else setError((err as Error)?.message || 'Could not merge.');
     } finally {
       setBusy(false);
     }
@@ -226,8 +210,3 @@ export default function CatalogSyncBar({ onKeepMine }: { onKeepMine: () => void 
   );
 }
 
-/** This screen's steps waiting in a conflict, when every one is a recorded step (so it can be re-applied). */
-function conflictSteps(sync: SyncState): Array<{ label: string; operation: AppliedOperation }> | null {
-  if (sync.state !== 'conflict' || !sync.pending?.length) return null;
-  return sync.pending.every(p => p.operation) ? sync.pending as Array<{ label: string; operation: AppliedOperation }> : null;
-}

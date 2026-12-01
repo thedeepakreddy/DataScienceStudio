@@ -287,6 +287,9 @@ function notebookCommand(request: string, text: string): Direct[] {
   if (has(text, "what'?s out of date", 'what is out of date', 'check (the )?lineage', 'stale tables', 'is anything out of date')) {
     return [{ capability: 'lineage.check', params: {}, why: 'Check which tables, models, notebook cells and pinned results are out of date.' }];
   }
+  if (has(text, 'merge (my|our|the) (changes|steps|work)', 'merge (onto|with|into) (the )?(latest|newer|their)', 're-?apply my (changes|steps)')) {
+    return [{ capability: 'catalog.merge', params: {}, why: 'Load the newer version made somewhere else and re-apply this screen’s steps on top (it changes the data on screen, so it needs its own approval).' }];
+  }
   const changed = request.match(/what changed in\s+[“"']?([A-Za-z_]\w*)[”"']?/i);
   if (changed) return [{ capability: 'catalog.history', params: { table: changed[1] }, why: `List every version of ${changed[1]}: what changed, where and by whom.` }];
   const restore = request.match(/\b(?:restore|roll ?back|revert)\s+(?:the\s+table\s+)?[“"']?([A-Za-z_]\w*)[”"']?\s+(?:to\s+)?(?:version|v)\s*(\d+)/i);

@@ -80,6 +80,7 @@ describe('agents in the notebooks', () => {
     expect(plan('Restore orders to version 2')).toEqual([['catalog.restore', { table: 'orders', version: 2 }]]);
     expect(plan('Re-run the notebook Weekly churn')).toEqual([['notebook.run', { notebook: 'Weekly churn' }]]);
     expect(plan('Open table orders version 3')).toEqual([['catalog.load', { table: 'orders', version: 3 }]]);
+    expect(plan('Merge my changes onto the latest version')).toEqual([['catalog.merge', {}]]);
     expect(plan('In Python, plot amount by region')[0][0]).toBe('notebook.python');
     expect(plan('Using R, fit a linear model of amount on region')[0][0]).toBe('notebook.r');
     expect(plan('SELECT region, COUNT(*) AS n FROM orders GROUP BY 1 and save it as region_counts')).toEqual([
@@ -150,7 +151,7 @@ describe('agents in the notebooks', () => {
   });
 
   it('every notebook skill belongs to a specialist and is described for the planner', () => {
-    for (const id of ['notebook.sql', 'notebook.sql_save', 'notebook.python', 'notebook.r', 'notebook.run', 'lineage.check', 'lineage.update', 'catalog.history', 'catalog.restore', 'catalog.load', 'notebook.pin']) {
+    for (const id of ['notebook.sql', 'notebook.sql_save', 'notebook.python', 'notebook.r', 'notebook.run', 'lineage.check', 'lineage.update', 'catalog.history', 'catalog.restore', 'catalog.load', 'catalog.merge', 'notebook.pin']) {
       expect(CAPABILITIES[id], id).toBeDefined();
       expect(CAPABILITIES[id].params.length).toBeGreaterThan(1);
     }

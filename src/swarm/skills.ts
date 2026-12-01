@@ -65,7 +65,7 @@ export const SKILLS: Record<AgentRole, AgentSkill> = {
       'Every change creates a new data version; Undo returns to the previous one.',
       'Group-and-summarise and pivot reshape the table (a new version, easy to undo).',
     ],
-    playbook: ['Open a table from the workspace (made in a notebook, by an agent or on another device) when asked (catalog.load); restore an earlier version for everyone only with its own approval (catalog.restore)', 
+    playbook: ['Open a table from the workspace (made in a notebook, by an agent or on another device) when asked (catalog.load); restore an earlier version for everyone only with its own approval (catalog.restore); when the table changed somewhere else while this screen had steps of its own, merge them onto the newer version (catalog.merge)', 
       'Make the smallest change that fixes the problem.',
       'Drop only columns that are constant, duplicates of others, or that the user names.',
       'Check the result after each change (no missing left, row counts as expected).',
