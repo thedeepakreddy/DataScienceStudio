@@ -13,6 +13,7 @@ import {
   Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Users, X,
 } from 'lucide-react';
 import Globe, { type GlobePoint } from './Globe';
+import { avatarUrl, getAvatar } from '../utils/avatar';
 import Pulse from './Pulse';
 import { Backdrop, Btn, C, FONT, Flag, Glass, Kpi, Panel, Pill, Segmented, levelTint } from './ui';
 import type { Flag as FlagT, Issue, LogRow, Overview, Service, UserDetail, UserRow } from './types';
@@ -62,7 +63,7 @@ export function Shell({ section, onSection, alerts, owner, children, tone = 'cal
             );
           })}
         </nav>
-        <div className="mt-auto px-3 pb-2 text-[12px] flex items-center gap-2" style={{ color: C.text3 }}><span className="truncate flex-1">{owner}</span><a href="/" title="Back to the studio"><LogOut className="w-4 h-4" /></a></div>
+        <div className="mt-auto px-3 pb-2 text-[12px] flex items-center gap-2" style={{ color: C.text3 }}><img src={avatarUrl(getAvatar())} alt="" className="w-7 h-7 rounded-full object-cover shrink-0" /><span className="truncate flex-1">{owner}</span><a href="/" title="Back to the studio"><LogOut className="w-4 h-4" /></a></div>
       </Glass>
 
       <div className="lg:pl-[280px]">
