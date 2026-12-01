@@ -55,13 +55,54 @@ function MeshGradient({ colors, distortion, swirl, speed, grainOverlay, style }:
 }
 
 /** The black, slowly moving background behind the glass (Paper Shaders' mesh gradient). */
+/** Stars that twinkle very slowly (a small 2D canvas; still when motion is reduced). */
+function Starfield() {
+  const ref = useRef<HTMLCanvasElement | null>(null);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    const cv = ref.current;
+    if (!cv) return;
+    const g = cv.getContext('2d')!;
+    let raf = 0;
+    const stars: { x: number; y: number; r: number; p: number; s: number }[] = [];
+    const size = () => {
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      cv.width = innerWidth * d; cv.height = innerHeight * d; g.setTransform(d, 0, 0, d, 0, 0);
+      stars.length = 0;
+      const n = Math.round((innerWidth * innerHeight) / 4200);
+      for (let i = 0; i < n; i++) stars.push({ x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: Math.random() * 1.1 + 0.2, p: Math.random() * 6.28, s: 0.4 + Math.random() * 1.2 });
+    };
+    const draw = (t: number) => {
+      g.clearRect(0, 0, innerWidth, innerHeight);
+      for (const st of stars) {
+        const a = 0.25 + 0.55 * (0.5 + 0.5 * Math.sin(st.p + (reduce ? 0 : t / 1000) * st.s));
+        g.fillStyle = `rgba(220,230,255,${a})`;
+        g.beginPath(); g.arc(st.x, st.y, st.r, 0, 6.283); g.fill();
+      }
+      if (!reduce) raf = requestAnimationFrame(draw);
+    };
+    size(); draw(0);
+    addEventListener('resize', size);
+    return () => { cancelAnimationFrame(raf); removeEventListener('resize', size); };
+  }, [reduce]);
+  return <canvas ref={ref} className="absolute inset-0 w-full h-full" />;
+}
+
+/** The rich black background behind the glass: Paper Shaders' slow mesh gradient, aurora glows, stars and a vignette. */
 export function Backdrop({ tone = 'calm' }: { tone?: 'calm' | 'warn' | 'alert' }) {
   const rich = useRichEffects();
-  const colors = tone === 'alert' ? ['#000000', '#1a0306', '#3b0a12', '#05010a'] : tone === 'warn' ? ['#000000', '#1a0f00', '#2a1a05', '#020208'] : ['#000000', '#050b1f', '#0d1640', '#02030a'];
+  const colors = tone === 'alert' ? ['#000000', '#160205', '#2c0610', '#000000'] : tone === 'warn' ? ['#000000', '#140a00', '#1f1204', '#000000'] : ['#000000', '#030716', '#0a1130', '#000000'];
+  const aurora = tone === 'alert' ? ['#FF453A', '#BF5AF2'] : tone === 'warn' ? ['#FF9F0A', '#FF375F'] : ['#0A84FF', '#BF5AF2'];
   return (
-    <div aria-hidden="true" className="fixed inset-0 -z-10" style={{ background: C.bg }}>
-      {rich && <MeshGradient colors={colors} distortion={0.85} swirl={0.35} speed={0.18} grainOverlay={0.04} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0.95 }} />}
-      <div className="absolute inset-0" style={{ background: 'radial-gradient(120% 80% at 50% -10%, rgba(10,132,255,0.10), transparent 60%), radial-gradient(90% 60% at 100% 100%, rgba(191,90,242,0.07), transparent 60%)' }} />
+    <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden" style={{ background: C.bg }}>
+      {rich && <MeshGradient colors={colors} distortion={0.9} swirl={0.4} speed={0.14} grainOverlay={0.05} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />}
+      {/* Aurora: two large, very soft glows drifting slowly. */}
+      <motion.div className="absolute w-[70vw] h-[70vw] rounded-full" style={{ left: '-15vw', top: '-30vw', background: `radial-gradient(closest-side, ${aurora[0]}2e, transparent)`, filter: 'blur(40px)' }}
+        animate={rich ? { x: [0, 80, -40, 0], y: [0, 40, 90, 0] } : undefined} transition={{ duration: 38, repeat: Infinity, ease: 'easeInOut' }} />
+      <motion.div className="absolute w-[60vw] h-[60vw] rounded-full" style={{ right: '-20vw', bottom: '-25vw', background: `radial-gradient(closest-side, ${aurora[1]}26, transparent)`, filter: 'blur(50px)' }}
+        animate={rich ? { x: [0, -90, 30, 0], y: [0, -60, -20, 0] } : undefined} transition={{ duration: 46, repeat: Infinity, ease: 'easeInOut' }} />
+      <Starfield />
+      <div className="absolute inset-0" style={{ background: 'radial-gradient(130% 100% at 50% 40%, transparent 55%, rgba(0,0,0,0.85))' }} />
     </div>
   );
 }
@@ -117,8 +158,10 @@ export function Glass({ children, radius = 28, className = '', style, strength =
 /** A large glass card with an Apple-style title. */
 export function Panel({ title, action, children, className = '', pad = 'p-5 sm:p-6' }: { title?: string; action?: React.ReactNode; children: React.ReactNode; className?: string; pad?: string; key?: string }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 30 }} className={className}>
+    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ type: 'spring', stiffness: 260, damping: 30 }} className={`owner-spot ${className}`}
+      onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`); e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`); }}>
       <Glass as="section" radius={28} strength="soft" className={`h-full ${pad}`}>
+        <span aria-hidden="true" className="owner-spot-light pointer-events-none absolute inset-0 -z-10 rounded-[28px]" />
         {(title || action) && (
           <div className="flex items-center justify-between gap-3 mb-4">
             {title && <h2 className="text-[17px] font-semibold tracking-[-0.01em]" style={{ color: C.text }}>{title}</h2>}
@@ -144,18 +187,36 @@ export function Count({ value, format = (n: number) => Math.round(n).toLocaleStr
   return <motion.span>{text}</motion.span>;
 }
 
-export function Kpi({ label, value, format, delta, good = true, icon: Icon, tint = C.blue }: {
+export function Kpi({ label, value, format, delta, good = true, icon: Icon, tint = C.blue, spark }: {
+  spark?: number[];
   key?: string; label: string; value: number; format?: (n: number) => string; delta?: string; good?: boolean; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; tint?: string;
 }) {
   return (
-    <Glass radius={24} strength="regular" className="p-4">
-      <div className="flex items-center justify-between text-[13px]" style={{ color: C.text2 }}>
+    <motion.div whileHover={{ y: -3, scale: 1.015 }} transition={{ type: 'spring', stiffness: 400, damping: 26 }} className="h-full">
+    <Glass radius={24} strength="regular" className="p-4 h-full overflow-hidden" style={{ boxShadow: `0 18px 50px -28px ${tint}` }}>
+      {spark && spark.length > 1 && <Sparkline values={spark} tint={tint} />}
+      <div className="relative flex items-center justify-between text-[13px]" style={{ color: C.text2 }}>
         <span>{label}</span>
         <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: `${tint}26`, color: tint }}><Icon className="w-[15px] h-[15px]" /></span>
       </div>
-      <p className="mt-2.5 text-[30px] leading-none font-semibold tabular-nums tracking-[-0.02em]" style={{ color: C.text, fontFamily: ROUNDED }}><Count value={value} format={format} /></p>
-      {delta && <p className="mt-2 text-[12px]" style={{ color: good ? C.green : C.red }}>{delta} <span style={{ color: C.text3 }}>vs previous</span></p>}
+      <p className="relative mt-2.5 text-[30px] leading-none font-semibold tabular-nums tracking-[-0.02em]" style={{ color: C.text, fontFamily: ROUNDED }}><Count value={value} format={format} /></p>
+      {delta && <p className="relative mt-2 text-[12px]" style={{ color: good ? C.green : C.red }}>{delta} <span style={{ color: C.text3 }}>vs previous</span></p>}
     </Glass>
+    </motion.div>
+  );
+}
+
+/** A soft line of the last days behind a number. */
+function Sparkline({ values, tint }: { values: number[]; tint: string }) {
+  const max = Math.max(...values), min = Math.min(...values), w = 100, h = 34;
+  const pts = values.map((v, i) => `${(i / (values.length - 1)) * w},${h - ((v - min) / (max - min || 1)) * h}`).join(' ');
+  const id = `sp${tint.slice(1)}`;
+  return (
+    <svg aria-hidden="true" viewBox={`0 0 ${w} ${h}`} preserveAspectRatio="none" className="absolute right-3 top-[40%] h-8 w-[34%] opacity-80 pointer-events-none">
+      <defs><linearGradient id={id} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={tint} stopOpacity={0.35} /><stop offset="1" stopColor={tint} stopOpacity={0} /></linearGradient></defs>
+      <polygon points={`0,${h} ${pts} ${w},${h}`} fill={`url(#${id})`} />
+      <polyline points={pts} fill="none" stroke={tint} strokeWidth={1.4} vectorEffect="non-scaling-stroke" />
+    </svg>
   );
 }
 

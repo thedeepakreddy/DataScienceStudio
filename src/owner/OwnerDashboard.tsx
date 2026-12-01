@@ -38,7 +38,10 @@ export function Shell({ section, onSection, alerts, owner, children, tone = 'cal
   return (
     <div className="owner-root min-h-screen text-[15px] antialiased" style={{ color: C.text, fontFamily: FONT, colorScheme: 'dark' }}>
       {/* Apple's sans-serif for every title here (the studio's display serif stays in the studio). */}
-      <style>{'.owner-root h1, .owner-root h2, .owner-root h3 { font-family: inherit; }'}</style>
+      <style>{`.owner-root h1, .owner-root h2, .owner-root h3 { font-family: inherit; }
+.owner-spot-light { background: radial-gradient(420px circle at var(--mx, -999px) var(--my, -999px), rgba(255,255,255,0.075), transparent 45%); opacity: 0; transition: opacity .3s; }
+.owner-spot:hover .owner-spot-light { opacity: 1; }
+@keyframes owner-spin { to { transform: rotate(360deg); } }`}</style>
       <Backdrop tone={tone} />
       {/* Floating glass sidebar (desktop) */}
       <Glass as="aside" radius={30} strength="regular" className="hidden lg:flex fixed left-4 top-4 bottom-4 w-[248px] flex-col p-3 z-20">
@@ -123,10 +126,10 @@ export function OverviewView({ data, onGo, updated = 'just now' }: { data: Overv
   const maxCountry = Math.max(1, ...data.countries.map(c => c[1]));
   return (
     <div className="space-y-5">
-      <div className="grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-5">
+      <div className="grid grid-cols-1 xl:grid-cols-[1fr_1.45fr] gap-5">
         <Pulse tone={tone} online={k.online} activeToday={k.activeToday} errors24h={k.errors24h} updated={updated} />
         <Panel title="Where people are, right now" pad="p-5">
-          <Globe points={data.points ?? []} hub={{ lat: 41.26, lon: -95.86, n: 1 }} height={250} />
+          <Globe points={data.points ?? []} hub={(data.points ?? []).find(p => p.online)} height={420} />
           <div className="mt-2 flex flex-wrap gap-3 text-[12px]" style={{ color: C.text2 }}>
             <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: C.green }} /> online</span>
             <span className="flex items-center gap-1.5"><i className="w-2 h-2 rounded-full" style={{ background: C.blue }} /> users</span>
@@ -135,11 +138,11 @@ export function OverviewView({ data, onGo, updated = 'just now' }: { data: Overv
         </Panel>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-4">
-        <Kpi label="Users" value={k.users} delta={`+${k.newUsers.toLocaleString()} new`} icon={Users} tint={C.blue} />
+        <Kpi label="Users" value={k.users} delta={`+${k.newUsers.toLocaleString()} new`} icon={Users} tint={C.blue} spark={data.series.map(r => r.signups)} />
         <Kpi label="Signed in" value={k.signedIn} icon={Github} tint={C.purple} />
-        <Kpi label="Active (30 d)" value={k.active} delta={pct(k.active, k.activePrev)} good={k.active >= k.activePrev} icon={Activity} tint={C.green} />
-        <Kpi label="Active today" value={k.activeToday} icon={Globe2} tint={C.teal} />
-        <Kpi label="Errors (24 h)" value={k.errors24h} delta={pct(k.errors24h, k.errorsPrev24h)} good={k.errors24h <= k.errorsPrev24h} icon={Bug} tint={C.red} />
+        <Kpi label="Active (30 d)" value={k.active} delta={pct(k.active, k.activePrev)} good={k.active >= k.activePrev} icon={Activity} tint={C.green} spark={data.series.map(r => r.active)} />
+        <Kpi label="Active today" value={k.activeToday} icon={Globe2} tint={C.teal} spark={data.series.map(r => r.uses)} />
+        <Kpi label="Errors (24 h)" value={k.errors24h} delta={pct(k.errors24h, k.errorsPrev24h)} good={k.errors24h <= k.errorsPrev24h} icon={Bug} tint={C.red} spark={data.series.map(r => r.errors)} />
         <Kpi label="Revenue" value={0} icon={CircleDollarSign} tint={C.yellow} format={() => '—'} />
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">

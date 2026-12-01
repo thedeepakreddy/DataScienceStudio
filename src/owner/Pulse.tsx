@@ -21,7 +21,7 @@ export default function Pulse({ tone, online, activeToday, errors24h, updated }:
   const t = TONES[tone];
   const rich = useRichEffects();
   return (
-    <section className="relative overflow-hidden rounded-[32px] min-h-[260px] sm:min-h-[300px]" style={{ background: `radial-gradient(120% 120% at 20% 0%, ${t.c1}, ${t.c3} 70%)`, boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.14), inset 0 1px 0 rgba(255,255,255,0.18)' }}>
+    <section className="relative overflow-hidden rounded-[32px] min-h-[260px] sm:min-h-[300px] xl:min-h-full" style={{ background: `radial-gradient(120% 120% at 20% 0%, ${t.c1}, ${t.c3} 70%)`, boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.14), inset 0 1px 0 rgba(255,255,255,0.18)' }}>
       {rich && (
         <div className="absolute inset-0">
           <ShaderGradientCanvas style={{ position: 'absolute', inset: 0 }} pixelDensity={1} fov={45} pointerEvents="none" lazyLoad={false}>
@@ -32,6 +32,10 @@ export default function Pulse({ tone, online, activeToday, errors24h, updated }:
         </div>
       )}
       <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 30%, rgba(0,0,0,0.55))' }} />
+      {/* A light running slowly around the edge, like a charging ring. */}
+      <div aria-hidden="true" className="absolute inset-0 rounded-[32px] pointer-events-none" style={{ padding: 1.2, WebkitMask: 'linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)', WebkitMaskComposite: 'xor', maskComposite: 'exclude' } as React.CSSProperties}>
+        <div className="absolute -inset-[40%]" style={{ background: `conic-gradient(from 0deg, transparent 0 70%, ${t.dot} 85%, #fff 90%, transparent 95%)`, animation: rich ? 'owner-spin 7s linear infinite' : undefined }} />
+      </div>
       <div className="relative p-6 sm:p-8 h-full flex flex-col justify-between gap-8 min-h-[260px] sm:min-h-[300px]">
         <div className="flex items-center gap-2 text-[13px] font-medium" style={{ color: 'rgba(255,255,255,0.85)' }}>
           <span className="relative flex w-2.5 h-2.5"><span className="absolute inset-0 rounded-full animate-ping" style={{ background: t.dot, opacity: 0.7 }} /><span className="relative w-2.5 h-2.5 rounded-full" style={{ background: t.dot }} /></span>
