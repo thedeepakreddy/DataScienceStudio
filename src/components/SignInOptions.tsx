@@ -21,6 +21,9 @@ const GoogleG = () => (
   </svg>
 );
 
+/** Google sign-in is paused while the studio moves to a web address Google accepts. Set to false to bring it back. */
+export const GOOGLE_PAUSED = true;
+
 /** Every way to sign in that this studio offers. Says nothing when none is set up. */
 export default function SignInOptions({ session, wide = false, returnTo }: { session: SessionInfo | null; wide?: boolean; /** Where to come back to (default: this page). */ returnTo?: string }) {
   const target = returnTo ?? here();
@@ -48,10 +51,13 @@ export default function SignInOptions({ session, wide = false, returnTo }: { ses
   return (
     <div className={`space-y-2 ${wide ? '' : 'pt-1'}`} data-agent="area-sign-in">
       <div className={wide ? 'space-y-2' : 'flex flex-wrap gap-2'}>
-        {offers?.google && <a href={`/api/auth/google/login?${back()}`} className={btn}><GoogleG /> Continue with Google</a>}
-        {offers?.github && <a href={`/api/auth/github/login?${back()}`} className={btn}><Github className="w-4 h-4" /> Continue with GitHub</a>}
+        {offers?.github && <a href={`/api/auth/github/login?${back()}`} className={`btn ${wide ? 'w-full' : 'btn-sm'} bg-label text-canvas hover:opacity-90 justify-center`} data-agent="sign-in-github"><Github className="w-4 h-4" /> Continue with GitHub</a>}
+        {offers?.google && (GOOGLE_PAUSED
+          ? <span aria-disabled="true" title="Currently unavailable" className={`${btn} opacity-45 cursor-not-allowed pointer-events-none`}><GoogleG /> Continue with Google</span>
+          : <a href={`/api/auth/google/login?${back()}`} className={btn}><GoogleG /> Continue with Google</a>)}
         {session.sso && <a href={`/api/auth/login?${back()}`} className={btn}><LogIn className="w-4 h-4" /> Sign in with {session.sso.provider}</a>}
       </div>
+      {offers?.google && GOOGLE_PAUSED && <p className="text-xs text-label-3">Google sign-in is currently unavailable. We’re fixing it; please use GitHub for now.</p>}
       {offers?.email && (state.kind === 'sent'
         ? <p role="status" className="text-xs text-green leading-relaxed">We sent a sign-in link to {state.to}. Open it on this device within 15 minutes (check spam too).</p>
         : (

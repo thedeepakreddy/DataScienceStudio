@@ -14,6 +14,7 @@ import {
 } from './OwnerDashboard';
 import { Backdrop, Btn, C, FONT, Glass } from './ui';
 import { fixPrompt } from './fixPrompt';
+import { GOOGLE_PAUSED } from '../components/SignInOptions';
 import type { Flag, Issue, LogRow, Overview, Service, Suspension, UserDetail, UserRow } from './types';
 
 const REFRESH_MS = 15_000;
@@ -74,8 +75,8 @@ function NotOwner({ me }: { me: Me | null }) {
           {signedIn ? `You're signed in as ${me?.user?.email ?? 'someone'}, which isn't one of this studio's owners.` : 'Sign in with your owner email to open the owner dashboard.'}
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-2">
-          {!signedIn && me?.signIn?.google && <Btn kind="primary" onClick={() => { window.location.href = '/api/auth/google/login?returnTo=/owner'; }}>Continue with Google</Btn>}
-          {!signedIn && me?.signIn?.github && <Btn onClick={() => { window.location.href = '/api/auth/github/login?returnTo=/owner'; }}>Continue with GitHub</Btn>}
+          {!signedIn && me?.signIn?.github && <Btn kind="primary" onClick={() => { window.location.href = '/api/auth/github/login?returnTo=/owner'; }}>Continue with GitHub</Btn>}
+          {!signedIn && me?.signIn?.google && !GOOGLE_PAUSED && <Btn onClick={() => { window.location.href = '/api/auth/google/login?returnTo=/owner'; }}>Continue with Google</Btn>}
           <Btn kind={signedIn ? 'primary' : 'plain'} onClick={() => { window.location.href = '/'; }}>Back to the studio</Btn>
         </div>
       </Glass>
