@@ -6,7 +6,7 @@
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
 import { AVATARS, avatarUrl, setAvatar, useAvatar } from '../utils/avatar';
-import { AlertTriangle, CheckCircle2, ChevronRight, Gauge, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, ChevronRight, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
 import { github, type GitHubStatus } from '../github/client';
@@ -142,7 +142,6 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
               )}
               <div className="flex flex-wrap gap-2">
                 <button type="button" className="btn btn-sm btn-secondary" onClick={signOut}><LogOut className="w-4 h-4" /> Sign out</button>
-                {session.owner && <a href="/owner" className="btn btn-sm bg-label text-canvas hover:opacity-90" data-agent="account-owner-dashboard"><Gauge className="w-4 h-4" /> Owner dashboard</a>}
               </div>
               {session.suspended && <p className="text-xs text-red">{session.suspended.scope === 'ai' ? 'AI features are turned off for this account.' : 'This account is suspended.'} Contact the studio’s owner if you think this is a mistake.</p>}
             </>
