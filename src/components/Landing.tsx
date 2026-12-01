@@ -14,9 +14,9 @@ import { BoardPanel, ChatPanel, CleanPanel, CountUp, DashboardPanel, EnginePanel
 import { CursorGlyph } from './AgentCursor';
 import type { AgentRole } from '../swarm/agents';
 import { ThinkingOrb } from 'thinking-orbs';
-import { motion } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { X } from 'lucide-react';
-import SignInOptions from './SignInOptions';
+import SignInScreen from './auth/SignInScreen';
 import type { SessionInfo } from './AccountSheet';
 import type { OrbState } from 'thinking-orbs';
 
@@ -555,23 +555,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
       style={{ background: C.bg, color: C.text, opacity: leaving ? 0 : 1, transition: 'opacity 380ms ease', fontFamily: LP_SANS, colorScheme: 'dark', fontFeatureSettings: '"ss01", "cv11"', WebkitFontSmoothing: 'antialiased' }}>
 
       {/* Try for free: sign in first, then straight into the studio. */}
-      {signingIn && (
-        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4" onKeyDown={e => { if (e.key === 'Escape') setSigningIn(false); }}>
-          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)' }} onClick={() => setSigningIn(false)} />
-          <motion.div role="dialog" aria-modal="true" aria-labelledby="lp-signin-title" initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
-            transition={{ duration: 0.3, ease: [0.28, 0.11, 0.32, 1] }} data-agent="landing-sign-in"
-            className="relative w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-raised text-label shadow-xl p-7 space-y-4" style={{ fontFamily: 'inherit' }}>
-            <button type="button" onClick={() => setSigningIn(false)} aria-label="Close" className="absolute right-4 top-4 w-8 h-8 rounded-full bg-fill flex items-center justify-center text-label-2"><X className="w-4 h-4" /></button>
-            <AppIcon size={48} />
-            <div className="space-y-1.5 pr-6">
-              <h2 id="lp-signin-title" className="text-xl font-semibold tracking-tight">Sign in to start</h2>
-              <p className="text-sm text-label-2 leading-relaxed">Free. Your work is kept in your own private workspace and follows you to any device.</p>
-            </div>
-            <SignInOptions session={session ?? null} wide returnTo="/?studio=1" />
-            <p className="text-xs text-label-3">By continuing you agree to the <a href="/terms.html" className="text-blue hover:underline">terms</a> and the <a href="/privacy.html" className="text-blue hover:underline">privacy policy</a>.</p>
-          </motion.div>
-        </div>
-      )}
+      <AnimatePresence>{signingIn && <SignInScreen key="signin" session={session ?? null} returnTo="/?studio=1" onClose={() => setSigningIn(false)} />}</AnimatePresence>
 
       {/* The 3D data field behind everything, and the agents' cursors above it. */}
       <canvas ref={canvas} aria-hidden="true" className="fixed inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0 }} />

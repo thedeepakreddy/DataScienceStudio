@@ -181,7 +181,7 @@ Some things stay yours alone: **Keep mine** (replacing a teammate's newer versio
 
 ## The front page
 
-The app opens on a dark front page (there is no separate loading screen or welcome any more). **Try for free** (top right, and throughout the page) asks people to sign in first (Google, GitHub or an email link, whichever the studio offers) and then opens the studio; people already signed in see **Open Studio** instead. Without any sign-in set up (for example when running it locally), it opens the studio straight away. Everything on it is real:
+The app opens on a dark front page (there is no separate loading screen or welcome any more). **Try for free** (top right, and throughout the page) asks people to sign in first (Google, GitHub or an email link, whichever the studio offers) and then opens the studio; people already signed in see **Open Studio** instead. The sign-in card shows the studio's six characters on the left: their eyes follow the pointer and the letters as you type your email, they close their eyes while you're signed in, look sad on a mistake, and dance with confetti when it works. Signing in and creating an account switch without leaving the page. Without any sign-in set up (for example when running it locally), it opens the studio straight away. Everything on it is real:
 - **The intro, in particles:** the screen opens on scattered stars that spiral into a black hole at the centre while the core pulses hotter and the camera trembles. It detonates in a shockwave, the particles write **Data Science Studio** in the brand face (stacked in three lines on a portrait phone, so the whole name fits the screen) and hold it, then flow softly into the data globe while the page's headline rises over them. Any key, scroll or **Skip intro** ends it at once.
 - **Physics you can play with** (three.js on the GPU): up to 65,000 particles simulated in shaders, with springs, curl-noise flow, momentum and bloom. Scrolling throws the field with inertia and whips up turbulence. The pointer leaves a vortex wake. **Click** anywhere for a shockwave. **Hold** to open a black hole with a swirling accretion disc, and **release** to make it explode with the energy you held. Devices without a real GPU get a lighter version (fewer particles, no bloom), and browsers without float textures get the simpler CPU field.
 - **Panels and the field as one:** each panel on screen calls a stream of particles out of the field to run around its border and follow it as you scroll. Its edge lights up as the stream arrives, it tilts towards the pointer and catches a sheen of light, and a panel arriving fast sends a small shockwave through the field.
@@ -210,6 +210,8 @@ The app opens on a dark front page (there is no separate loading screen or welco
 - **The seven steps**, the agents and links to the source.
 
 ## The seven steps
+
+Switching steps animates: the new page slides in from the side it comes from (forward from the right, back from the left), and the highlight in the step bar slides to the new step. People who ask their system for reduced motion get a simple fade.
 
 ### 1. Import
 The page puts the most-used actions first: add a file, try a sample, set a goal, then other sources.

@@ -53,7 +53,7 @@ import HistorySheet from './components/HistorySheet';
 import JobsButton from './components/JobsButton';
 import ExperimentsPanel from './components/ExperimentsPanel';
 import ModelStage from './components/model/ModelStage';
-import StageKeep from './components/StageKeep';
+import StageKeep, { stageDirection } from './components/StageKeep';
 import PinnedResults from './components/pins/PinnedResults';
 import { PinTargetContext } from './components/pins/PinButton';
 import { StudioDataContext } from './components/engine/UseEngineDataset';
@@ -910,26 +910,29 @@ export default function App() {
                   disabled={isLocked}
                   aria-current={isSelected ? 'step' : undefined}
                   title={isLocked ? 'Import a dataset first' : stage.title}
-                  className={`flex items-center gap-2 h-8 pl-2 pr-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap ${
+                  className={`relative flex items-center gap-2 h-8 pl-2 pr-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap ${
                     isSelected
-                      ? 'bg-raised text-label shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong'
+                      ? 'text-label'
                       : isLocked
                       ? 'text-label-3 opacity-60'
                       : 'text-label-2 hover:text-label'
                   }`}
                 >
+                  {/* The highlight slides from step to step. */}
+                  {isSelected && <motion.span layoutId="stage-pill" aria-hidden="true" transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                    className="absolute inset-0 rounded-[8px] bg-raised shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong" />}
                   <span
-                    className={`flex items-center justify-center w-[18px] h-[18px] rounded-full text-[11px] font-semibold tabular-nums ${
+                    className={`relative flex items-center justify-center w-[18px] h-[18px] rounded-full text-[11px] font-semibold tabular-nums ${
                       isDone
                         ? 'bg-green text-white'
                         : isSelected
-                        ? 'bg-blue text-white'
+                        ? 'bg-label text-canvas'
                         : 'bg-fill-strong text-label-2'
                     }`}
                   >
                     {isDone ? <Check className="w-3 h-3" strokeWidth={3} /> : idx + 1}
                   </span>
-                  {stage.label}
+                  <span className="relative">{stage.label}</span>
                 </button>
               );
             })}
@@ -1073,17 +1076,17 @@ export default function App() {
           </div>
         )}
 
-        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'}><JupyterNotebookView dataset={activeDataset} active={notebook === 'jupyter'} /></div>}
-        {notebooksVisited.sql && <div hidden={notebook !== 'sql'}><NotebookView dataset={activeDataset} active={notebook === 'sql'} /></div>}
+        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'} className={notebook === 'jupyter' ? 'stage-title-in' : undefined}><JupyterNotebookView dataset={activeDataset} active={notebook === 'jupyter'} /></div>}
+        {notebooksVisited.sql && <div hidden={notebook !== 'sql'} className={notebook === 'sql' ? 'stage-title-in' : undefined}><NotebookView dataset={activeDataset} active={notebook === 'sql'} /></div>}
 
         <div hidden={!!notebook}>
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.28, 0.11, 0.32, 1] }}
+            initial={{ opacity: 0, x: stageDirection(activeTab) * 28, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, x: stageDirection(activeTab) * -16, filter: 'blur(4px)', transition: { duration: 0.12 } }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           >
             <StageHeader activeTab={activeTab} action={activeTab === 'ingest' && activeDataset && !notebook
               ? <RemoveDatasetButton filename={activeDataset.filename} onRemove={handleClearSavedWork} /> : undefined} />
