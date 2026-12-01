@@ -19,6 +19,13 @@
  *   AUTH_REQUIRED=1       Only signed-in people may use the studio (enterprise deployments).
  *   OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET   Turn single sign-on on.
  *   OIDC_PROVIDER_NAME    Shown on the button ("Google", "Microsoft", "Okta"…).
+ *   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET   "Continue with Google" (an OAuth client of type Web application).
+ *   GITHUB_APP_CLIENT_ID, GITHUB_APP_CLIENT_SECRET, GITHUB_APP_SLUG
+ *                         "Continue with GitHub" and the GitHub connector: one GitHub App (see github.ts).
+ *   RESEND_API_KEY, EMAIL_FROM   "Email me a sign-in link" (sent with Resend; see emailSignIn.ts).
+ *
+ * Google, GitHub and email links sign in the same person to the same workspace when they share
+ * a verified email address. People signed in with OIDC_* keep the workspace of that account.
  *   PUBLIC_URL            The studio's public address, for the sign-in callback.
  *   AUTH_ALLOWED_DOMAINS  Comma-separated email domains allowed to sign in (empty = any).
  *   WORKSPACE_MODE        "user" (default: each person their own) or "org" (everyone with the
@@ -38,16 +45,25 @@ export type Session = {
   iss?: string;
   email?: string;
   name?: string;
+  /** How they signed in. Missing on sessions from before there was a choice (single sign-on). */
+  provider?: Provider;
+  /** The account their workspace belongs to: `email:<address>` for a verified email, else issuer and subject. */
+  acct?: string;
   /** Unix seconds. */
   iat: number;
   exp: number;
 };
+
+export type Provider = 'oidc' | 'google' | 'github' | 'email';
 
 export type AuthConfig = {
   secret: string;
   secretIsEphemeral: boolean;
   authRequired: boolean;
   oidc: null | { issuer: string; clientId: string; clientSecret: string; providerName: string };
+  google: null | { clientId: string; clientSecret: string };
+  github: null | { clientId: string; clientSecret: string; slug: string };
+  email: null | { resendKey: string; from: string };
   publicUrl: string | null;
   allowedDomains: string[];
   workspaceMode: 'user' | 'org';
@@ -71,6 +87,12 @@ export function authConfigFromEnv(env: NodeJS.ProcessEnv = process.env): AuthCon
     oidc: issuer && clientId && clientSecret
       ? { issuer, clientId, clientSecret, providerName: (env.OIDC_PROVIDER_NAME || '').trim() || 'your work account' }
       : null,
+    google: env.GOOGLE_CLIENT_ID?.trim() && env.GOOGLE_CLIENT_SECRET?.trim()
+      ? { clientId: env.GOOGLE_CLIENT_ID.trim(), clientSecret: env.GOOGLE_CLIENT_SECRET.trim() } : null,
+    github: env.GITHUB_APP_CLIENT_ID?.trim() && env.GITHUB_APP_CLIENT_SECRET?.trim()
+      ? { clientId: env.GITHUB_APP_CLIENT_ID.trim(), clientSecret: env.GITHUB_APP_CLIENT_SECRET.trim(), slug: (env.GITHUB_APP_SLUG || '').trim() } : null,
+    email: env.RESEND_API_KEY?.trim() && env.EMAIL_FROM?.trim()
+      ? { resendKey: env.RESEND_API_KEY.trim(), from: env.EMAIL_FROM.trim() } : null,
     publicUrl: (env.PUBLIC_URL || '').trim().replace(/\/+$/, '') || null,
     allowedDomains: (env.AUTH_ALLOWED_DOMAINS || '').split(',').map(d => d.trim().toLowerCase().replace(/^@/, '')).filter(Boolean),
     workspaceMode: env.WORKSPACE_MODE === 'org' ? 'org' : 'user',
@@ -111,18 +133,41 @@ export function parseCookies(header: string | undefined): Record<string, string>
   return out;
 }
 
-function cookie(cfg: AuthConfig, name: string, value: string, maxAgeS: number): string {
+export function cookie(cfg: AuthConfig, name: string, value: string, maxAgeS: number): string {
   return [`${name}=${encodeURIComponent(value)}`, 'Path=/', 'HttpOnly', 'SameSite=Lax', `Max-Age=${Math.max(0, Math.floor(maxAgeS))}`,
     ...(cfg.secureCookies ? ['Secure'] : [])].join('; ');
 }
 
-function appendCookie(res: Response, value: string) {
+export function appendCookie(res: Response, value: string) {
   const prev = res.getHeader('Set-Cookie');
   res.setHeader('Set-Cookie', [...(Array.isArray(prev) ? prev : prev ? [String(prev)] : []), value]);
 }
 
 // ------------------------------------------------------------------ sessions and workspaces
-const now = () => Math.floor(Date.now() / 1000);
+export const now = () => Math.floor(Date.now() / 1000);
+
+/** A secret for one purpose (email links, GitHub tokens…), so a value made for one is never accepted as another. */
+export const purposeSecret = (cfg: AuthConfig, purpose: string) => createHmac('sha256', cfg.secret).update(`purpose:${purpose}`).digest('hex');
+
+/** Why an email may not sign in here, or null when it may. */
+export function emailProblem(cfg: AuthConfig, email: string | undefined): string | null {
+  if (cfg.allowedDomains.length && !cfg.allowedDomains.includes(emailDomain(email) ?? '')) return 'domain_not_allowed';
+  if (cfg.workspaceMode === 'org' && !email) return 'email_required';
+  return null;
+}
+
+/** A signed-in session. A verified email decides the workspace, whichever way the person signed in. */
+export function userSession(cfg: AuthConfig, who: { provider: Provider; iss: string; sub: string; email?: string; emailVerified: boolean; name?: string }): Session {
+  const t = now();
+  const email = who.email?.toLowerCase();
+  return {
+    sid: randomBytes(18).toString('base64url'), kind: 'user', provider: who.provider, iss: who.iss, sub: who.sub, email,
+        name: who.name?.slice(0, 120),
+    // Single sign-on keeps the workspace it always had (by account); the others share one per verified email.
+    acct: who.provider !== 'oidc' && email && who.emailVerified ? `email:${email}` : `${who.iss}|${who.sub}`,
+    iat: t, exp: t + cfg.sessionDays * 86400,
+  };
+}
 
 export function newAnonSession(): Session {
   const t = now();
@@ -156,7 +201,7 @@ export function workspaceId(cfg: AuthConfig, s: Session): string {
     const domain = emailDomain(s.email);
     if (domain) return `org-${digest(cfg, `org:${domain}`)}`;
   }
-  return `u-${digest(cfg, `user:${s.iss}|${s.sub}`)}`;
+  return `u-${digest(cfg, `user:${s.acct ?? `${s.iss}|${s.sub}`}`)}`;
 }
 
 declare module 'express-serve-static-core' {
@@ -167,7 +212,7 @@ declare module 'express-serve-static-core' {
 }
 
 /** Paths that work without signing in, even when AUTH_REQUIRED=1. */
-const PUBLIC_API = [/^\/api\/auth\//, /^\/api\/ai\/status$/, /^\/api\/ml-service\/status$/];
+const PUBLIC_API = [/^\/api\/auth\//, /^\/api\/github\/callback$/, /^\/api\/ai\/status$/, /^\/api\/ml-service\/status$/];
 
 /**
  * Gives every request a session (creating an anonymous one when needed) and its workspace.
@@ -212,14 +257,27 @@ type Flow = { state: string; nonce: string; verifier: string; returnTo: string; 
 
 export type OidcDeps = { fetch: typeof fetch; jwks?: (uri: string) => JWTVerifyGetKey };
 
+type OidcProvider = { id: 'oidc' | 'google'; issuer: string; clientId: string; clientSecret: string; callbackPath: string };
+
+/** Single sign-on with the provider in OIDC_* (the callback is /api/auth/callback). */
 export function createOidc(cfg: AuthConfig, deps: OidcDeps = { fetch }) {
+  return createOidcClient(cfg, cfg.oidc ? { id: 'oidc', ...cfg.oidc, callbackPath: '/api/auth/callback' } : null, deps);
+}
+
+/** "Continue with Google": Google is an OpenID Connect provider too (callback /api/auth/google/callback). */
+export function createGoogle(cfg: AuthConfig, deps: OidcDeps = { fetch }) {
+  return createOidcClient(cfg, cfg.google
+    ? { id: 'google', issuer: 'https://accounts.google.com', ...cfg.google, callbackPath: '/api/auth/google/callback' } : null, deps);
+}
+
+function createOidcClient(cfg: AuthConfig, provider: OidcProvider | null, deps: OidcDeps) {
   let discovery: { at: number; doc: Discovery } | null = null;
   let jwks: { uri: string; get: JWTVerifyGetKey } | null = null;
 
   async function discover(): Promise<Discovery> {
-    if (!cfg.oidc) throw new Error('Single sign-on is not configured.');
+    if (!provider) throw new Error('This sign-in is not configured.');
     if (discovery && Date.now() - discovery.at < 3600_000) return discovery.doc;
-    const r = await deps.fetch(`${cfg.oidc.issuer}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(10_000) });
+    const r = await deps.fetch(`${provider.issuer}/.well-known/openid-configuration`, { signal: AbortSignal.timeout(10_000) });
     if (!r.ok) throw new Error(`The sign-in provider's discovery document answered ${r.status}.`);
     const doc = await r.json() as Discovery;
     if (!doc.authorization_endpoint || !doc.token_endpoint || !doc.jwks_uri) throw new Error('The sign-in provider is missing required endpoints.');
@@ -234,12 +292,12 @@ export function createOidc(cfg: AuthConfig, deps: OidcDeps = { fetch }) {
 
   function callbackUrl(req: Request): string {
     const base = cfg.publicUrl ?? `${req.protocol}://${req.get('host')}`;
-    return `${base}/api/auth/callback`;
+    return `${base}${provider!.callbackPath}`;
   }
 
   /** GET /api/auth/login → the provider's sign-in page. */
   async function login(req: Request, res: Response) {
-    if (!cfg.oidc) return res.status(404).json({ error: 'Single sign-on is not configured on this studio.' });
+    if (!provider) return res.status(404).json({ error: 'This sign-in is not configured on this studio.' });
     try {
       const doc = await discover();
       const returnTo = typeof req.query.returnTo === 'string' && req.query.returnTo.startsWith('/') && !req.query.returnTo.startsWith('//')
@@ -249,7 +307,7 @@ export function createOidc(cfg: AuthConfig, deps: OidcDeps = { fetch }) {
       appendCookie(res, cookie(cfg, FLOW_COOKIE, sign(cfg.secret, flow), 600));
       const url = new URL(doc.authorization_endpoint);
       url.search = new URLSearchParams({
-        response_type: 'code', client_id: cfg.oidc.clientId, redirect_uri: callbackUrl(req), scope: 'openid email profile',
+        response_type: 'code', client_id: provider.clientId, redirect_uri: callbackUrl(req), scope: 'openid email profile',
         state: flow.state, nonce: flow.nonce, code_challenge: b64(createHash('sha256').update(flow.verifier).digest()), code_challenge_method: 'S256',
       }).toString();
       return res.redirect(302, url.toString());
@@ -261,7 +319,7 @@ export function createOidc(cfg: AuthConfig, deps: OidcDeps = { fetch }) {
 
   /** Checks the provider's answer; returns the signed-in session, or a reason it was refused. */
   async function complete(req: Request): Promise<{ session: Session; returnTo: string } | { error: string }> {
-    if (!cfg.oidc) return { error: 'not_configured' };
+    if (!provider) return { error: 'not_configured' };
     const flow = unsign<Flow>(cfg.secret, parseCookies(req.headers.cookie)[FLOW_COOKIE]);
     const { code, state, error } = req.query as Record<string, string | undefined>;
     if (error) return { error: 'provider_refused' };
@@ -269,8 +327,8 @@ export function createOidc(cfg: AuthConfig, deps: OidcDeps = { fetch }) {
     const doc = await discover();
     const tokenRes = await deps.fetch(doc.token_endpoint, {
       method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' },
-      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: callbackUrl(req), client_id: cfg.oidc.clientId,
-        client_secret: cfg.oidc.clientSecret, code_verifier: flow.verifier }).toString(),
+      body: new URLSearchParams({ grant_type: 'authorization_code', code, redirect_uri: callbackUrl(req), client_id: provider.clientId,
+        client_secret: provider.clientSecret, code_verifier: flow.verifier }).toString(),
       signal: AbortSignal.timeout(15_000),
     });
     if (!tokenRes.ok) return { error: 'token_exchange_failed' };
@@ -278,20 +336,19 @@ export function createOidc(cfg: AuthConfig, deps: OidcDeps = { fetch }) {
     if (!tokens.id_token) return { error: 'no_id_token' };
     let claims: Record<string, unknown>;
     try {
-      ({ payload: claims } = await jwtVerify(tokens.id_token, keys(doc.jwks_uri), { issuer: doc.issuer || cfg.oidc.issuer, audience: cfg.oidc.clientId }));
+      ({ payload: claims } = await jwtVerify(tokens.id_token, keys(doc.jwks_uri), { issuer: doc.issuer || provider.issuer, audience: provider.clientId }));
     } catch {
       return { error: 'bad_token' };
     }
     if (claims.nonce !== flow.nonce) return { error: 'bad_token' };
     const email = typeof claims.email === 'string' ? claims.email.toLowerCase() : undefined;
     if (claims.email_verified === false) return { error: 'email_unverified' };
-    if (cfg.allowedDomains.length && !cfg.allowedDomains.includes(emailDomain(email) ?? '')) return { error: 'domain_not_allowed' };
-    if (cfg.workspaceMode === 'org' && !email) return { error: 'email_required' };
-    const t = now();
+    const problem = emailProblem(cfg, email);
+    if (problem) return { error: problem };
     return {
       returnTo: flow.returnTo,
-      session: { sid: randomBytes(18).toString('base64url'), kind: 'user', sub: String(claims.sub), iss: String(claims.iss), email,
-        name: typeof claims.name === 'string' ? claims.name.slice(0, 120) : undefined, iat: t, exp: t + cfg.sessionDays * 86400 },
+      session: userSession(cfg, { provider: provider.id, iss: String(claims.iss), sub: String(claims.sub), email,
+        emailVerified: claims.email_verified === true, name: typeof claims.name === 'string' ? claims.name : undefined }),
     };
   }
 
@@ -317,10 +374,12 @@ export function describeSession(cfg: AuthConfig, req: Request) {
   const s = req.session;
   return {
     signedIn: s?.kind === 'user',
-    user: s?.kind === 'user' ? { email: s.email ?? null, name: s.name ?? null } : null,
+    user: s?.kind === 'user' ? { email: s.email ?? null, name: s.name ?? null, provider: s.provider ?? 'oidc' } : null,
     workspace: s ? (s.kind === 'anon' ? 'browser' : cfg.workspaceMode === 'org' && emailDomain(s.email) ? 'organisation' : 'personal') : null,
     organisation: s?.kind === 'user' && cfg.workspaceMode === 'org' ? emailDomain(s.email) : null,
     authRequired: cfg.authRequired,
     sso: cfg.oidc ? { provider: cfg.oidc.providerName } : null,
+    /** The other ways to sign in that this studio offers. */
+    signIn: { google: !!cfg.google, github: !!cfg.github, email: !!cfg.email },
   };
 }

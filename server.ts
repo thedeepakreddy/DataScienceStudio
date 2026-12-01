@@ -18,8 +18,10 @@ import { GoogleGenAI, Type, FunctionCallingConfigMode } from '@google/genai';
 import { FALLBACK_GEMINI_MODELS, findFreeModels, rankGeminiModels, withFallback, type ListedModel, type ProbeOutcome } from './geminiModels';
 import { compactJson } from './promptUtils';
 import { arcConfigFromEnv, arcGenerateContent, arcSetup, arcUserUrl, describeArcFailure, describeVisitorArcFailure, isArcKey } from './arcClient';
-import { authConfigFromEnv, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
+import { authConfigFromEnv, createGoogle, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
 import { rateLimitMiddleware, securityHeaders } from './security';
+import { createEmailSignIn } from './emailSignIn';
+import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
 
 const app = express();
@@ -36,8 +38,11 @@ if (AUTH.secretIsEphemeral) {
   console.warn('[auth] SESSION_SECRET is not set (or shorter than 32 characters): sessions and anonymous workspaces reset when the server restarts.'
     + (process.env.NODE_ENV === 'production' ? ' Set it in production.' : ''));
 }
-if (AUTH.authRequired && !AUTH.oidc) console.warn('[auth] AUTH_REQUIRED=1 but single sign-on (OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_CLIENT_SECRET) is not configured: no one can sign in.');
+if (AUTH.authRequired && !AUTH.oidc && !AUTH.google && !AUTH.github && !AUTH.email) console.warn('[auth] AUTH_REQUIRED=1 but no way to sign in is configured (OIDC_*, GOOGLE_*, GITHUB_APP_* or RESEND_API_KEY + EMAIL_FROM): no one can sign in.');
 const oidc = createOidc(AUTH);
+const google = createGoogle(AUTH);
+const emailSignIn = createEmailSignIn(AUTH);
+const github = createGitHub(AUTH);
 app.disable('x-powered-by');
 // Compressed responses: the app's scripts and the in-browser SQL engine (DuckDB, ~33 MB) download several times smaller.
 app.use(compression());
@@ -54,12 +59,33 @@ app.get('/api/auth/me', (req, res) => {
 });
 app.get('/api/auth/login', (req, res) => { void oidc.login(req, res); });
 app.get('/api/auth/callback', (req, res) => { void oidc.callback(req, res); });
+// Continue with Google / GitHub, and email sign-in links (auth.ts, github.ts, emailSignIn.ts).
+app.get('/api/auth/google/login', (req, res) => { void google.login(req, res); });
+app.get('/api/auth/google/callback', (req, res) => { void google.callback(req, res); });
+app.get('/api/auth/github/login', github.signIn);
+app.post('/api/auth/email/start', (req, res) => { void emailSignIn.start(req, res); });
+app.get('/api/auth/email/verify', emailSignIn.confirmPage);
+app.post('/api/auth/email/verify', express.urlencoded({ extended: false, limit: '8kb' }), emailSignIn.verify);
 app.post('/api/auth/logout', (req, res) => {
   // A fresh anonymous session: the signed-in workspace stays on the engine for the next sign-in.
   const s = newAnonSession();
   writeSession(AUTH, res, s);
+  github.forget(res);
   res.json({ signedIn: false });
 });
+
+// --- GITHUB CONNECTOR ---
+// Repos the person chose for the studio's GitHub App: data files in, notebooks, code and
+// reports out. Every call uses their own token, kept encrypted in their browser (github.ts).
+app.get('/api/github/connect', github.connect);
+app.get('/api/github/callback', (req, res) => { void github.callback(req, res); });
+app.post('/api/github/disconnect', github.disconnect);
+app.get('/api/github/status', github.status);
+app.get('/api/github/repos', github.repos);
+app.get('/api/github/branches', github.branches);
+app.get('/api/github/contents', github.contents);
+app.get('/api/github/file', github.file);
+app.post('/api/github/commit', github.commit);
 
 // --- VISITOR-SUPPLIED GEMINI KEY (optional) ---
 // Visitors can add their own Gemini API key in the app. It is kept in their
