@@ -349,7 +349,9 @@ Every change to your data is recorded in one shared place on the engine, so the 
 
 Connect GitHub (**Account → Connect GitHub**, or sign in with GitHub) and work with your repositories without leaving the studio:
 
-- **Open data from a repository.** On the Import step, **Open from GitHub**: choose a repository, a branch and a CSV, Excel, JSON or Parquet file (up to 100 MB). It is read exactly as a file from your computer.
+- **Connecting and choosing repositories stay in one place.** Both open a small GitHub window; when you finish there it closes by itself and the list of repositories updates, so the dialog you were in stays open.
+
+- **Open data from a repository.** On the Import step, **Open from GitHub**: choose a repository, a branch and a CSV, Excel, JSON or Parquet file (up to 100 MB, also files kept with Git LFS). It is read exactly as a file from your computer.
 - **Notebooks in and out.** In the Jupyter and SQL notebooks, the **GitHub** button opens a `.ipynb` from a repository, or saves the notebook to one.
 - **The report, its code and its data.** On the Report step, **GitHub** saves the report (PDF, HTML, Markdown), its code and notebook (pandas code, a Jupyter notebook, the steps, lineage, analyses, model card) and, if you tick it, the data (CSV) as a folder in a repository: the same files as the reproducibility package.
 - **A commit or a pull request.** Every save is one commit on the branch you choose, or a new branch with a pull request. Read-only repositories say so, and a branch that changed on GitHub while you saved is never overwritten.

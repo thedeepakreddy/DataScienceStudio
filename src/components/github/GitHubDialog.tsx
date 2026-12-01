@@ -8,6 +8,7 @@ import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
 import { ChevronRight, ExternalLink, File as FileIcon, Folder, GitBranch, GitPullRequest, Github, Lock } from 'lucide-react';
 import Orb from '../Orb';
+import { onGitHubReturn, openGitHubWindow } from '../../github/popup';
 import { github, slug, type GitHubFile, type GitHubItem, type GitHubRepo, type GitHubSaved, type GitHubStatus } from '../../github/client';
 
 const LAST = 'studio.github.last';
@@ -57,20 +58,26 @@ export default function GitHubDialog(props: (OpenProps | SaveProps) & { onClose:
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  useEffect(() => {
+  const [reloading, setReloading] = useState(false);
+  const load = React.useCallback(() => {
+    setReloading(true);
     github.status().then(async s => {
       setStatus(s);
       if (!s.connected) return;
       const r = await github.repos();
       setRepos(r.repos);
+      setError(null);
       const last = readLast();
-      // The last one used; when saving, one you can write to.
+      // Keep the one chosen; else the last one used; when saving, one you can write to.
       const usable = props.mode === 'save' ? r.repos.filter(x => x.canWrite) : r.repos;
-      const pick = usable.find(x => x.fullName === last.repo) ?? usable[0] ?? r.repos[0];
-      if (pick) setRepo(pick.fullName);
-    }).catch(e => setError((e as Error).message));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+      setRepo(cur => (cur && r.repos.some(x => x.fullName === cur) ? cur : (usable.find(x => x.fullName === last.repo) ?? usable[0] ?? r.repos[0])?.fullName ?? ''));
+    }).catch(e => setError((e as Error).message)).finally(() => setReloading(false));
+  }, [props.mode]);
+  useEffect(() => { load(); }, [load]);
+  // Connecting or choosing repositories happens in a GitHub window: when it finishes (or you come
+  // back to this tab), the list updates by itself.
+  useEffect(() => onGitHubReturn(() => load()), [load]);
+  const chooseRepos = () => { if (status?.installUrl) openGitHubWindow(status.installUrl); };
 
   useEffect(() => {
     if (!repo) return;
@@ -109,11 +116,15 @@ export default function GitHubDialog(props: (OpenProps | SaveProps) & { onClose:
           <div className="mt-5 space-y-4">
             <p className="text-xs text-label-2">
               Connected as <span className="font-medium text-label">@{status.login}</span>.
-              {status.installUrl && <> Not seeing a repository? <a className="text-blue hover:underline" href={status.installUrl} target="_blank" rel="noreferrer">Choose repositories</a>.</>}
+              {status.installUrl && <> Not seeing a repository? <button type="button" className="text-blue hover:underline" onClick={chooseRepos} data-agent="github-choose-repos">Choose repositories</button>.</>}
+              {reloading && repos && <span className="ml-2 inline-flex items-center gap-1 align-middle"><Orb state="connecting" label="Updating" /> Updating…</span>}
             </p>
             {repos && !repos.length ? (
-              <p className="text-sm text-label-2">The studio’s GitHub App can’t use any of your repositories yet.
-                {status.installUrl && <> <a className="text-blue hover:underline" href={status.installUrl} target="_blank" rel="noreferrer">Choose repositories on GitHub</a>, then open this again.</>}</p>
+              <div className="rounded-2xl bg-well p-4 space-y-2.5">
+                <p className="text-sm text-label">Choose which repositories the studio may use.</p>
+                <p className="text-xs text-label-2">A GitHub window opens. Pick your repositories there and press <b>Save</b> (or <b>Install</b>); the window closes and they appear here.</p>
+                {status.installUrl && <button type="button" className="btn btn-sm bg-label text-canvas hover:opacity-90" onClick={chooseRepos} data-agent="github-choose-repos-first"><Github className="w-4 h-4" /> Choose repositories</button>}
+              </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-[1.4fr_1fr] gap-3">
                 <label className="block min-w-0">
@@ -152,7 +163,7 @@ export function ConnectGitHub({ compact = false }: { compact?: boolean }) {
       <p className="text-xs text-label-2 leading-relaxed">
         Open data files and notebooks from your repositories, and save notebooks, code and reports to them. You choose which repositories the studio may use, and can remove it on GitHub at any time.
       </p>
-      <a href={github.connectUrl()} className="btn btn-sm bg-label text-canvas hover:opacity-90" data-agent="github-connect"><Github className="w-4 h-4" /> Connect GitHub</a>
+      <button type="button" onClick={() => openGitHubWindow(github.connectUrl('/'))} className="btn btn-sm bg-label text-canvas hover:opacity-90" data-agent="github-connect"><Github className="w-4 h-4" /> Connect GitHub</button>
     </div>
   );
 }

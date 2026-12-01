@@ -93,6 +93,8 @@ export function createGitHub(cfg: AuthConfig, deps: GitHubDeps = { fetch }) {
   const installUrl = app?.slug ? `${app.web}/apps/${app.slug}/installations/new` : null;
   const API = app?.api ?? 'https://api.github.com';
   const WEB = app?.web ?? 'https://github.com';
+  // Git LFS files (github.com only; GitHub Enterprise Server serves LFS from its own host).
+  const MEDIA = WEB === 'https://github.com' ? 'https://media.githubusercontent.com/media' : `${WEB}/media`;
 
   const saveToken = (res: Response, t: GhToken) => appendCookie(res, cookie(cfg, GH_COOKIE, sealToken(cfg, t), cfg.sessionDays * 86400));
   const forget = (res: Response) => appendCookie(res, cookie(cfg, GH_COOKIE, '', 0));
@@ -265,7 +267,17 @@ export function createGitHub(cfg: AuthConfig, deps: GitHubDeps = { fetch }) {
     if (!r.ok) { await api(t.at, `/repos/${repo}/contents/${encPath(path)}`); throw new GitHubError(`GitHub answered ${r.status}.`); }
     const size = Number(r.headers.get('content-length') || 0);
     if (size > MAX_FILE_BYTES) throw new GitHubError('That file is larger than 100 MB, which GitHub can’t serve.', 413, 'github_too_large');
-    const buf = Buffer.from(await r.arrayBuffer());
+    let buf = Buffer.from(await r.arrayBuffer());
+    // Large data files are often kept with Git LFS: GitHub then sends a small pointer, and the
+    // real file comes from GitHub's media server.
+    if (buf.length < 1024 && buf.toString('utf8').startsWith('version https://git-lfs.github.com/spec/')) {
+      const branch = ref || (await api<{ default_branch: string }>(t.at, `/repos/${repo}`)).default_branch;
+      const media = await deps.fetch(`${MEDIA}/${repo}/${encodeURIComponent(branch)}/${encPath(path)}`, {
+        headers: { Authorization: `Bearer ${t.at}`, 'User-Agent': 'data-science-studio' }, signal: AbortSignal.timeout(120_000), redirect: 'follow',
+      });
+      if (!media.ok) throw new GitHubError(`That file is stored with Git LFS, and GitHub’s media server answered ${media.status}.`, 502, 'github_lfs');
+      buf = Buffer.from(await media.arrayBuffer());
+    }
     if (buf.length > MAX_FILE_BYTES) throw new GitHubError('That file is larger than 100 MB.', 413, 'github_too_large');
     res.set('Content-Type', 'application/octet-stream');
     res.set('Cache-Control', 'no-store');

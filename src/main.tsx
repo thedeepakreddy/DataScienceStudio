@@ -6,10 +6,13 @@ import './index.css';
 import { PipelineProvider } from './contexts/PipelineContext';
 import { SignInGate, describeSignInProblem, fetchSession, type SessionInfo } from './components/AccountSheet';
 import { installErrorReporting } from './utils/errorReport';
+import { finishGitHubWindow } from './github/popup';
 
 // The owner dashboard (/owner) loads on its own, only when opened.
 const OwnerApp = lazy(() => import('./owner/OwnerApp'));
 const isOwnerPage = /^\/owner\/?$/.test(window.location.pathname);
+// The small GitHub window coming back from GitHub: it tells the studio and closes.
+const isGitHubWindow = finishGitHubWindow();
 
 installErrorReporting();
 
@@ -39,6 +42,17 @@ function Root() {
   const [session, setSession] = useState<SessionInfo | null | undefined>(undefined);
   useEffect(() => { void fetchSession().then(setSession); }, []);
   const problem = describeSignInProblem(new URLSearchParams(window.location.search).get('signin'));
+  if (isGitHubWindow) {
+    const ok = new URLSearchParams(window.location.search).get('github');
+    return (
+      <div className="min-h-screen grid place-items-center bg-canvas p-6 text-center">
+        <div className="space-y-2">
+          <p className="text-lg font-semibold text-label">{ok === 'connected' || ok === 'installed' ? 'Done' : 'GitHub wasn’t connected'}</p>
+          <p className="text-sm text-label-2">You can close this window and go back to the studio.</p>
+        </div>
+      </div>
+    );
+  }
   if (isOwnerPage) {
     return <Suspense fallback={<div className="min-h-screen bg-black" />}><OwnerApp /></Suspense>;
   }

@@ -144,6 +144,8 @@ function fakeGitHub() {
     if (p === '/repos/ana/sales') return j({ default_branch: 'main' });
     if (p === '/repos/ana/sales/contents/data') return j([{ name: 'q3.csv', path: 'data/q3.csv', type: 'file', size: 12 }, { name: 'old', path: 'data/old', type: 'dir', size: 0 }]);
     if (p === '/repos/ana/sales/contents/data/q3.csv') return new Response('a,b\n1,2\n', { status: 200 });
+    if (p === '/repos/ana/sales/contents/data/big.csv') return new Response('version https://git-lfs.github.com/spec/v1\noid sha256:abc\nsize 99\n', { status: 200 });
+    if (u.href === 'https://media.githubusercontent.com/media/ana/sales/main/data/big.csv') return new Response('a,b\n3,4\n', { status: 200 });
     if (p === '/repos/ana/sales/git/ref/heads/main') return j({ object: { sha: 'base1' } });
     if (p === '/repos/ana/sales/git/commits/base1') return j({ tree: { sha: 'tree1' } });
     if (p === '/repos/ana/sales/git/blobs') return j({ sha: `blob${calls.filter(c => c.path.endsWith('/blobs')).length}` });
@@ -196,6 +198,8 @@ describe('GitHub: sign-in and the connector', () => {
     expect(d.body.items.map((x: any) => x.name)).toEqual(['old', 'q3.csv']);   // folders first
     const f = fakeRes(); await g.file(req({ cookie, session, query: { repo: 'ana/sales', path: 'data/q3.csv' } }), f as any);
     expect(String(f.sent)).toBe('a,b\n1,2\n');
+    const lfs = fakeRes(); await g.file(req({ cookie, session, query: { repo: 'ana/sales', path: 'data/big.csv' } }), lfs as any);
+    expect(String(lfs.sent)).toBe('a,b\n3,4\n');   // a Git LFS file: the real data, not the pointer
     const no = fakeRes(); await g.contents(req({ cookie, session, query: { repo: 'ana/private', path: '' } }), no as any);
     expect(no.statusCode).toBe(403);
     expect(no.body.code).toBe('github_no_access');

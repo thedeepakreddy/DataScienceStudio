@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
+import { onGitHubReturn, openGitHubWindow } from '../github/popup';
 import { AVATARS, avatarUrl, setAvatar, useAvatar } from '../utils/avatar';
 import { AlertTriangle, CheckCircle2, ChevronRight, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
@@ -81,7 +82,11 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
   const [analytics, setAnalytics] = useState(() => usageAnalyticsAllowed());
   const [gh, setGh] = useState<GitHubStatus | null>(null);
   const avatar = useAvatar();
-  useEffect(() => { github.status().then(setGh).catch(() => setGh(null)); }, []);
+  useEffect(() => {
+    const load = () => { github.status().then(setGh).catch(() => setGh(null)); };
+    load();
+    return onGitHubReturn(load);   // after connecting in the GitHub window
+  }, []);
   const disconnectGitHub = async () => { await github.disconnect().catch(() => null); setGh(g => (g ? { ...g, connected: false, login: null } : g)); };
 
   const load = () => engine.workspace.get().then(i => { setInfo(i); setInfoError(null); }).catch(e => setInfoError((e as Error).message));
@@ -181,7 +186,7 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
                 <p className="text-sm text-label">Connected as <span className="font-medium">@{gh.login}</span></p>
                 <p className="text-xs text-label-2">Open data and notebooks from your repositories, and save notebooks, code and reports to them.</p>
                 <div className="flex flex-wrap gap-2">
-                  {gh.installUrl && <a href={gh.installUrl} target="_blank" rel="noreferrer" className="btn btn-sm btn-secondary">Choose repositories</a>}
+                  {gh.installUrl && <button type="button" onClick={() => openGitHubWindow(gh.installUrl!)} className="btn btn-sm btn-secondary">Choose repositories</button>}
                   <button type="button" className="btn btn-sm btn-secondary" onClick={() => void disconnectGitHub()}>Disconnect</button>
                 </div>
               </div>
