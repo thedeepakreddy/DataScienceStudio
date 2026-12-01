@@ -23,6 +23,9 @@ import LineagePanel from './LineagePanel';
 import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 import { changedElsewhere, dependentCells } from '../../notebook/reactive';
+import { mergeCells } from '../../notebook/merge';
+import { useCollab, type Peer, peerColor } from '../../notebook/useCollab';
+import { PeerChips, PeerTag } from './Presence';
 import { jupyterPinResult, pinHeadlineFor, pinTitle } from '../../notebook/pins';
 import PinButton, { type PinInput } from '../pins/PinButton';
 import { updateNotebookPins } from '../../utils/workspaceStore';
@@ -50,7 +53,7 @@ const ssSet = (k: string, v: string | null) => { try { if (v) sessionStorage.set
  * saves a new one that the studio, the SQL Notebook and the agents see at once. Each cell
  * remembers the versions it read, and says when the data moved on since it ran.
  */
-export default function JupyterNotebookView({ dataset }: { dataset: Dataset | null }) {
+export default function JupyterNotebookView({ dataset, active = true }: { dataset: Dataset | null; active?: boolean }) {
   const [catalog, setCatalog] = useState<CatalogDataset[] | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [notebooks, setNotebooks] = useState<StoredNotebookMeta[]>([]);
@@ -71,6 +74,10 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   const [showLineage, setShowLineage] = useState(false);
   const [changes, setChanges] = useState<{ name: string; from: number | null; to?: number; cell: string | null } | null>(null);
   const dirty = useRef(false);
+  // Working together: what a merge starts from, the latest cells and the cell this person is in.
+  const baseRef = useRef<JupyterCell[]>([]);
+  const cellsRef = useRef<JupyterCell[]>([]);
+  const focusedRef = useRef<string | null>(null);
   // The kernel as of now (state updates land later), for the async run loop.
   const kernelRef = useRef<KernelState>({ state: 'none' });
   const setKernel = (next: KernelState) => { kernelRef.current = next; setKernelState(next); };
@@ -142,6 +149,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     const language = languageOf(got.notebook);
     // Set at once (not after the next render), so a run started right after opening uses this notebook.
     nbIdRef.current = got.id; revisionRef.current = got.revision; langRef.current = language;
+    baseRef.current = cells;
     setNb({ id: got.id, name: got.name, revision: got.revision, language, cells, reactive: reactiveOf(got.notebook) });
     setSave('saved');
     dirty.current = false;
@@ -162,11 +170,44 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
   const langRef = useRef<KernelLanguage>('python');
   const nbNameRef = useRef('Untitled notebook');
   useEffect(() => { nbIdRef.current = nb.id; revisionRef.current = nb.revision; langRef.current = nb.language; nbNameRef.current = nb.name; });
+  // ---- working together: merging saves, live typing, who is here ----
+  useEffect(() => { focusedRef.current = focused; });
+  /** Someone else saved this notebook while it had unsaved edits here: merge, cell by cell. */
+  useEffect(() => { cellsRef.current = nb.cells; });
+  const mergeWithSaved = async (id: string) => {
+    try {
+      const got = await engine.notebooks.get(id);
+      const theirs = fromJupyterIpynb(got.notebook);
+      const base = baseRef.current;
+      const content = (c: JupyterCell) => ({ kind: c.kind, source: c.source, author: c.author, ran: c.ranAt ?? null });
+      const preview = mergeCells(base, cellsRef.current, theirs, content);
+      const clashes = preview.clashes.filter(cid => cellsRef.current.find(c => c.id === cid)?.source !== theirs.find(c => c.id === cid)?.source);
+      setNb(n => ({ ...n, cells: mergeCells(base, n.cells, theirs, content).cells, revision: got.revision }));
+      baseRef.current = theirs;
+      dirty.current = true;
+      setSave('unsaved');
+      if (preview.theirsChanged || clashes.length) {
+        setNotice(`Merged ${preview.theirsChanged} change${preview.theirsChanged === 1 ? '' : 's'} saved elsewhere with yours.${clashes.length ? ` ${clashes.length} cell${clashes.length === 1 ? ' was' : 's were'} also changed there; yours ${clashes.length === 1 ? 'was' : 'were'} kept.` : ''}`);
+      }
+    } catch {
+      setSave('conflict');
+    }
+  };
+  const collab = useCollab({
+    notebookId: nb.id, kind: 'jupyter', focusedCell: focused, active,
+    onCellEdit: (cellId, source) => {
+      if (cellId === focusedRef.current) return;               // never type over the cell this person is in
+      setNb(n => ({ ...n, cells: n.cells.map(c => (c.id === cellId ? { ...c, source } : c)) }));
+      baseRef.current = baseRef.current.map(c => (c.id === cellId ? { ...c, source } : c));   // theirs to save, not ours
+    },
+  });
+
   useLiveCatalog(() => void refreshCatalog(), {
     origin: NB_ORIGIN,
     onNotebookSaved: e => {
       if (!e.notebookId || e.notebookId !== nbIdRef.current || (e.revision ?? 0) <= revisionRef.current) return;
-      if (dirty.current) setSave('conflict');
+      // Saved by someone else: take it as it is, or merge it with the edits not saved here yet.
+      if (dirty.current) void mergeWithSaved(e.notebookId);
       else void openNotebook(e.notebookId, true);
     },
   });
@@ -205,7 +246,8 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
       dirty.current = false;
       setSave('saving');
       try {
-        const doc = toJupyterIpynb(nb.language, nb.cells, { reactive: nb.reactive });
+        const saving = nb.cells;
+        const doc = toJupyterIpynb(nb.language, saving, { reactive: nb.reactive });
         const meta = nb.id
           ? await engine.notebooks.save(nb.id, nb.name, doc, nb.revision, NB_ORIGIN)
           : await engine.notebooks.create(nb.name, doc, NB_ORIGIN);
@@ -213,15 +255,19 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
           const cur = kernelRef.current;
           if (cur.state === 'idle' || cur.state === 'busy') ssSet(KERNEL_KEY + meta.id, cur.id);
         }
+        baseRef.current = saving;
+        revisionRef.current = meta.revision;
         setNb(n => ({ ...n, id: meta.id, revision: meta.revision }));
         setNotebooks(list => [meta, ...list.filter(x => x.id !== meta.id)]);
         setSave('saved');
       } catch (err) {
-        setSave(err instanceof EngineApiError && err.code === 'notebook_conflict' ? 'conflict' : 'error');
+        if (err instanceof EngineApiError && err.code === 'notebook_conflict' && nb.id) { dirty.current = true; void mergeWithSaved(nb.id); return; }
+        setSave('error');
       }
     }, 1200);
     return () => clearTimeout(t);
   }, [nb, save]);
+
 
   // ---- running cells on the kernel ----
   const runCell = async (cell: JupyterCell, retried = false): Promise<boolean> => {
@@ -397,12 +443,13 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
     if (!ask.trim()) return;
     setAsking(true); setAskError(null);
     try {
+      collab.setAgent('Data Scientist');
       const { code } = await assistant({ question: ask.trim() });
       change(cs => [...cs, { ...newJupyterCell('code', code), author: { agent: 'Data Scientist', approved: false } }]);
       setAsk('');
     } catch (err) {
       setAskError((err as Error).message);
-    } finally { setAsking(false); }
+    } finally { setAsking(false); collab.setAgent(null); }
   };
 
   // ---- Jupyter files in and out ----
@@ -469,6 +516,7 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
             <RefreshCw className="w-3.5 h-3.5" />
             {save === 'saving' ? 'Saving…' : save === 'unsaved' ? 'Unsaved' : save === 'conflict' ? 'Changed elsewhere' : save === 'error' ? 'Not saved' : 'In sync'}
           </span>
+          <PeerChips peers={collab.peers} />
           <KernelPill kernel={kernel} label={k.display_name} />
           <div className="segmented" role="group" aria-label="Language">
             {(['python', 'r'] as const).map(l => (
@@ -592,12 +640,13 @@ export default function JupyterNotebookView({ dataset }: { dataset: Dataset | nu
               onInsert={code => { change(cs => [newJupyterCell('code', code), ...cs]); setChanges(null); }} onClose={() => setChanges(null)} />
           )}
           {nb.cells.map((cell, i) => <React.Fragment key={cell.id}>{cell.kind === 'text'
-            ? <TextCell cell={cell} onChange={src => setCell(cell.id, c => ({ ...c, source: src }))}
+            ? <TextCell cell={cell} onChange={src => { setCell(cell.id, c => ({ ...c, source: src })); collab.sendEdit(cell.id, src); }}
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))} />
             : <CodeCell cell={cell} language={nb.language} heads={heads}
                 running={running === cell.id} queued={queue.includes(cell.id) && running !== cell.id}
                 onFocus={() => setFocused(cell.id)}
-                onChange={src => setCell(cell.id, c => ({ ...c, source: src }))}
+                onChange={src => { setCell(cell.id, c => ({ ...c, source: src })); collab.sendEdit(cell.id, src); }}
+                peers={collab.inCell(cell.id)}
                 onRun={() => void runMany([cell])}
                 onApprove={() => { const approved = { ...cell, author: { ...cell.author!, approved: true } }; setCell(cell.id, () => approved); void runMany([approved]); }}
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
@@ -668,7 +717,7 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom, pin }: {
+function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom, pin, peers }: {
   key?: React.Key; cell: JupyterCell; language: KernelLanguage; heads: Record<string, number>; running: boolean; queued: boolean;
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onDelete: () => void; onMove: (by: -1 | 1) => void;
@@ -677,6 +726,8 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
   onMerge: (table: string) => void; replayFrom: (table: string) => number | null;
   /** The cell's result, ready to pin to the Dashboard (null when there's nothing to pin). */
   pin: PinInput | null;
+  /** Others (people or agents) in this cell now. */
+  peers: Peer[];
 }) {
   const stale = staleCell(cell, heads);
   const pending = cell.author && !cell.author.approved;
@@ -693,7 +744,9 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
   };
 
   return (
-    <section className={`card !rounded-[18px] overflow-hidden ${pending ? 'ring-[1.5px] ring-purple/40' : ''}`} aria-label={`${KERNELS[language].label} cell`}>
+    <section className={`card !rounded-[18px] overflow-hidden relative ${pending ? 'ring-[1.5px] ring-purple/40' : ''}`} aria-label={`${KERNELS[language].label} cell`}
+      style={peers.length ? { boxShadow: `0 0 0 1.5px ${peerColor(peers[0].tab)}` } : undefined}>
+      {peers.length > 0 && <PeerTag peers={peers} />}
       {stale.length > 0 && !running && (
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3 bg-orange/10 text-sm">
           <AlertTriangle className="w-4 h-4 text-orange shrink-0" />

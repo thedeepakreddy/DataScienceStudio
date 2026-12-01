@@ -1047,8 +1047,8 @@ export default function App() {
           </div>
         )}
 
-        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'}><JupyterNotebookView dataset={activeDataset} /></div>}
-        {notebooksVisited.sql && <div hidden={notebook !== 'sql'}><NotebookView dataset={activeDataset} /></div>}
+        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'}><JupyterNotebookView dataset={activeDataset} active={notebook === 'jupyter'} /></div>}
+        {notebooksVisited.sql && <div hidden={notebook !== 'sql'}><NotebookView dataset={activeDataset} active={notebook === 'sql'} /></div>}
 
         <div hidden={!!notebook}>
         <AnimatePresence mode="wait">

@@ -13,6 +13,9 @@ import { runBrowserSql } from '../../utils/duckdbBrowser';
 import { checkReadOnly, chooseWhere, fromIpynb, newCell, reactiveCells, staleReads, tablesIn, toCsv, toIpynb, type LocalTable, type NotebookCell } from '../../notebook/model';
 import Orb from '../Orb';
 import WhatChanged from './WhatChanged';
+import { mergeCells } from '../../notebook/merge';
+import { useCollab, type Peer, peerColor } from '../../notebook/useCollab';
+import { PeerChips, PeerTag } from './Presence';
 import PinButton, { type PinInput } from '../pins/PinButton';
 import { pinHeadlineFor, pinTitle, type NotebookPinResult } from '../../notebook/pins';
 import { updateNotebookPins } from '../../utils/workspaceStore';
@@ -34,7 +37,7 @@ type Columns = Record<string, Array<{ name: string; type: string }>>;
  * an agent or another notebook moves a table on, the cell says so. Small data the studio
  * already holds runs in the browser (DuckDB), everything else in the cloud engine.
  */
-export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
+export default function NotebookView({ dataset, active = true }: { dataset: Dataset | null; active?: boolean }) {
   const [catalog, setCatalog] = useState<CatalogDataset[] | null>(null);
   const [engineError, setEngineError] = useState<string | null>(null);
   const [notebooks, setNotebooks] = useState<StoredNotebookMeta[]>([]);
@@ -53,6 +56,10 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   const [showLineage, setShowLineage] = useState(false);
   const [changes, setChanges] = useState<{ name: string; from: number | null; to?: number; cell: string | null } | null>(null);
   const dirty = useRef(false);
+  // Working together: what a merge starts from, the latest cells and the cell this person is in.
+  const baseRef = useRef<NotebookCell[]>([]);
+  const cellsRef = useRef<NotebookCell[]>([]);
+  const focusedRef = useRef<string | null>(null);
 
   const heads = useMemo(() => Object.fromEntries((catalog ?? []).map(d => [d.name, d.head])), [catalog]);
   const names = useMemo(() => (catalog ?? []).map(d => d.name), [catalog]);
@@ -79,7 +86,10 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
   // ---- open the latest notebook, or start one ----
   const openNotebook = async (id: string, _quiet = false) => {
     const got = await engine.notebooks.get(id);
-    setNb({ id: got.id, name: got.name, revision: got.revision, cells: fromIpynb(got.notebook), reactive: (got.notebook as any)?.metadata?.studio?.reactive === true });
+    const cells = fromIpynb(got.notebook);
+    baseRef.current = cells;
+    revisionRef.current = got.revision;
+    setNb({ id: got.id, name: got.name, revision: got.revision, cells, reactive: (got.notebook as any)?.metadata?.studio?.reactive === true });
     setSave('saved');
     dirty.current = false;
   };
@@ -116,11 +126,42 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
       setNb({ id: null, name: 'Untitled notebook', revision: 0, cells: [newCell('sql', first ? `SELECT *\nFROM ${first}\nLIMIT 100` : '')] });
     })();
   }, []);
+  // ---- working together: merging saves, live typing, who is here ----
+  useEffect(() => { cellsRef.current = nb.cells; focusedRef.current = focused; });
+  const [notice, setNotice] = useState<string | null>(null);
+  const mergeWithSaved = async (id: string) => {
+    try {
+      const got = await engine.notebooks.get(id);
+      const theirs = fromIpynb(got.notebook);
+      const base = baseRef.current;
+      const content = (c: NotebookCell) => ({ kind: c.kind, source: c.source, pins: c.pins ?? null, author: c.author ?? null, ran: c.output?.ranAt ?? null });
+      const preview = mergeCells(base, cellsRef.current, theirs, content);
+      const clashes = preview.clashes.filter(cid => cellsRef.current.find(c => c.id === cid)?.source !== theirs.find(c => c.id === cid)?.source);
+      setNb(n => ({ ...n, cells: mergeCells(base, n.cells, theirs, content).cells, revision: got.revision }));
+      baseRef.current = theirs;
+      dirty.current = true;
+      setSave('unsaved');
+      if (preview.theirsChanged || clashes.length) {
+        setNotice(`Merged ${preview.theirsChanged} change${preview.theirsChanged === 1 ? '' : 's'} saved elsewhere with yours.${clashes.length ? ` ${clashes.length} cell${clashes.length === 1 ? ' was' : 's were'} also changed there; yours ${clashes.length === 1 ? 'was' : 'were'} kept.` : ''}`);
+      }
+    } catch {
+      setSave('conflict');
+    }
+  };
+  const collab = useCollab({
+    notebookId: nb.id, kind: 'sql', focusedCell: focused, active,
+    onCellEdit: (cellId, source) => {
+      if (cellId === focusedRef.current) return;
+      setNb(n => ({ ...n, cells: n.cells.map(c => (c.id === cellId ? { ...c, source } : c)) }));
+      baseRef.current = baseRef.current.map(c => (c.id === cellId ? { ...c, source } : c));
+    },
+  });
+
   useLiveCatalog(() => void refreshCatalog(), {
     origin: NB_ORIGIN,
     onNotebookSaved: e => {
       if (!e.notebookId || e.notebookId !== nbIdRef.current || (e.revision ?? 0) <= revisionRef.current) return;
-      if (dirty.current) setSave('conflict');
+      if (dirty.current) void mergeWithSaved(e.notebookId);
       else void openNotebook(e.notebookId, true);
     },
   });
@@ -150,19 +191,24 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
       dirty.current = false;
       setSave('saving');
       try {
-        const doc = toIpynb(nb.cells, { reactive: nb.reactive });
+        const saving = nb.cells;
+        const doc = toIpynb(saving, { reactive: nb.reactive });
         const meta = nb.id
           ? await engine.notebooks.save(nb.id, nb.name, doc, nb.revision, NB_ORIGIN)
           : await engine.notebooks.create(nb.name, doc, NB_ORIGIN);
+        baseRef.current = saving;
+        revisionRef.current = meta.revision;
         setNb(n => ({ ...n, id: meta.id, revision: meta.revision }));
         setNotebooks(list => [meta, ...list.filter(x => x.id !== meta.id)]);
         setSave('saved');
       } catch (err) {
-        setSave(err instanceof EngineApiError && err.code === 'notebook_conflict' ? 'conflict' : 'error');
+        if (err instanceof EngineApiError && err.code === 'notebook_conflict' && nb.id) { dirty.current = true; void mergeWithSaved(nb.id); return; }
+        setSave('error');
       }
     }, 1200);
     return () => clearTimeout(t);
   }, [nb, save]);
+
 
   // ---- running ----
   const local = (): LocalTable | null => {
@@ -254,12 +300,13 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
     if (!ask.trim()) return;
     setAsking(true); setAskError(null);
     try {
+      collab.setAgent('SQL Analyst');
       const { sql } = await askAgents({ question: ask.trim() });
       change(cs => [...cs, { ...newCell('sql', sql), author: { agent: 'SQL Analyst', approved: false } }]);
       setAsk('');
     } catch (err) {
       setAskError((err as Error).message);
-    } finally { setAsking(false); }
+    } finally { setAsking(false); collab.setAgent(null); }
   };
 
   // ---- saving a result as a dataset (a new version, recorded as made in a notebook) ----
@@ -315,6 +362,7 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
             <RefreshCw className="w-3.5 h-3.5" />
             {save === 'saving' ? 'Saving…' : save === 'unsaved' ? 'Unsaved' : save === 'conflict' ? 'Changed elsewhere' : save === 'error' ? 'Not saved' : 'In sync'}
           </span>
+          <PeerChips peers={collab.peers} />
           <span className="inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full bg-fill text-[13px] font-medium text-label"><Lock className="w-3.5 h-3.5" /> Read-only · DuckDB</span>
           <label className="sr-only" htmlFor="nb-pick">Open a notebook</label>
           <select id="nb-pick" data-agent="notebook-open" className="h-[30px] rounded-full bg-fill px-3 text-[13px] font-medium text-label"
@@ -336,6 +384,12 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
         </div>
       </div>
 
+      {notice && (
+        <div role="status" className="rounded-2xl bg-blue/10 px-4 py-3 flex items-center gap-3 text-sm">
+          <span className="flex-1 text-label">{notice}</span>
+          <button type="button" className="btn btn-icon w-7 h-7" aria-label="Dismiss" onClick={() => setNotice(null)}><X className="w-4 h-4" /></button>
+        </div>
+      )}
       {save === 'conflict' && nb.id && (
         <div role="alert" className="rounded-2xl bg-orange/10 px-4 py-3 flex flex-wrap items-center gap-3 text-sm">
           <AlertTriangle className="w-4 h-4 text-orange" />
@@ -401,11 +455,12 @@ export default function NotebookView({ dataset }: { dataset: Dataset | null }) {
             <WhatChanged name={changes.name} from={changes.from} to={changes.to} language="sql" onClose={() => setChanges(null)} />
           )}
           {nb.cells.map((cell, i) => <React.Fragment key={cell.id}>{cell.kind === 'text'
-            ? <TextCell cell={cell} onChange={src => change(cs => cs.map(c => c.id === cell.id ? { ...c, source: src } : c))}
+            ? <TextCell cell={cell} onChange={src => { change(cs => cs.map(c => c.id === cell.id ? { ...c, source: src } : c)); collab.sendEdit(cell.id, src); }}
                 onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))} />
             : <SqlCell cell={cell} heads={heads} running={!!running[cell.id]} names={names}
                 onFocus={() => setFocused(cell.id)}
-                onChange={src => change(cs => cs.map(c => c.id === cell.id ? { ...c, source: src } : c))}
+                onChange={src => { change(cs => cs.map(c => c.id === cell.id ? { ...c, source: src } : c)); collab.sendEdit(cell.id, src); }}
+                peers={collab.inCell(cell.id)}
                 onRun={() => void runCell(cell)}
                 onApprove={() => { const approved = { ...cell, author: { ...cell.author!, approved: true } }; change(cs => cs.map(c => c.id === cell.id ? approved : c)); void runCell(approved); }}
                 onPin={pins => change(cs => cs.map(c => c.id === cell.id ? { ...c, pins: { ...(c.pins ?? {}), ...pins } } : c))}
@@ -460,7 +515,7 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onApprove, onPin, onUnpinAndRun, onDelete, onMove, onFix, onApplyFix, onSaveAs, onWhatChanged, pin }: {
+function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onApprove, onPin, onUnpinAndRun, onDelete, onMove, onFix, onApplyFix, onSaveAs, onWhatChanged, pin, peers }: {
   key?: React.Key; cell: NotebookCell; heads: Record<string, number>; running: boolean; names: string[];
   onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
   onPin: (pins: Record<string, number>) => void; onUnpinAndRun: () => void; onDelete: () => void; onMove: (by: -1 | 1) => void;
@@ -468,6 +523,7 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
   onSaveAs: (name: string, label: string, replace?: boolean) => Promise<{ name: string; version: number; rows: number }>;
   onWhatChanged: (s: { name: string; from: number; to: number }) => void;
   pin: PinInput | null;
+  peers: Peer[];
 }) {
   const stale = staleReads(cell, heads);
   const pending = cell.author && !cell.author.approved;
@@ -509,7 +565,9 @@ function SqlCell({ cell, heads, running, names, onFocus, onChange, onRun, onAppr
   };
 
   return (
-    <section className={`card !rounded-[18px] overflow-hidden ${pending ? 'ring-[1.5px] ring-purple/40' : ''}`} aria-label="SQL cell">
+    <section className={`card !rounded-[18px] overflow-hidden relative ${pending ? 'ring-[1.5px] ring-purple/40' : ''}`} aria-label="SQL cell"
+      style={peers.length ? { boxShadow: `0 0 0 1.5px ${peerColor(peers[0].tab)}` } : undefined}>
+      {peers.length > 0 && <PeerTag peers={peers} />}
       {stale.length > 0 && (
         <div className="flex flex-wrap items-center gap-2.5 px-4 py-3 bg-orange/10 text-sm">
           <AlertTriangle className="w-4 h-4 text-orange shrink-0" />
