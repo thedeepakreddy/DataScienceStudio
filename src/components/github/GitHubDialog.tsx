@@ -44,7 +44,9 @@ export default function GitHubDialog(props: (OpenProps | SaveProps) & { onClose:
   const [status, setStatus] = useState<GitHubStatus | null>(null);
   const [repos, setRepos] = useState<GitHubRepo[] | null>(null);
   const [repo, setRepo] = useState('');
-  const [branches, setBranches] = useState<string[]>([]);
+  // Branches of the repository chosen (an older list is ignored while the new one loads).
+  const [branchList, setBranchList] = useState<{ repo: string; list: string[] } | null>(null);
+  const branches = branchList?.repo === repo ? branchList.list : [];
   const [branch, setBranch] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -72,10 +74,9 @@ export default function GitHubDialog(props: (OpenProps | SaveProps) & { onClose:
 
   useEffect(() => {
     if (!repo) return;
-    setBranches([]);
     const info = repos?.find(r => r.fullName === repo);
     github.branches(repo).then(b => {
-      setBranches(b.branches);
+      setBranchList({ repo, list: b.branches });
       const last = readLast();
       setBranch(last.repo === repo && last.branch && b.branches.includes(last.branch) ? last.branch : info?.defaultBranch ?? b.branches[0] ?? '');
     }).catch(e => setError((e as Error).message));
@@ -132,7 +133,7 @@ export default function GitHubDialog(props: (OpenProps | SaveProps) & { onClose:
               </div>
             )}
             {repo && branch && (props.mode === 'open'
-              ? <OpenFrom {...props} repo={repo} branch={branch} busy={busy} setBusy={setBusy} setError={setError} />
+              ? <React.Fragment key={`${repo}@${branch}`}><OpenFrom {...props} repo={repo} branch={branch} busy={busy} setBusy={setBusy} setError={setError} /></React.Fragment>
               : <SaveTo {...props} repo={repo} branch={branch} canWrite={current?.canWrite !== false} busy={busy} setBusy={setBusy} setError={setError} />)}
           </div>
         )}
@@ -159,12 +160,14 @@ export function ConnectGitHub({ compact = false }: { compact?: boolean }) {
 function OpenFrom({ repo, branch, accept, onPick, onClose, busy, setBusy, setError }: OpenProps & {
   repo: string; branch: string; onClose: () => void; busy: string | null; setBusy: (b: string | null) => void; setError: (e: string | null) => void;
 }) {
-  const [path, setPath] = useState('');
-  const [items, setItems] = useState<GitHubItem[] | null>(null);
-  useEffect(() => { setPath(''); }, [repo, branch]);
+  // A new repository or branch starts at its top folder (the component is keyed on both).
+  const [path, setPathRaw] = useState('');
+  const setPath = (p: string) => { setError(null); setPathRaw(p); };
+  const [listing, setListing] = useState<{ path: string; items: GitHubItem[] } | null>(null);
+  const items = listing?.path === path ? listing.items : null;
   useEffect(() => {
-    setItems(null); setError(null);
-    github.contents(repo, path, branch).then(r => setItems(r.items)).catch(e => { setItems([]); setError((e as Error).message); });
+    github.contents(repo, path, branch).then(r => setListing({ path, items: r.items }))
+      .catch(e => { setListing({ path, items: [] }); setError((e as Error).message); });
   }, [repo, branch, path, setError]);
   const crumbs = useMemo(() => (path ? path.split('/') : []), [path]);
 
