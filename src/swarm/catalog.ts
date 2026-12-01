@@ -642,6 +642,7 @@ export const NOT_FOR_AGENTS: Record<string, string> = {
   'sync.keep-mine': 'Saves your version over a newer one someone else made; only you decide to replace a teammate’s work.',
   'sync.autoload': 'A personal setting for how your screen follows changes made elsewhere; only you choose it.',
   'import.bi-workbook': 'Needs a Tableau or Power BI file you choose; agents can’t pick files from your computer.',
+  'account.avatar': 'Your profile picture is your own choice; agents don’t change how you appear.',
   // The owner dashboard (/owner): decisions about other people's accounts are the owner's alone.
   'owner.suspend': 'Suspends someone’s account or their AI; only the studio’s owner decides that, on the owner dashboard.',
   'owner.unsuspend': 'Lifts a suspension; only the studio’s owner decides that, on the owner dashboard.',

@@ -8,7 +8,6 @@ import { motion, AnimatePresence } from 'motion/react';
 import {
   AlertTriangle,
   Check,
-  CircleUser,
   FileSpreadsheet,
   Github,
   History,
@@ -39,6 +38,7 @@ import AppIcon from './components/AppIcon';
 import Orb from './components/Orb';
 import AboutCreator from './components/AboutCreator';
 import AiKeySheet from './components/AiKeySheet';
+import { avatarUrl, useAvatar } from './utils/avatar';
 import AccountSheet, { describeSignInProblem, fetchSession, type SessionInfo } from './components/AccountSheet';
 import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
 import { aiKeyHeaders, getUserGeminiKey, AI_KEY_CHANGED_EVENT } from './utils/aiKey';
@@ -243,6 +243,7 @@ export default function App() {
   // Who this browser is signed in as, and its private workspace (see AccountSheet).
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [accountOpen, setAccountOpen] = useState(false);
+  const avatar = useAvatar();
   // The notebooks (switches beside the step bar) open in place of the step content; the
   // steps stay mounted underneath, and each notebook stays mounted once opened.
   const [notebook, setNotebookState] = useState<'jupyter' | 'sql' | null>(null);
@@ -875,9 +876,7 @@ export default function App() {
               aria-label={session?.signedIn ? `Account: signed in as ${session.user?.email ?? 'you'}` : 'Account, sign-in and settings'}
               title={session?.signedIn ? `Signed in as ${session.user?.email ?? 'you'}` : 'Account, sign-in and settings'}
             >
-              {session?.signedIn && (session.user?.name || session.user?.email)
-                ? <span className="w-7 h-7 rounded-full bg-blue text-white text-xs font-semibold flex items-center justify-center" aria-hidden="true">{(session.user?.name || session.user?.email || '?').trim().charAt(0).toUpperCase()}</span>
-                : <CircleUser className="w-[18px] h-[18px]" />}
+              <img src={avatarUrl(avatar)} alt="" className="w-7 h-7 rounded-full object-cover" aria-hidden="true" />
               {hasOwnKey && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-green ring-2 ring-canvas" aria-hidden="true" />}
             </button>
           </div>

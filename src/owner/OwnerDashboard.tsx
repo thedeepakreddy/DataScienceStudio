@@ -219,7 +219,7 @@ export function UsersView({ rows, total, onOpen, query, onQuery }: { rows: UserR
           <tbody>{rows.map(u => (
             <tr key={u.acct} onClick={() => onOpen(u.acct)} className="cursor-pointer hover:bg-white/[0.04]" style={{ borderTop: `0.5px solid ${C.line}` }}>
               <td className="px-3 py-3"><div className="flex items-center gap-3">
-                <span className="w-9 h-9 rounded-full flex items-center justify-center text-[13px] font-semibold shrink-0" style={{ background: `${u.risk === 'high' ? C.red : C.blue}33`, color: u.risk === 'high' ? C.red : C.blue }}>{(u.name || u.email || '?').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase() || '•'}</span>
+                <img src={`/avatars/${u.avatar && /^[a-z-]+$/.test(u.avatar) ? u.avatar : 'default'}.webp`} alt="" className="w-9 h-9 rounded-full object-cover shrink-0" />
                 <span className="min-w-0"><span className="block font-medium truncate">{u.name || (u.provider === 'anonymous' ? 'Visitor' : u.email)}</span><span className="block text-[12px] truncate" style={{ color: C.text3 }}>{u.email || u.acct}</span></span>
               </div></td>
               <td className="px-3" style={{ color: C.text2 }}>{providerLabel[u.provider] ?? u.provider}</td>
@@ -256,7 +256,7 @@ export function UserSheet({ u, onClose, onAction }: { u: UserDetail; onClose: ()
   return (
     <Sheet onClose={onClose}>
       <div className="flex items-center gap-4 pr-10">
-        <span className="w-16 h-16 rounded-full flex items-center justify-center text-[22px] font-semibold shrink-0" style={{ background: 'linear-gradient(135deg,#FF9F0A,#FF375F)', color: '#fff' }}>{(u.name || u.email || '?').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase()}</span>
+        <img src={`/avatars/${u.avatar && /^[a-z-]+$/.test(u.avatar) ? u.avatar : 'default'}.webp`} alt="" className="w-16 h-16 rounded-full object-cover shrink-0" />
         <div className="min-w-0"><h2 className="text-[24px] font-bold tracking-[-0.02em] truncate">{u.name || u.email || 'Visitor'}</h2>
           <p className="text-[14px] truncate" style={{ color: C.text2 }}>{u.email ?? u.acct} · {providerLabel[u.provider ?? 'anonymous']}</p>
           <p className="text-[13px] flex items-center gap-1" style={{ color: C.text3 }}><MapPin className="w-3.5 h-3.5" /> {[u.city, u.country].filter(Boolean).join(', ') || 'Unknown place'} · since {new Date(u.first).toLocaleDateString()}</p></div>

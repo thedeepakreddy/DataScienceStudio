@@ -5,6 +5,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { motion } from 'motion/react';
+import { AVATARS, avatarUrl, setAvatar, useAvatar } from '../utils/avatar';
 import { AlertTriangle, CheckCircle2, ChevronRight, CircleUser, Gauge, Github, KeyRound, LogOut, Moon, ShieldCheck, Sun, Trash2 } from 'lucide-react';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
@@ -79,6 +80,7 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
   const [erased, setErased] = useState<string | null>(null);
   const [analytics, setAnalytics] = useState(() => usageAnalyticsAllowed());
   const [gh, setGh] = useState<GitHubStatus | null>(null);
+  const avatar = useAvatar();
   useEffect(() => { github.status().then(setGh).catch(() => setGh(null)); }, []);
   const disconnectGitHub = async () => { await github.disconnect().catch(() => null); setGh(g => (g ? { ...g, connected: false, login: null } : g)); };
 
@@ -153,6 +155,23 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
               <SignInOptions session={session} />
             </>
           )}
+        </div>
+
+        <div className="mt-4 space-y-2">
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm font-medium text-label">Profile picture</p>
+            {avatar && <button type="button" className="btn btn-plain btn-sm -mr-2" data-agent="account-avatar-clear" onClick={() => setAvatar(null)}>Use the default</button>}
+          </div>
+          <div className="grid grid-cols-5 gap-2" role="radiogroup" aria-label="Profile picture">
+            {AVATARS.map(a => (
+              <button key={a.id} type="button" role="radio" aria-checked={avatar === a.id} aria-label={a.label} title={a.label}
+                data-agent={`account-avatar-${a.id}`} onClick={() => setAvatar(a.id)}
+                className={`relative aspect-square rounded-full transition-transform hover:scale-105 active:scale-95 ${avatar === a.id ? 'ring-[3px] ring-blue ring-offset-2 ring-offset-[var(--raised)]' : 'opacity-90 hover:opacity-100'}`}>
+                <img src={avatarUrl(a.id)} alt="" loading="lazy" className="w-full h-full rounded-full object-cover" />
+              </button>
+            ))}
+          </div>
+          <p className="flex items-center gap-2 text-xs text-label-3"><img src={avatarUrl(null)} alt="" className="w-5 h-5 rounded-full" />{avatar ? 'Shown at the top of the studio on this device.' : 'You have the default picture. Pick one to make it yours.'}</p>
         </div>
 
         {gh?.configured && (

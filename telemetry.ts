@@ -123,8 +123,9 @@ export function createTelemetry(opts: TelemetryOptions) {
 
   const who = (req: Request) => {
     const s = req.session;
+    const avatar = cookie(req.headers.cookie, 'dss_avatar');
     return {
-      acct: acctOf(req), ws: req.workspace, device: req.device,
+      acct: acctOf(req), ws: req.workspace, device: req.device, ...(avatar && /^[a-z-]{2,20}$/.test(avatar) ? { avatar } : {}),
       ...(s?.kind === 'user' ? { name: s.name, email: s.email, provider: s.provider ?? 'oidc' } : {}),
     };
   };

@@ -17,11 +17,11 @@ export type Overview = {
 };
 export type Suspension = { by: string; at: number; reason: string; scope: 'all' | 'ai' };
 export type UserRow = {
-  acct: string; name?: string | null; email?: string | null; provider: string; city?: string | null; country?: string | null;
+  acct: string; name?: string | null; email?: string | null; avatar?: string | null; provider: string; city?: string | null; country?: string | null;
   first: number; last: number; runs: number; ai: number; errors: number; devices: number; risk: 'low' | 'medium' | 'high'; suspended?: Suspension | null;
 };
 export type UserDetail = {
-  acct: string; name?: string | null; email?: string | null; provider?: string | null; ws?: string | null; city?: string | null; country?: string | null; first: number; last: number;
+  acct: string; name?: string | null; email?: string | null; avatar?: string | null; provider?: string | null; ws?: string | null; city?: string | null; country?: string | null; first: number; last: number;
   devices: { id: string; browser?: string; os?: string; mobile?: boolean; city?: string; country?: string; first: number; last: number }[];
   places: { city?: string | null; country: string; last: number }[];
   counts: { runs: number; ai: number; errors: number; limited: number };

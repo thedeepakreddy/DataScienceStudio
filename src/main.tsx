@@ -26,7 +26,7 @@ function Announcement() {
   if (!text) return null;
   const close = () => { try { sessionStorage.setItem('dss-announcement-closed', text); } catch { /* private mode */ } setText(null); };
   return (
-    <div role="status" className="fixed z-[60] top-3 left-1/2 -translate-x-1/2 w-[min(640px,calc(100vw-32px))] flex items-start gap-3 rounded-2xl bg-raised shadow-xl border border-separator px-4 py-3 text-sm text-label">
+    <div role="status" className="fixed z-[60] bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 -translate-x-1/2 w-[min(640px,calc(100vw-32px))] flex items-start gap-3 rounded-2xl bg-raised shadow-xl border border-separator px-4 py-3 text-sm text-label">
       <Megaphone className="w-4 h-4 mt-0.5 text-blue shrink-0" />
       <p className="flex-1 leading-relaxed">{text}</p>
       <button type="button" onClick={close} aria-label="Close" className="text-label-3 hover:text-label"><X className="w-4 h-4" /></button>

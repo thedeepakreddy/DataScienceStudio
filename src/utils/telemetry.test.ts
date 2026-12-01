@@ -139,3 +139,15 @@ describe('owner helpers', () => {
     expect(useOf('GET', '/api/engine/run/x')).toBeNull();
   });
 });
+
+describe('profile pictures', () => {
+  it('the chosen picture goes with "seen", so the owner sees it', async () => {
+    sent.length = 0;
+    await call('/api/data', { email: 'pic@example.com', headers: { cookie: 'dss_avatar=space-cat' } });
+    await call('/api/data', { email: 'pic2@example.com', headers: { cookie: 'dss_avatar=<script>' } });
+    await settle(); await tel.flush();
+    const seen = sent.flat().filter(e => e.kind === 'seen');
+    expect(seen.find(e => e.acct === 'email:pic@example.com')?.avatar).toBe('space-cat');
+    expect(seen.find(e => e.acct === 'email:pic2@example.com')?.avatar).toBeUndefined();
+  });
+});
