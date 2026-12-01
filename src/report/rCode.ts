@@ -71,12 +71,12 @@ export function stepCodeR(step: AppliedOperation): string {
     }
     case 'label_encode': {
       const x = `as.character(${col(p.column)})`;
-      const cats = p.order === 'alphabetical' ? `sort(unique(na.omit(${x})))` : `names(sort(table(${x}), decreasing = TRUE))  # ties may be ordered differently from the studio`;
+      const cats = p.order === 'alphabetical' ? `sort(unique(na.omit(${x})), method = "radix")` : `names(sort(table(${x}), decreasing = TRUE))  # ties may be ordered differently from the studio`;
       return `codes <- ${cats}\n${col(p.name || `${p.column}_code`)} <- match(${x}, codes) - 1L`;
     }
     case 'one_hot_encode': {
       const x = `as.character(${col(p.column)})`;
-      return `for (v in sort(unique(na.omit(${x})))) df[[paste0(${r(p.prefix || p.column)}, "_", v)]] <- as.integer(!is.na(${x}) & ${x} == v)\n${col(p.column)} <- NULL`;
+      return `for (v in sort(unique(na.omit(${x})), method = "radix")) df[[paste0(${r(p.prefix || p.column)}, "_", v)]] <- as.integer(!is.na(${x}) & ${x} == v)\n${col(p.column)} <- NULL`;
     }
     case 'standardize_text': {
       let e = `as.character(${col(p.column)})`;

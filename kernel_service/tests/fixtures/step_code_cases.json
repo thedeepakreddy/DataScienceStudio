@@ -84,12 +84,12 @@
   {
    "name": "label_encode {\"column\":\"city\",\"order\":\"alphabetical\"}",
    "py": "codes = {v: i for i, v in enumerate(sorted(df['city'].dropna().astype(str).unique()))}\ndf['city_code'] = df['city'].astype(str).map(codes).where(df['city'].notna())",
-   "r": "codes <- sort(unique(na.omit(as.character(df[[\"city\"]]))))\ndf[[\"city_code\"]] <- match(as.character(df[[\"city\"]]), codes) - 1L"
+   "r": "codes <- sort(unique(na.omit(as.character(df[[\"city\"]]))), method = \"radix\")\ndf[[\"city_code\"]] <- match(as.character(df[[\"city\"]]), codes) - 1L"
   },
   {
    "name": "one_hot_encode {\"column\":\"city\"}",
    "py": "df = pd.get_dummies(df, columns=['city'], prefix='city', dtype=int)",
-   "r": "for (v in sort(unique(na.omit(as.character(df[[\"city\"]]))))) df[[paste0(\"city\", \"_\", v)]] <- as.integer(!is.na(as.character(df[[\"city\"]])) & as.character(df[[\"city\"]]) == v)\ndf[[\"city\"]] <- NULL"
+   "r": "for (v in sort(unique(na.omit(as.character(df[[\"city\"]]))), method = \"radix\")) df[[paste0(\"city\", \"_\", v)]] <- as.integer(!is.na(as.character(df[[\"city\"]])) & as.character(df[[\"city\"]]) == v)\ndf[[\"city\"]] <- NULL"
   },
   {
    "name": "standardize_text {\"column\":\"city\",\"case\":\"title\"}",
