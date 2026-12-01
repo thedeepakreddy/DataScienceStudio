@@ -182,6 +182,10 @@ def run(capability: str, table: str | None = None, version: int | None = None, *
     """Runs one of the engine's analyses (statistics, AutoML, forecasting…) on a table; returns its full result."""
     __tracebackhide__ = True  # IPython: show the error at the cell that called this
     body: dict[str, Any] = {"params": params, "mode": "sync"}
+    cell = _cell()
+    if cell.get("notebook") or cell.get("cell"):
+        # So the studio can show this analysis as the notebook's, and go back to its cell.
+        body["tags"] = [t for t in (f"notebook:{cell.get('notebook') or ''}", f"cell:{cell.get('cell') or ''}") if not t.endswith(":")]
     if table:
         rec = _json("GET", f"/v2/catalog/datasets/{_q(table)}" + (f"?version={int(version)}" if version else ""))
         current = rec if version else rec["current"]

@@ -103,7 +103,9 @@ const analysisBlock = (r: RunRecord): Block => {
   const p = (r.params ?? {}) as any;
   const d = describeRun(r);
   // Engine analyses show their run details and full result below; the generic provenance line would repeat them.
-  const lines = r.kind === 'engine' ? [] : d.lines.filter(l => l && l !== r.summary);
+  const lines = r.kind === 'engine'
+    ? (p.source === 'notebook' ? [`Run from a notebook${p.table ? ` on ${p.table}` : ''}${p.cellId ? ' (open it from the run history)' : ''}.`] : [])
+    : d.lines.filter(l => l && l !== r.summary);
   return { id: `run-${r.id}`, kind: 'analysis', title: r.title, headline: r.summary, lines, when: r.createdAt, view: p.view, result: r.result, capability: p.capability, runId: p.runId };
 };
 

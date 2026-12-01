@@ -64,6 +64,9 @@ import SwarmTakeover from './components/SwarmTakeover';
 import { useSwarm } from './swarm/useSwarm';
 import { OPEN_STEP_EVENT, RUN_LOGGED_EVENT } from './swarm/interaction';
 import { OPEN_NOTEBOOK_EVENT, type OpenNotebookRequest } from './notebook/navigation';
+import { notebookRunEntry } from './notebook/notebookRuns';
+import { onCatalogEvents } from './engine/live';
+import { engine } from './engine/client';
 import { runSandboxedDatasetJs } from './utils/sandbox';
 import { datasetFromRecords } from './utils/csvParser';
 import type { RuntimePort } from './swarm/runtime';
@@ -342,6 +345,18 @@ export default function App() {
     // Agents operating the page read the results of the buttons they press here.
     window.dispatchEvent(new CustomEvent(RUN_LOGGED_EVENT, { detail: { ...run, versionId: activeVersionRef.current } }));
   }, []);
+
+  // Analyses run from a notebook (studio.run) join the studio's history and Report, like its own.
+  useEffect(() => onCatalogEvents(async events => {
+    for (const e of events) {
+      if (e.kind !== 'run.finished' || e.source !== 'notebook' || !e.runId) continue;
+      try {
+        const run = await engine.runs.get(e.runId);
+        const rec = await recordRun({ ...notebookRunEntry(run), id: `nbrun-${run.id}`, versionId: activeVersionRef.current });
+        window.dispatchEvent(new CustomEvent(RUN_LOGGED_EVENT, { detail: rec }));
+      } catch { /* the engine is away: the run stays in the engine's own run list */ }
+    }
+  }), []);
 
   const handleDatasetLoaded = (dataset: Dataset) => {
     activeDatasetRef.current = dataset;

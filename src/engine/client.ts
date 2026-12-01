@@ -83,7 +83,9 @@ export interface RunRecord {
   capability: CapabilityName | string;
   experiment: string | null;
   tags: string[];
-  source: 'api' | 'pipeline' | 'schedule';
+  source: 'api' | 'pipeline' | 'schedule' | 'notebook';
+  /** Who started it (the signed-in person, or a notebook kernel). */
+  actor?: string | null;
   status: 'running' | 'queued' | 'done' | 'error';
   startedAt: string;
   finishedAt?: string;
@@ -244,6 +246,9 @@ export interface CatalogEvent {
   status?: string;
   /** notebook.saved / notebook.deleted */
   notebookId?: string;
+  /** run.finished: the run's tags (a notebook run carries notebook:<id> and cell:<id>), and where it was started. */
+  tags?: string[];
+  source?: 'api' | 'pipeline' | 'schedule' | 'notebook';
   revision?: number;
 }
 export interface CatalogVersionBody {

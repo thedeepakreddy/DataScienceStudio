@@ -214,9 +214,10 @@ async function pruneVersions(datasetId: string, keep: string[]) {
 
 // --- Runs -------------------------------------------------------------------
 
-export async function recordRun(run: Omit<RunRecord, 'id' | 'createdAt'>): Promise<RunRecord> {
+/** Records a run. With `id`, recording the same run again (from another tab) replaces it instead of adding a copy. */
+export async function recordRun(run: Omit<RunRecord, 'id' | 'createdAt'> & { id?: string }): Promise<RunRecord> {
   const db = await openDb();
-  const record: RunRecord = { ...run, id: newId(), createdAt: nextTimestamp() };
+  const record: RunRecord = { ...run, id: run.id ?? newId(), createdAt: nextTimestamp() };
   const tx = db.transaction('runs', 'readwrite');
   tx.objectStore('runs').put(record);
   await done(tx);

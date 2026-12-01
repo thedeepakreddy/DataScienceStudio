@@ -114,6 +114,9 @@ save <- function(df, name, label = "Saved from a notebook", force = FALSE) {
 #' Runs one of the engine's analyses on a table; returns its full result as a list.
 run <- function(capability, table = NULL, version = NULL, ...) {
   body <- list(params = list(...), mode = "sync")
+  cell <- tryCatch(jsonlite::fromJSON(file.path(Sys.getenv("STUDIO_STATE_DIR"), "cell.json")), error = function(err) list())
+  tags <- c(if (!is.null(cell$notebook)) paste0("notebook:", cell$notebook), if (!is.null(cell$cell)) paste0("cell:", cell$cell))
+  if (length(tags)) body$tags <- I(tags)
   if (!is.null(table)) {
     rec <- .json("GET", paste0("/v2/catalog/datasets/", .q(table), if (!is.null(version)) paste0("?version=", as.integer(version)) else ""))
     cur <- if (is.null(version)) rec$current else rec
