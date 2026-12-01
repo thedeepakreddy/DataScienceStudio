@@ -14,6 +14,10 @@ import { BoardPanel, ChatPanel, CleanPanel, CountUp, DashboardPanel, EnginePanel
 import { CursorGlyph } from './AgentCursor';
 import type { AgentRole } from '../swarm/agents';
 import { ThinkingOrb } from 'thinking-orbs';
+import { motion } from 'motion/react';
+import { X } from 'lucide-react';
+import SignInOptions from './SignInOptions';
+import type { SessionInfo } from './AccountSheet';
 import type { OrbState } from 'thinking-orbs';
 
 // The front page, shown once the agents' welcome ends. A dark, quiet page in
@@ -21,7 +25,7 @@ import type { OrbState } from 'thinking-orbs';
 // live panels, a product grid, a developer section, big numbers and two plans.
 // Every number on it is computed (the 20-row demo in welcomeDemo.ts) or counted
 // from the code (agents, steps, engine analyses); nothing is made up.
-// "Try for free" opens the studio.
+// "Try for free" signs people in first, then opens the studio; signed in, it reads "Open Studio".
 
 const REPO = 'https://github.com/thedeepakreddy/DataScienceStudio';
 const ENGINE_COUNT = Object.keys(ENGINE_CAPABILITIES).length;
@@ -422,7 +426,12 @@ function PageCursors() {
   );
 }
 
-export default function Landing({ onStart }: { onStart: () => void }) {
+export default function Landing({ onStart, session }: { onStart: () => void; /** Who is here (undefined while it loads). */ session?: SessionInfo | null }) {
+  // Signed in: straight to the studio. Otherwise sign in first (when this studio offers a way to).
+  const signedIn = !!session?.signedIn;
+  const canSignIn = !!(session && (session.signIn?.google || session.signIn?.github || session.signIn?.email || session.sso));
+  const cta = signedIn ? 'Open Studio' : 'Try for free';
+  const [signingIn, setSigningIn] = useState(false);
   const demo = useMemo(() => demoResults(), []);
   const [menu, setMenu] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -519,7 +528,8 @@ export default function Landing({ onStart }: { onStart: () => void }) {
     // Set up once for the page's life.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const start = useCallback(() => { setLeaving(true); setTimeout(onStart, 380); }, [onStart]);
+  const enter = useCallback(() => { setLeaving(true); setTimeout(onStart, 380); }, [onStart]);
+  const start = useCallback(() => { if (!signedIn && canSignIn) setSigningIn(true); else enter(); }, [signedIn, canSignIn, enter]);
   const goTo = (id: string) => scroller.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
 
   useEffect(() => {
@@ -543,6 +553,25 @@ export default function Landing({ onStart }: { onStart: () => void }) {
     <div ref={scroller} role="dialog" aria-modal="true" aria-label="Data Science Studio" data-landing data-intro={intro}
       className={`fixed inset-0 z-[10000] overflow-x-hidden ${intro === 'done' ? 'overflow-y-auto' : 'overflow-hidden'}`}
       style={{ background: C.bg, color: C.text, opacity: leaving ? 0 : 1, transition: 'opacity 380ms ease', fontFamily: LP_SANS, colorScheme: 'dark', fontFeatureSettings: '"ss01", "cv11"', WebkitFontSmoothing: 'antialiased' }}>
+
+      {/* Try for free: sign in first, then straight into the studio. */}
+      {signingIn && (
+        <div className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center sm:p-4" onKeyDown={e => { if (e.key === 'Escape') setSigningIn(false); }}>
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(6px)' }} onClick={() => setSigningIn(false)} />
+          <motion.div role="dialog" aria-modal="true" aria-labelledby="lp-signin-title" initial={{ opacity: 0, y: 24, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.3, ease: [0.28, 0.11, 0.32, 1] }} data-agent="landing-sign-in"
+            className="relative w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl bg-raised text-label shadow-xl p-7 space-y-4" style={{ fontFamily: 'inherit' }}>
+            <button type="button" onClick={() => setSigningIn(false)} aria-label="Close" className="absolute right-4 top-4 w-8 h-8 rounded-full bg-fill flex items-center justify-center text-label-2"><X className="w-4 h-4" /></button>
+            <AppIcon size={48} />
+            <div className="space-y-1.5 pr-6">
+              <h2 id="lp-signin-title" className="text-xl font-semibold tracking-tight">Sign in to start</h2>
+              <p className="text-sm text-label-2 leading-relaxed">Free. Your work is kept in your own private workspace and follows you to any device.</p>
+            </div>
+            <SignInOptions session={session ?? null} wide returnTo="/?studio=1" />
+            <p className="text-xs text-label-3">By continuing you agree to the <a href="/terms.html" className="text-blue hover:underline">terms</a> and the <a href="/privacy.html" className="text-blue hover:underline">privacy policy</a>.</p>
+          </motion.div>
+        </div>
+      )}
 
       {/* The 3D data field behind everything, and the agents' cursors above it. */}
       <canvas ref={canvas} aria-hidden="true" className="fixed inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0 }} />
@@ -570,7 +599,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
           <div className="ml-auto flex items-center gap-2.5">
             <a href={REPO} target="_blank" rel="noreferrer" className="hidden md:inline-flex lg:hidden min-[90rem]:inline-flex h-11 items-center px-5 rounded-full text-[15.5px] lp-dark-btn">View source</a>
             <div className="relative flex items-stretch h-11 rounded-full bg-white text-black text-[15.5px]">
-              <button type="button" onClick={start} className="px-5 rounded-l-full hover:bg-black/5 transition-colors" data-landing-start>Try for free</button>
+              <button type="button" onClick={start} className="px-5 rounded-l-full hover:bg-black/5 transition-colors" data-landing-start>{cta}</button>
               <span className="w-px my-0 bg-black/15" aria-hidden="true" />
               <button type="button" onClick={() => setMenu(m => !m)} aria-label="More ways to start" aria-expanded={menu} className="px-3 rounded-r-full hover:bg-black/5 transition-colors"><ChevronDown className="w-4 h-4" /></button>
               {menu && (
@@ -603,7 +632,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
           Do each step yourself, or let {AGENT_COUNT} AI agents do it for you. Every number comes from a real engine.
         </p>
         <div data-hero-fade className="lp-rise mt-10 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: '600ms' }}>
-          <button type="button" onClick={start} data-cur="try" className="h-[60px] px-8 rounded-full bg-white text-black text-[17px] inline-flex items-center gap-2 hover:bg-white/90 transition-colors">Try for free <ChevronRight className="w-4 h-4" /></button>
+          <button type="button" onClick={start} data-cur="try" className="h-[60px] px-8 rounded-full bg-white text-black text-[17px] inline-flex items-center gap-2 hover:bg-white/90 transition-colors">{cta} <ChevronRight className="w-4 h-4" /></button>
           <button type="button" onClick={() => goTo('lp-developers')} className="h-[60px] px-8 rounded-full text-[17px] lp-dark-btn">View the engine</button>
         </div>
       </section>
@@ -698,7 +727,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
             Statistics, causal inference, machine learning, forecasting and reports, behind one API. The studio uses the same calls you can make yourself.
           </p>
           <div className="mt-9 flex flex-wrap gap-4">
-            <button type="button" onClick={start} className="h-[56px] px-7 rounded-full bg-white text-black text-[17px] hover:bg-white/90 transition-colors">Try for free</button>
+            <button type="button" onClick={start} className="h-[56px] px-7 rounded-full bg-white text-black text-[17px] hover:bg-white/90 transition-colors">{cta}</button>
             <a href={`${REPO}/blob/main/docs/ENGINE_CAPABILITIES.md`} target="_blank" rel="noreferrer" className="h-[56px] px-7 rounded-full text-[17px] inline-flex items-center lp-dark-btn">Read the docs</a>
           </div>
           <dl className="mt-12 flex flex-wrap gap-x-12 gap-y-6">
@@ -812,7 +841,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
             </ul>
             <div className="mt-14">
               {p.primary
-                ? <button type="button" onClick={start} className="w-full h-[62px] rounded-full bg-white text-black text-[17px] hover:bg-white/90 transition-colors">{p.cta}</button>
+                ? <button type="button" onClick={start} className="w-full h-[62px] rounded-full bg-white text-black text-[17px] hover:bg-white/90 transition-colors">{p.primary ? cta : p.cta}</button>
                 : <a href={REPO} target="_blank" rel="noreferrer" className="w-full h-[62px] rounded-full text-[17px] inline-flex items-center justify-center lp-outline-btn">{p.cta}</a>}
             </div>
           </Card></div>

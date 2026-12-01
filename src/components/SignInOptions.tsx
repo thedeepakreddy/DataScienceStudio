@@ -9,7 +9,7 @@ import Orb from './Orb';
 import type { SessionInfo } from './AccountSheet';
 
 const here = () => (typeof window !== 'undefined' ? window.location.pathname || '/' : '/');
-const back = () => `returnTo=${encodeURIComponent(here())}`;
+
 
 /** Google's "G", drawn in its colours, for the Continue with Google button. */
 const GoogleG = () => (
@@ -22,7 +22,9 @@ const GoogleG = () => (
 );
 
 /** Every way to sign in that this studio offers. Says nothing when none is set up. */
-export default function SignInOptions({ session, wide = false }: { session: SessionInfo | null; wide?: boolean }) {
+export default function SignInOptions({ session, wide = false, returnTo }: { session: SessionInfo | null; wide?: boolean; /** Where to come back to (default: this page). */ returnTo?: string }) {
+  const target = returnTo ?? here();
+  const back = () => `returnTo=${encodeURIComponent(target)}`;
   const offers = session?.signIn;
   const [email, setEmail] = useState('');
   const [state, setState] = useState<{ kind: 'idle' | 'sending' } | { kind: 'sent'; to: string } | { kind: 'error'; message: string }>({ kind: 'idle' });
@@ -34,7 +36,7 @@ export default function SignInOptions({ session, wide = false }: { session: Sess
     setState({ kind: 'sending' });
     try {
       const r = await fetch('/api/auth/email/start', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, returnTo: here() }) });
+        body: JSON.stringify({ email, returnTo: target }) });
       const j = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(j.error || 'The link couldn’t be sent.');
       setState({ kind: 'sent', to: email.trim() });

@@ -101,6 +101,8 @@ export default function App() {
     setShowLanding(false);
     try { sessionStorage.setItem('studio.entered', '1'); } catch { /* the front page shows again next time */ }
   }, []);
+  // Back from signing in on the front page (?studio=1): straight into the studio once signed in.
+  const [enterAfterSignIn] = useState(() => new URLSearchParams(window.location.search).get('studio') === '1');
   const {
     businessProblem, bannerDismissed, setBannerDismissed,
     expertMode, setExpertMode,
@@ -242,6 +244,7 @@ export default function App() {
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
   // Who this browser is signed in as, and its private workspace (see AccountSheet).
   const [session, setSession] = useState<SessionInfo | null>(null);
+  const [sessionLoaded, setSessionLoaded] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const avatar = useAvatar();
   // The notebooks (switches beside the step bar) open in place of the step content; the
@@ -270,10 +273,11 @@ export default function App() {
     return describeSignInProblem(q.get('signin'));
   });
   useEffect(() => {
-    void fetchSession().then(setSession);
+    void fetchSession().then(s => { setSession(s); setSessionLoaded(true); });
     const q = new URLSearchParams(window.location.search);
-    if (q.has('signin') || q.has('github')) window.history.replaceState(null, '', window.location.pathname);
+    if (q.has('signin') || q.has('github') || q.has('studio')) window.history.replaceState(null, '', window.location.pathname);
   }, []);
+  useEffect(() => { if (enterAfterSignIn && session?.signedIn) closeLanding(); }, [enterAfterSignIn, session, closeLanding]);
 
   // Close the About sheet with Escape, like any system sheet.
   useEffect(() => {
@@ -1225,7 +1229,7 @@ export default function App() {
       {/* Assistive Touch Dynamic Gemini Co-pilot (Drag and move anywhere, controls all pipeline stages & data) */}
       {/* The agents at work on this page, and the user's way to take over. */}
       <AgentCursorLayer />
-      {showLanding && <Landing onStart={closeLanding} />}
+      {showLanding && <Landing onStart={closeLanding} session={sessionLoaded ? session : undefined} />}
       <SwarmTakeover status={swarm.run?.status ?? null} onPause={swarm.pause} onResume={swarm.resume} onCancel={swarm.cancel} />
 
       <AssistiveTouchBot
