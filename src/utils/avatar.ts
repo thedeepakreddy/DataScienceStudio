@@ -33,7 +33,7 @@ export type AvatarId = (typeof AVATAR_SETS)[number]['items'][number][0];
 const KEY = 'dss-avatar';
 const EVENT = 'studio:avatar';
 export const isAvatar = (v: unknown): v is AvatarId => AVATARS.some(a => a.id === v);
-/** The picture's address; without a choice, the default robot. */
+/** The picture's address; without a choice, the default astronaut. */
 export const avatarUrl = (id?: string | null) => `/avatars/${id && /^[a-z-]+$/.test(id) ? id : 'default'}.webp`;
 
 export function getAvatar(): AvatarId | null {
@@ -42,7 +42,7 @@ export function getAvatar(): AvatarId | null {
   return isAvatar(c) ? c : null;
 }
 
-/** Picks a picture (null: back to the default robot). */
+/** Picks a picture (null: back to the default astronaut). */
 export function setAvatar(id: AvatarId | null) {
   try { if (id) localStorage.setItem(KEY, id); else localStorage.removeItem(KEY); } catch { /* private mode */ }
   document.cookie = id ? `dss_avatar=${id}; Path=/; Max-Age=${2 * 365 * 86400}; SameSite=Lax` : 'dss_avatar=; Path=/; Max-Age=0; SameSite=Lax';
