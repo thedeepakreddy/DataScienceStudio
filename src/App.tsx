@@ -766,11 +766,11 @@ export default function App() {
 
       {/* Toolbar: identity on the left, global controls on the right. */}
       <header className="bg-canvas">
-        <div className="mx-auto max-w-[1400px] h-14 px-3 min-[380px]:px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
+        <div className="mx-auto max-w-[1400px] h-14 px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
             onClick={() => setActiveTab('ingest')}
-            className="flex items-center gap-2.5 min-w-0 rounded-lg -ml-1 px-1 py-1"
+            className="flex items-center gap-2.5 shrink-0 sm:shrink sm:min-w-0 rounded-lg -ml-1 px-1 py-1"
             id="brand_logo"
             aria-label="Data Science Studio — go to Import"
           >
@@ -788,7 +788,7 @@ export default function App() {
               </span>
             )}
 
-            <div className="segmented segmented-compact hidden min-[380px]:inline-flex" role="group" aria-label="Experience level">
+            <div className="segmented segmented-compact hidden min-[440px]:inline-flex" role="group" aria-label="Experience level">
               <button
                 type="button"
                 aria-pressed={!expertMode}
@@ -848,7 +848,7 @@ export default function App() {
             {/* Phones: the less-used controls live in one menu so the toolbar fits. */}
             <MoreMenu
               items={[
-                { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[380px]:hidden' },
+                { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[440px]:hidden' },
                 { label: 'History', icon: <History className="w-4 h-4" />, onSelect: () => setHistoryOpen(true) },
                 { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
               ]}
@@ -874,9 +874,11 @@ export default function App() {
 
       {/* Stage bar: the seven-step workflow. Stays in view while the page scrolls. */}
       <div className="material sticky top-0 z-40 border-b border-separator">
-        <div ref={stageBarRef} className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 overflow-x-auto scrollbar-none flex items-center gap-4">
+        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <div className="hidden xl:block flex-1" aria-hidden="true" />
-          <nav className="flex w-max shrink-0 mx-auto xl:mx-0 p-[3px] rounded-[11px] bg-fill" aria-label="Workflow steps">
+          {/* The steps scroll inside their own box on narrow screens; the notebooks wrap to their own row. */}
+          <div ref={stageBarRef} className="max-w-full overflow-x-auto scrollbar-none rounded-[11px]">
+          <nav className="flex w-max p-[3px] rounded-[11px] bg-fill" aria-label="Workflow steps">
             {STAGE_ORDER.map((id, idx) => {
               const stage = STAGES[id];
               const isSelected = activeTab === id && !notebook;
@@ -916,8 +918,9 @@ export default function App() {
               );
             })}
           </nav>
+          </div>
           {/* The notebooks: one joined pill in the corner, separate from the steps. */}
-          <div className="flex-1 flex justify-end">
+          <div className="xl:flex-1 flex justify-end">
             <nav className="flex w-max shrink-0 p-[3px] rounded-[11px] bg-fill" aria-label="Notebooks">
               {([['jupyter', 'Jupyter Notebook', NotebookPen], ['sql', 'SQL Notebook', Database]] as const).map(([kind, label, Icon]) => {
                 const on = notebook === kind;

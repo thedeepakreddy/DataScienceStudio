@@ -1063,3 +1063,6 @@
 .lp-tag-name { font-weight: 650; }
 .lp-tag-say { font-weight: 450; opacity: 0.92; padding-left: 7px; border-left: 1px solid rgba(255,255,255,0.35); overflow: hidden; text-overflow: ellipsis; }
 .lp-tag-say:empty { display: none; }
+
+/* An open dialog sits above the floating Ask AI button and its chat: they step aside until it closes. */
+body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe { visibility: hidden; }

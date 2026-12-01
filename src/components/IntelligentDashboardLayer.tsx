@@ -249,7 +249,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       case 'KPI Cards': {
         const kpiCols = config?.topKPIs && config.topKPIs.length > 0 ? config.topKPIs : dataset.columns.filter((c:any)=>c.type==='numeric').map((c:any)=>c.name);
         return (
-          <div key={key} className="grid grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-7 w-full mb-7">
+          <div key={key} className="grid grid-cols-2 md:grid-cols-4 gap-5 sm:gap-7 w-full mb-7">
             {kpiCols.slice(0, 4).map((col: string) => (
               // @ts-ignore
               <KPICard key={col} column={col} />

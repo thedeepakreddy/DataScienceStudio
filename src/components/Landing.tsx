@@ -558,17 +558,17 @@ export default function Landing({ onStart }: { onStart: () => void }) {
 
       {/* Header */}
       <header className="sticky top-0 z-30" style={{ background: 'rgba(10,10,10,0.82)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderBottom: `1px solid ${C.line}` }}>
-        <div className="mx-auto max-w-[1400px] h-[68px] px-4 sm:px-6 lg:px-8 flex items-center gap-6 lg:gap-10">
+        <div className="mx-auto max-w-[1400px] h-[68px] px-4 sm:px-6 lg:px-8 flex items-center gap-6 xl:gap-10">
           <button type="button" onClick={() => scroller.current?.scrollTo({ top: 0, behavior: 'smooth' })} className="flex items-center gap-2.5 shrink-0" aria-label="Back to the top">
             <AppIcon size={30} tone="onDark" />
-            <span className="hidden sm:inline font-brand text-[20px] leading-none">Data Science Studio</span>
+            <span className="hidden sm:inline lg:hidden xl:inline font-brand text-[20px] leading-none">Data Science Studio</span>
           </button>
-          <nav className="hidden lg:flex items-center gap-8 text-[15.5px]" aria-label="Sections">
+          <nav className="hidden lg:flex items-center gap-6 xl:gap-8 text-[15.5px]" aria-label="Sections">
             {navItems.map(([label, id]) => <button key={id} type="button" className="lp-nav" onClick={() => goTo(id)}>{label}</button>)}
             <a className="lp-nav" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
           </nav>
           <div className="ml-auto flex items-center gap-2.5">
-            <a href={REPO} target="_blank" rel="noreferrer" className="hidden md:inline-flex h-11 items-center px-5 rounded-full text-[15.5px] lp-dark-btn">View source</a>
+            <a href={REPO} target="_blank" rel="noreferrer" className="hidden md:inline-flex lg:hidden min-[90rem]:inline-flex h-11 items-center px-5 rounded-full text-[15.5px] lp-dark-btn">View source</a>
             <div className="relative flex items-stretch h-11 rounded-full bg-white text-black text-[15.5px]">
               <button type="button" onClick={start} className="px-5 rounded-l-full hover:bg-black/5 transition-colors" data-landing-start>Try for free</button>
               <span className="w-px my-0 bg-black/15" aria-hidden="true" />
@@ -585,7 +585,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
       </header>
 
       {/* Hero */}
-      <section data-hero data-cursor-scene="hero" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28 text-center min-h-[86vh]">
+      <section data-hero data-cursor-scene="hero" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28 pb-[14vh] text-center min-h-[86vh]">
         {/* A soft dark veil behind the headline, so it reads over the brightest part of the field. */}
         <div aria-hidden="true" className="absolute inset-x-0 top-[6%] h-[82%] pointer-events-none -z-10" style={{ background: 'radial-gradient(60% 55% at 50% 48%, rgba(10,10,10,0.62), rgba(10,10,10,0.25) 55%, transparent 78%)' }} />
         <button type="button" onClick={start} data-hero-fade style={{ animationDelay: '80ms' }} className="lp-rise inline-flex items-center gap-2 sm:gap-3 h-11 pl-2 pr-2 rounded-full text-[13.5px] sm:text-[15px] lp-badge max-w-full">
@@ -687,7 +687,7 @@ export default function Landing({ onStart }: { onStart: () => void }) {
 
       <Team demo={demo} />
 
-      <div className="relative z-10"><Marquee /></div>
+      <div className="relative z-10 overflow-x-clip"><Marquee /></div>
 
       {/* For developers */}
       <section id="lp-developers" data-scene="1" data-cursor-scene="dev" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center scroll-mt-24">
