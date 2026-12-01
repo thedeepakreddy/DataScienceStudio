@@ -100,7 +100,7 @@ export default function AutomatePanel({ dataset = null }: { dataset?: Dataset | 
           </div>
         </div>
         {job && (
-          <p className={`text-sm ${job.status === 'error' ? 'text-red' : 'text-label-2'}`} role="status">
+          <p className={`text-sm ${job.status === 'failed' ? 'text-red' : 'text-label-2'}`} role="status">
             {['queued', 'running'].includes(job.status) ? <><Orb state="solving" label="Running" /> {job.message} · {Math.round(job.progress * 100)}%</>
               : job.status === 'done' ? `Done: ${job.label}. The results are in the run history (Report → Engine runs).` : `${job.label}: ${job.error?.message ?? job.status}`}
           </p>

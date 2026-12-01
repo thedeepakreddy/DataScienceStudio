@@ -130,7 +130,7 @@ export default function AgentCursorLayer() {
 
     setPointers(prev => {
       const old = prev[pointerId];
-      const base = old ?? { id: pointerId, agent: e.agent, x: window.innerWidth - 80, y: window.innerHeight - 120, waiting: false, clicks: 0 };
+      const base: Pointer = old ?? ({ id: pointerId, agent: e.agent, x: window.innerWidth - 80, y: window.innerHeight - 120, waiting: false, clicks: 0 } as unknown as Pointer);
       const hold = !!lighting;
       // Rays flash on each click, and once when typing into a field starts.
       const click = CLICKY.has(e.action) && !(e.action === 'type' && base.action === 'type') || e.action === 'open';

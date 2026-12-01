@@ -30,7 +30,7 @@ export default function StatisticsStage({ dataset }: { dataset: Dataset }) {
   // Tests run in this visit, for multiple-comparison correction.
   const [sessionTests, setSessionTests] = useState<SessionTest[]>([]);
 
-  const builtins = useMemo<Record<GroupId, Record<string, BuiltinMethod>>>(() => ({
+  const builtins = useMemo<Partial<Record<GroupId, Record<string, BuiltinMethod>>>>(() => ({
     compare: { quick: { title: 'Compare two columns', answers: '', render: () => <StatsCompare dataset={dataset} sessionTests={sessionTests} onTestRun={t => setSessionTests(prev => [...prev, t])} /> } },
     regression: { quick: { title: 'Linear / logistic regression', answers: '', render: () => <StatsRegression dataset={dataset} /> } },
     power: {

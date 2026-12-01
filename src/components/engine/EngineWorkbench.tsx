@@ -135,7 +135,7 @@ function Jobs() {
               </div>
               {['queued', 'running'].includes(j.status)
                 ? <><span className="text-xs text-label-2 tabular-nums">{Math.round(j.progress * 100)}%</span><button type="button" className="btn btn-sm btn-plain text-red" onClick={() => engine.jobs.cancel(j.id).then(load)}>Stop</button></>
-                : <span className={`text-xs ${j.status === 'done' ? 'text-green' : j.status === 'error' ? 'text-red' : 'text-label-2'}`}>{j.status}</span>}
+                : <span className={`text-xs ${j.status === 'done' ? 'text-green' : j.status === 'failed' ? 'text-red' : 'text-label-2'}`}>{j.status}</span>}
               {j.status === 'done' && <button type="button" className="btn btn-sm btn-plain" onClick={() => view(j.id)}>{open?.id === j.id ? 'Hide' : 'Result'}</button>}
             </div>
             {open?.id === j.id && <pre className="text-[11px] bg-fill rounded-lg p-3 max-h-80 overflow-auto">{JSON.stringify({ ...open.result, manifest: undefined }, null, 2).slice(0, 60000)}</pre>}

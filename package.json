@@ -17,6 +17,9 @@
   "dependencies": {
     "@duckdb/duckdb-wasm": "1.32.0",
     "@google/genai": "^2.4.0",
+    "@paper-design/shaders": "^0.0.82",
+    "@react-three/fiber": "^9.8.2",
+    "@shadergradient/react": "^2.4.20",
     "@tailwindcss/vite": "^4.1.14",
     "@types/pg": "^8.20.0",
     "@vis.gl/react-google-maps": "^1.8.3",
@@ -35,6 +38,7 @@
     "jose": "^6.2.18",
     "jspdf": "^4.2.1",
     "leaflet": "^1.9.4",
+    "liquid-glass-react": "^1.1.1",
     "lucide-react": "^0.546.0",
     "mathjs": "^15.2.0",
     "motion": "^12.23.24",

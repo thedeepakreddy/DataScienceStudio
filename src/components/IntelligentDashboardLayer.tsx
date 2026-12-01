@@ -419,7 +419,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       <div className="flex gap-7 items-start w-full transition-all">
         {/* Dynamic Charts Area */}
         <div className={`flex-1 transition-all ${(expertMode && sidebarOpen) ? 'w-[70%]' : 'w-full'}`}>
-          <DashGrid storageKey={`dash-grid:${datasetId ?? dataset.filename}`} perRow={layout === '1-col' ? 1 : layout === '3-col' ? 3 : 2}
+          <DashGrid storageKey={`dash-grid:${datasetId ?? dataset.filename}`} perRow={layout === 'full' ? 1 : layout === '3-col' ? 3 : 2}
             items={gridItems} />
         </div>
 

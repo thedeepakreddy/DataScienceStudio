@@ -1,0 +1,39 @@
+/**
+ * @license
+ * SPDX-License-Identifier: BUSL-1.1
+ */
+
+// What the engine's owner area returns (mlops_service/engine/owner.py).
+import type { GlobePoint } from './Globe';
+
+export type Overview = {
+  kpis: { users: number; signedIn: number; activeToday: number; online: number; active: number; activePrev: number; errors24h: number; errorsPrev24h: number; newUsers: number };
+  series: { day: string; active: number; signups: number; errors: number; uses: number }[];
+  countries: [string, number][];
+  methods: Record<string, number>;
+  mostUsed: [string, number][];
+  attention: { level: string; text: string; where: string }[];
+  points?: GlobePoint[];
+};
+export type Suspension = { by: string; at: number; reason: string; scope: 'all' | 'ai' };
+export type UserRow = {
+  acct: string; name?: string | null; email?: string | null; provider: string; city?: string | null; country?: string | null;
+  first: number; last: number; runs: number; ai: number; errors: number; devices: number; risk: 'low' | 'medium' | 'high'; suspended?: Suspension | null;
+};
+export type UserDetail = {
+  acct: string; name?: string | null; email?: string | null; provider?: string | null; ws?: string | null; city?: string | null; country?: string | null; first: number; last: number;
+  devices: { id: string; browser?: string; os?: string; mobile?: boolean; city?: string; country?: string; first: number; last: number }[];
+  places: { city?: string | null; country: string; last: number }[];
+  counts: { runs: number; ai: number; errors: number; limited: number };
+  sharedDeviceWith: string[];
+  activity: { t: number; kind: string; what?: string; ok?: boolean; ms?: number; service?: string; message?: string; city?: string; country?: string }[];
+  suspended?: Suspension | null; note: string; flags: Flag[];
+};
+export type Issue = {
+  id: string; service: string; level: string; message: string; count: number; users: number; names: string[]; first: number; last: number;
+  status: 'new' | 'investigating' | 'known' | 'resolved'; version?: string;
+  sample: { stack?: string; path?: string; status?: number; acct?: string; browser?: string; os?: string; city?: string; country?: string; request?: string; where?: string; t: number };
+};
+export type LogRow = { t: number; kind: string; service?: string; level?: string; message?: string; what?: string; who?: string; ok?: boolean; ms?: number; action?: string; target?: string };
+export type Flag = { id: string; kind: string; level: 'high' | 'medium' | 'low'; who: string; detail: string; accts: string[] };
+export type Service = { name: string; id: string; status: 'up' | 'degraded' | 'down'; ms: number | null; version?: string | null; detail?: string };

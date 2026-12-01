@@ -1,6 +1,9 @@
 import React, { createContext, useContext, useState, ReactNode } from 'react';
 import type { KpiDefinition } from '../utils/kpiFormula';
 
+/** A numeric slicer: the column's range, and the part kept (currentMin–currentMax). */
+export type Slicer = { min: number; max: number; currentMin?: number; currentMax?: number };
+
 interface DashboardContextType {
   filteredData: any[];
   setFilteredData: (data: any[]) => void;
@@ -12,10 +15,10 @@ interface DashboardContextType {
   dateRanges: Record<string, { start: string; end: string }>;
   setDateRanges: (ranges: Record<string, { start: string; end: string }>) => void;
   categoryFilters: Record<string, string[]>;
-  setCategoryFilters: (filters: Record<string, string[]>) => void;
+  setCategoryFilters: React.Dispatch<React.SetStateAction<Record<string, string[]>>>;
   // For Slicers Panel
-  numericSlicers: Record<string, { min: number; max: number }>;
-  setNumericSlicers: (slicers: Record<string, { min: number; max: number }>) => void;
+  numericSlicers: Record<string, Slicer>;
+  setNumericSlicers: React.Dispatch<React.SetStateAction<Record<string, Slicer>>>;
   // Dashboard Config state
   config: any;
   setConfig: (config: any) => void;
@@ -36,7 +39,7 @@ export const DashboardProvider = ({ children, initialData }: { children: ReactNo
   const [layout, setLayout] = useState<'2-col' | '3-col' | 'full'>('2-col');
   const [dateRanges, setDateRanges] = useState<Record<string, { start: string; end: string }>>({});
   const [categoryFilters, setCategoryFilters] = useState<Record<string, string[]>>({});
-  const [numericSlicers, setNumericSlicers] = useState<Record<string, { min: number; max: number }>>({});
+  const [numericSlicers, setNumericSlicers] = useState<Record<string, Slicer>>({});
   const [config, setConfig] = useState<any>(null);
   const [activeComponents, setActiveComponents] = useState<any[]>([]);
   const [kpis, setKpis] = useState<KpiDefinition[]>([]);

@@ -117,7 +117,7 @@ export default function RetrainPanel({ dataset, onScheduled }: { dataset: Datase
       </div>
       {error && <p className="text-sm text-red" role="alert">{error}</p>}
       {job && ['queued', 'running'].includes(job.status) && <p className="text-sm text-label-2" role="status"><Orb state="solving" label="Running" /> {job.message} · {Math.round(job.progress * 100)}%</p>}
-      {job?.status === 'error' && <p className="text-sm text-red" role="alert">{job.error?.message}</p>}
+      {job?.status === 'failed' && <p className="text-sm text-red" role="alert">{job.error?.message}</p>}
       {result && (
         <div className={`rounded-xl px-3 py-2.5 text-sm ${result.retrained ? 'bg-green/10' : 'bg-fill'}`} role="status" data-agent="retrain-result">
           <p className="font-medium text-label">{result.decision}</p>
