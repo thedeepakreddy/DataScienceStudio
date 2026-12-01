@@ -771,11 +771,11 @@
 /* Switching steps: the page slides in from the side it comes from (forward from the right,
    back from the left), un-blurring, and its sections arrive one after another. */
 @keyframes stage-in-fwd {
-  from { opacity: 0; transform: translateX(32px) scale(0.995); filter: blur(6px); }
+  from { opacity: 0; transform: translateX(32px); filter: blur(6px); }
   to { opacity: 1; transform: none; filter: none; }
 }
 @keyframes stage-in-back {
-  from { opacity: 0; transform: translateX(-32px) scale(0.995); filter: blur(6px); }
+  from { opacity: 0; transform: translateX(-32px); filter: blur(6px); }
   to { opacity: 1; transform: none; filter: none; }
 }
 @keyframes stage-title-in {
