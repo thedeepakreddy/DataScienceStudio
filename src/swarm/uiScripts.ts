@@ -78,6 +78,7 @@ export const UI_SCRIPTS: Record<string, UiScript> = {
 
   'data.fill_missing': async (p, d, port) => {
     await d.navigate('clean', 'Opening Clean');
+    await d.click('clean-tool-fill', 'Fill gaps');
     await d.claim('area-fill', `Filling “${p.column}”`);
     await d.select('fill-column', p.column, `Choosing “${p.column}”`);
     await d.click(`fill-strategy-${p.strategy}`, `Using the ${p.strategy}`);
@@ -86,6 +87,7 @@ export const UI_SCRIPTS: Record<string, UiScript> = {
 
   'data.drop_columns': async (p, d, port) => {
     await d.navigate('clean', 'Opening Clean');
+    await d.click('clean-tool-columns', 'Columns');
     await d.claim('area-remove-columns', 'Removing columns');
     const cols = p.columns as string[];
     if (cols.length !== 1) throw new UiError('Several columns are removed directly.');

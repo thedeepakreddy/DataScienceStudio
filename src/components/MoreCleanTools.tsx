@@ -20,7 +20,7 @@ import { runWorkflow, workflowSteps } from '../operations/workflows';
 import { ACCEPT_ATTRIBUTE, readDataFile } from '../utils/fileImport';
 import Orb from './Orb';
 
-type Tab = 'standardise' | 'filter' | 'duplicates' | 'rules' | 'combine' | 'summarise' | 'workflows';
+export type Tab = 'standardise' | 'filter' | 'duplicates' | 'rules' | 'combine' | 'summarise' | 'workflows';
 
 interface Preview {
   result: OperationResult;
@@ -36,6 +36,11 @@ interface MoreCleanToolsProps {
   datasetId: string | null;
   activeVersionId?: string | null;
   onApply: (result: OperationResult, applied?: AppliedOperation) => void;
+  /** Show this tool only, without the heading, tool bar or card (the page has its own). */
+  tab?: Tab;
+  bare?: boolean;
+  /** Tells the page about a preview (or its end), so the table can show what would change. */
+  onPreview?: (after: Dataset | null) => void;
 }
 
 const AGG_LABELS: Record<AggregateFn, string> = {
@@ -51,8 +56,9 @@ const RULE_LABELS: Record<RuleKind, string> = {
 };
 
 /** Previewable cleaning and reshaping tools, all running the shared operation registry. */
-export default function MoreCleanTools({ dataset, datasetId, activeVersionId = null, onApply }: MoreCleanToolsProps) {
-  const [tab, setTab] = useState<Tab>('standardise');
+export default function MoreCleanTools({ dataset, datasetId, activeVersionId = null, onApply, tab: fixedTab, bare = false, onPreview }: MoreCleanToolsProps) {
+  const [ownTab, setTab] = useState<Tab>('standardise');
+  const tab = fixedTab ?? ownTab;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [error, setError] = useState<string | null>(null);
   const names = dataset.columns.map(c => c.name);
@@ -62,6 +68,7 @@ export default function MoreCleanTools({ dataset, datasetId, activeVersionId = n
   // Any change to the inputs, the tab or the data makes an old preview stale.
   const reset = () => { setPreview(null); setError(null); };
   const livePreview = preview && preview.source === dataset && preview.tab === tab ? preview : null;
+  useEffect(() => { onPreview?.(livePreview ? livePreview.result.dataset : null); }, [livePreview]); // eslint-disable-line react-hooks/exhaustive-deps
   // A column picked earlier may have been removed since; fall back to the first.
   const valid = (v: string, fallback = first) => (names.includes(v) ? v : fallback);
 
@@ -182,19 +189,19 @@ export default function MoreCleanTools({ dataset, datasetId, activeVersionId = n
   const topValues = stdCol?.statistics.mostCommon?.map(m => m.value) ?? [];
 
   return (
-    <section aria-labelledby="more-tools-heading" className="space-y-5">
-      <div>
+    <section aria-label="More tools" className="space-y-5">
+      {!bare && <div>
         <h2 id="more-tools-heading" data-agent="area-more-tools" className="section-title">More tools</h2>
         <p className="mt-1 text-sm text-label-2">Preview a change before you apply it. Every change is saved as a new version you can undo.</p>
-      </div>
+      </div>}
 
-      <ModelToolbar<Tab> label="More cleaning tools" agentPrefix="more-tab" active={tab} onOpen={id => { setTab(id); setError(null); }}
+      {!bare && <ModelToolbar<Tab> label="More cleaning tools" agentPrefix="more-tab" active={tab} onOpen={id => { setTab(id); setError(null); }}
         tools={([
           ['standardise', 'Standardise'], ['filter', 'Filter rows'], ['duplicates', 'Duplicates'],
           ['rules', 'Quality rules'], ['combine', 'Combine'], ['summarise', 'Summarise'], ['workflows', 'Workflows'],
-        ] as [Tab, string][]).map(([id, label]) => ({ id, label, hint: '' }))} />
+        ] as [Tab, string][]).map(([id, label]) => ({ id, label, hint: '' }))} />}
 
-      <div className="card p-4 sm:p-5">
+      <div className={bare ? '' : 'card p-4 sm:p-5'}>
         {tab === 'standardise' && (
           <div className="space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -510,7 +517,7 @@ export default function MoreCleanTools({ dataset, datasetId, activeVersionId = n
           </p>
         )}
 
-        {livePreview && <PreviewPanel before={dataset} preview={livePreview} onApply={apply} onCancel={reset} />}
+        {livePreview && <PreviewPanel before={dataset} preview={livePreview} onApply={apply} onCancel={reset} compact={!!onPreview} />}
       </div>
     </section>
   );
@@ -520,19 +527,19 @@ function PreviewButton({ onClick }: { onClick: () => void }) {
   return <button type="button" data-agent="tool-preview" onClick={onClick} className="btn btn-secondary">Preview</button>;
 }
 
-function PreviewPanel({ before, preview, onApply, onCancel }: { before: Dataset; preview: Preview; onApply: () => void; onCancel: () => void }) {
+function PreviewPanel({ before, preview, onApply, onCancel, compact }: { before: Dataset; preview: Preview; onApply: () => void; onCancel: () => void; /** The page's table shows the rows. */ compact?: boolean }) {
   const after = preview.result.dataset;
   const cols = after.columns.slice(0, 8).map(c => c.name);
   const rows = after.rows.slice(0, 5);
   const fmt = (v: unknown) => (v === null || v === undefined || v === '' ? '—' : typeof v === 'number' ? String(parseFloat(v.toFixed(4))) : String(v));
   return (
     <div className="mt-5 rounded-2xl bg-well p-4 animate-fade-in" role="region" aria-label="Preview">
-      <p className="text-sm font-semibold text-label">Preview</p>
+      <p className="text-sm font-semibold text-label">Preview{compact ? ' · shown in the table in orange' : ''}</p>
       <p className="mt-1 text-sm text-label">{preview.result.summary}</p>
       <p className="mt-1 text-xs text-label-2 tabular-nums">
         {before.rows.length.toLocaleString()} rows × {before.columns.length} columns → {after.rows.length.toLocaleString()} rows × {after.columns.length} columns
       </p>
-      {rows.length > 0 && (
+      {!compact && rows.length > 0 && (
         <div className="mt-3 overflow-x-auto rounded-xl border border-separator bg-surface">
           <table className="w-full text-xs tabular-nums">
             <thead>
@@ -551,7 +558,7 @@ function PreviewPanel({ before, preview, onApply, onCancel }: { before: Dataset;
       )}
       <div className="mt-4 flex gap-2">
         <button type="button" data-agent="tool-apply" onClick={onApply} className="btn btn-primary">Apply</button>
-        <button type="button" onClick={onCancel} className="btn btn-secondary">Cancel</button>
+        <button type="button" data-agent="tool-cancel" onClick={onCancel} className="btn btn-secondary">Cancel</button>
       </div>
     </div>
   );
