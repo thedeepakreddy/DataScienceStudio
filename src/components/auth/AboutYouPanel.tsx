@@ -73,7 +73,7 @@ function CountryPicker({ value, onChange, options }: { value: string; onChange: 
             <label className="flex items-center gap-2 h-10 px-3 rounded-xl bg-well">
               <Search className="w-4 h-4 text-label-3" />
               <input autoFocus value={q} onChange={e => setQ(e.target.value)} placeholder="Search country or code" aria-label="Search countries"
-                className="flex-1 min-w-0 bg-transparent outline-none text-[14px] text-label placeholder:text-label-3" />
+                className="flex-1 min-w-0 bg-transparent outline-none focus:outline-none focus-visible:outline-none focus-visible:shadow-none text-[14px] text-label placeholder:text-label-3" />
             </label>
             <ul role="listbox" aria-label="Countries" className="mt-1 max-h-[232px] overflow-y-auto">
               {shown.map(([c, d]) => (
