@@ -4,6 +4,7 @@ import { Lightbulb, FlaskConical, Play, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
 import { useLogRun } from '../contexts/WorkspaceContext';
+import AiPanel from './AiPanel';
 
 interface HypothesisLabProps {
   dataset: Dataset;
@@ -166,18 +167,18 @@ export default function HypothesisLab({ dataset }: HypothesisLabProps) {
 
         <div className="flex flex-col md:flex-row gap-6 max-w-4xl mx-auto">
           {/* AI Generator Side */}
-          <div className="flex-1 bg-well p-6 rounded-xl border border-separator flex flex-col items-center justify-center text-center">
+          <AiPanel as="div" design="ice" label="AI hypotheses" wide={false} className="flex-1" innerClassName="flex flex-col items-center justify-center text-center">
             <h4 className="font-semibold text-label text-sm mb-2">Let AI find patterns</h4>
             <p className="text-xs text-label-2 mb-6">Automatically generate and test intelligent hypotheses based on your data distribution.</p>
             <button
               onClick={generateHypotheses}
               disabled={loading}
-              className="bg-blue hover:bg-blue disabled:bg-fill disabled:text-label-2 text-white font-semibold py-3 px-6 rounded-xl transition-all inline-flex items-center justify-center gap-2 w-full text-sm"
+              className="bg-label hover:opacity-90 disabled:bg-fill disabled:text-label-2 disabled:opacity-100 text-canvas font-semibold py-3 px-6 rounded-xl transition-all inline-flex items-center justify-center gap-2 w-full text-sm"
             >
               {loading ? <Orb state="searching" label="Looking for patterns" /> : <Lightbulb className="w-4 h-4" />}
               {loading ? 'Looking for patterns…' : 'Generate Deep Hypotheses'}
             </button>
-          </div>
+          </AiPanel>
 
           {/* Divider on desktop */}
           <div className="hidden md:flex items-center justify-center">

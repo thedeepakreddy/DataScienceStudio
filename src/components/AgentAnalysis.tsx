@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import AiIcon from './AiIcon';
-import { Bot, AlertCircle, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
+import { AlertCircle, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Dataset, AgentRunResult, AgentStep } from '../types';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
+import AiPanel from './AiPanel';
 
 interface AgentAnalysisProps {
   dataset: Dataset;
@@ -60,11 +61,8 @@ export default function AgentAnalysis({ dataset, target, features, championModel
 
   return (
     <div className="space-y-6 animate-fade-in">
-      <div className="bg-surface border border-separator rounded-xl p-6 sm:p-8">
+      <AiPanel as="div" design="ember" label="AI agents" wide={false}>
         <div className="flex items-start gap-4 mb-6">
-          <div className="flex items-center justify-center shrink-0">
-            <Bot className="w-6 h-6 text-blue" />
-          </div>
           <div>
             <h3 className="text-lg font-semibold text-label">AI agent analysis</h3>
             <p className="text-sm text-label-2 mt-1 max-w-2xl">
@@ -86,7 +84,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
         {!result && !loading && (
           <button
             onClick={runAgent}
-            className="bg-blue hover:bg-blue text-white font-semibold text-sm py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-sm"
+            className="bg-label hover:opacity-90 text-canvas font-semibold text-sm py-3 px-6 rounded-xl flex items-center justify-center gap-2 shadow-sm"
           >
             <AiIcon className="w-4 h-4" /> Run AI agent analysis
           </button>
@@ -139,7 +137,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
             </div>
           </div>
         )}
-      </div>
+      </AiPanel>
     </div>
   );
 }

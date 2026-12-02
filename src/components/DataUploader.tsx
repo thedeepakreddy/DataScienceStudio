@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-import EngineImport from './engine/EngineImport';
+import ImportSources from './engine/EngineImport';
 import WorkspaceProjects from './engine/WorkspaceProjects';
 import React, { useState, useRef } from 'react';
 import AiIcon from './AiIcon';
@@ -19,6 +19,7 @@ import GitHubDialog from './github/GitHubDialog';
 import ImportHero from './import/ImportHero';
 import SampleCard from './import/SampleCard';
 import { DATA_FILE } from '../github/client';
+import AiPanel from './AiPanel';
 
 interface DataUploaderProps {
   onDatasetLoaded: (dataset: Dataset) => void;
@@ -240,9 +241,8 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
 
       {/* AI recommendation for this dataset + goal. */}
       {currentDataset && (isGeneratingIntel || pipelineIntelligence) && (
-        <section className="card p-4 sm:p-5 animate-fade-in" aria-label="Recommended approach">
+        <AiPanel design="aurora" label="AI suggestion" className="animate-fade-in" aria-label="Recommended approach">
           <div className="flex items-center gap-2">
-            <AiIcon className="w-[18px] h-[18px] text-blue" />
             <h2 className="text-lg font-semibold tracking-tight text-label">Recommended approach</h2>
           </div>
 
@@ -272,7 +272,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
               </div>
             </dl>
           )}
-        </section>
+        </AiPanel>
       )}
 
       {/* Goal — optional, and editable at any time. */}
@@ -386,7 +386,9 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
             : 'Upload a file from your computer. Your data stays in this session.'}
         </p>
 
-        <div className={`mt-4 grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
+        <div className="mt-4" />
+        <ImportSources upload={<>
+        <div className={`grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
           <ImportHero compact dragging={isDragging} reading={readingFile} maxMb={MAX_FILE_BYTES / 1048576}
             onOpen={() => fileInputRef.current?.click()}
             dropHandlers={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
@@ -415,6 +417,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
             </div>
           </div>
         )}
+        </>} />
       </section>
 
       {/* Samples */}
@@ -438,6 +441,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
       {/* Data source: the polished drop area (ShaderGradient, a 3D data field, liquid glass). */}
       <section aria-labelledby="source-heading">
         <h2 id="source-heading" className="sr-only">Add your data</h2>
+        <ImportSources upload={<>
         <div className={`grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
           <ImportHero dragging={isDragging} reading={readingFile} maxMb={MAX_FILE_BYTES / 1048576}
             onOpen={() => fileInputRef.current?.click()}
@@ -467,18 +471,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
             </div>
           </div>
         )}
-      </section>
-
-      {/* Samples: each with its own living colour (Paper Shaders). */}
-      <section aria-labelledby="samples-heading" data-agent="area-samples">
-        <h2 id="samples-heading" className="text-[22px] font-semibold tracking-[-0.02em] text-label">Or start with a sample</h2>
-        <p className="mt-1 text-[15px] text-label-2">Ready-made datasets for trying the whole workflow.</p>
-        <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
-          {SAMPLES.map(({ key, match, title, description, icon }) => (
-            <SampleCard key={key} id={key} title={title} description={description} icon={icon}
-              active={!!currentDataset?.filename.includes(match)} onClick={() => loadSample(key)} />
-          ))}
-        </div>
+        </>} />
       </section>
 
       {/* Goal — optional, and editable at any time. */}
@@ -524,10 +517,21 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
         )}
       </section>
 
+      {/* Samples: each with its own living colour (Paper Shaders). */}
+      <section aria-labelledby="samples-heading" data-agent="area-samples">
+        <h2 id="samples-heading" className="text-[22px] font-semibold tracking-[-0.02em] text-label">Or start with a sample</h2>
+        <p className="mt-1 text-[15px] text-label-2">Ready-made datasets for trying the whole workflow.</p>
+        <div className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4 sm:gap-5">
+          {SAMPLES.map(({ key, match, title, description, icon }) => (
+            <SampleCard key={key} id={key} title={title} description={description} icon={icon}
+              active={!!currentDataset?.filename.includes(match)} onClick={() => loadSample(key)} />
+          ))}
+        </div>
+      </section>
+
         </>
       )}
       <WorkspaceProjects />
-      <EngineImport />
     </div>
   );
 }

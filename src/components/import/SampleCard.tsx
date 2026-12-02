@@ -5,11 +5,12 @@
 
 // A sample dataset as a card: a living colour tile (Paper Shaders), a light that follows the
 // pointer, and a gentle lift. Each sample has its own colours.
-import React from 'react';
+import React, { useState } from 'react';
 import { motion } from 'motion/react';
 import { ArrowRight, type LucideIcon } from 'lucide-react';
 import { MeshGradient } from '../../owner/ui';
 import { useDark, useRichEffects } from './studioGlass';
+import SampleGraph from './SampleGraph';
 
 export const SAMPLE_COLOURS: Record<string, { light: string[]; dark: string[] }> = {
   churn: { light: ['#0A84FF', '#64D2FF', '#5E5CE6', '#E8F1FF'], dark: ['#0A84FF', '#0A2A6B', '#5E5CE6', '#02040A'] },
@@ -24,18 +25,20 @@ export default function SampleCard({ id, title, description, icon: Icon, active,
   const rich = useRichEffects();
   const c = SAMPLE_COLOURS[id] ?? SAMPLE_COLOURS.churn;
   const colours = dark ? c.dark : c.light;
+  const [replay, setReplay] = useState(0);
   return (
     <motion.button type="button" data-agent={`sample-${id}`} onClick={onClick} aria-pressed={active}
-      whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 380, damping: 28 }}
+      onMouseEnter={() => setReplay(n => n + 1)} whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={{ type: 'spring', stiffness: 380, damping: 28 }}
       onMouseMove={e => { const r = e.currentTarget.getBoundingClientRect(); e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`); e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`); }}
       className={`group relative overflow-hidden text-left rounded-[26px] bg-surface p-2 flex flex-col ${active ? 'ring-2 ring-blue' : ''}`}
       style={{ boxShadow: dark ? 'inset 0 0 0 0.5px rgba(255,255,255,0.1), 0 20px 50px -30px rgba(0,0,0,0.9)' : '0 0 0 0.5px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04), 0 24px 50px -32px rgba(30,50,110,0.35)' }}>
       {/* The colour tile. */}
-      <span className="relative block h-[132px] rounded-[20px] overflow-hidden" style={{ background: `linear-gradient(135deg, ${colours[0]}, ${colours[2]})` }}>
+      <span className="relative block h-[148px] rounded-[20px] overflow-hidden" style={{ background: `linear-gradient(135deg, ${colours[0]}, ${colours[2]})` }}>
         {rich && <MeshGradient colors={colours} distortion={0.85} swirl={0.6} speed={0.25} grainOverlay={0.06} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%' }} />}
         <span className="absolute left-4 top-4 text-white" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.35))' }}>
           <Icon className="w-6 h-6" />
         </span>
+        <SampleGraph id={id} replay={replay} />
         {active && <span className="absolute right-3 top-3 px-2.5 py-1 rounded-full text-[12px] font-semibold bg-white/90 text-black">In use</span>}
       </span>
       <span className="px-3 pt-3.5 pb-3 flex-1 flex flex-col">

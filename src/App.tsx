@@ -44,6 +44,7 @@ import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
 import { aiKeyHeaders, getUserGeminiKey, AI_KEY_CHANGED_EVENT } from './utils/aiKey';
 import { buildAdvisoryFallback } from './utils/advisoryFallback';
 import Landing from './components/Landing';
+import RemoveDatasetButton from './components/RemoveDatasetButton';
 import { usePipelineContext, PipelineStage } from './contexts/PipelineContext';
 import { STAGES, STAGE_ORDER } from './stages';
 import { apiFetch, API_SETTLED_EVENT } from './utils/api';
@@ -52,7 +53,8 @@ import HistorySheet from './components/HistorySheet';
 import JobsButton from './components/JobsButton';
 import ExperimentsPanel from './components/ExperimentsPanel';
 import ModelStage from './components/model/ModelStage';
-import StageKeep from './components/StageKeep';
+import StageKeep, { stageDirection } from './components/StageKeep';
+import AboutYouPanel from './components/auth/AboutYouPanel';
 import PinnedResults from './components/pins/PinnedResults';
 import { PinTargetContext } from './components/pins/PinButton';
 import { StudioDataContext } from './components/engine/UseEngineDataset';
@@ -67,7 +69,7 @@ import { OPEN_NOTEBOOK_EVENT, type OpenNotebookRequest } from './notebook/naviga
 import { notebookRunEntry } from './notebook/notebookRuns';
 import { startProjectSync } from './engine/projectSync';
 import { onCatalogEvents } from './engine/live';
-import { engine } from './engine/client';
+import { engine, type PersonProfile } from './engine/client';
 import { runSandboxedDatasetJs } from './utils/sandbox';
 import { datasetFromRecords } from './utils/csvParser';
 import type { RuntimePort } from './swarm/runtime';
@@ -245,6 +247,14 @@ export default function App() {
   // Who this browser is signed in as, and its private workspace (see AccountSheet).
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
+  // The person's profile, shown as "A little about you" until answered (or always, when under the minimum age).
+  const [aboutYou, setAboutYou] = useState<PersonProfile | null>(null);
+  useEffect(() => {
+    if (!session?.signedIn) { setAboutYou(null); return; }
+    let live = true;
+    engine.workspace.profile().then(p => { if (live && (p.answeredAt == null || p.ageConfirmed === false)) setAboutYou(p); }).catch(() => {});
+    return () => { live = false; };
+  }, [session?.signedIn, session?.user?.email]);
   const [accountOpen, setAccountOpen] = useState(false);
   const avatar = useAvatar();
   // The notebooks (switches beside the step bar) open in place of the step content; the
@@ -909,26 +919,29 @@ export default function App() {
                   disabled={isLocked}
                   aria-current={isSelected ? 'step' : undefined}
                   title={isLocked ? 'Import a dataset first' : stage.title}
-                  className={`flex items-center gap-2 h-8 pl-2 pr-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap ${
+                  className={`relative flex items-center gap-2 h-8 pl-2 pr-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap ${
                     isSelected
-                      ? 'bg-raised text-label shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong'
+                      ? 'text-label'
                       : isLocked
                       ? 'text-label-3 opacity-60'
                       : 'text-label-2 hover:text-label'
                   }`}
                 >
+                  {/* The highlight slides from step to step. */}
+                  {isSelected && <motion.span layoutId="stage-pill" aria-hidden="true" transition={{ type: 'spring', stiffness: 420, damping: 36 }}
+                    className="absolute inset-0 rounded-[8px] bg-raised shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong" />}
                   <span
-                    className={`flex items-center justify-center w-[18px] h-[18px] rounded-full text-[11px] font-semibold tabular-nums ${
+                    className={`relative flex items-center justify-center w-[18px] h-[18px] rounded-full text-[11px] font-semibold tabular-nums ${
                       isDone
                         ? 'bg-green text-white'
                         : isSelected
-                        ? 'bg-blue text-white'
+                        ? 'bg-label text-canvas'
                         : 'bg-fill-strong text-label-2'
                     }`}
                   >
                     {isDone ? <Check className="w-3 h-3" strokeWidth={3} /> : idx + 1}
                   </span>
-                  {stage.label}
+                  <span className="relative">{stage.label}</span>
                 </button>
               );
             })}
@@ -1072,19 +1085,20 @@ export default function App() {
           </div>
         )}
 
-        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'}><JupyterNotebookView dataset={activeDataset} active={notebook === 'jupyter'} /></div>}
-        {notebooksVisited.sql && <div hidden={notebook !== 'sql'}><NotebookView dataset={activeDataset} active={notebook === 'sql'} /></div>}
+        {notebooksVisited.jupyter && <div hidden={notebook !== 'jupyter'} className={notebook === 'jupyter' ? 'stage-title-in' : undefined}><JupyterNotebookView dataset={activeDataset} active={notebook === 'jupyter'} /></div>}
+        {notebooksVisited.sql && <div hidden={notebook !== 'sql'} className={notebook === 'sql' ? 'stage-title-in' : undefined}><NotebookView dataset={activeDataset} active={notebook === 'sql'} /></div>}
 
         <div hidden={!!notebook}>
         <AnimatePresence mode="wait">
           <motion.div
             key={activeTab}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2, ease: [0.28, 0.11, 0.32, 1] }}
+            initial={{ opacity: 0, x: stageDirection(activeTab) * 28, filter: 'blur(6px)' }}
+            animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
+            exit={{ opacity: 0, x: stageDirection(activeTab) * -16, filter: 'blur(4px)', transition: { duration: 0.12 } }}
+            transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
           >
-            <StageHeader activeTab={activeTab} />
+            <StageHeader activeTab={activeTab} action={activeTab === 'ingest' && activeDataset && !notebook
+              ? <RemoveDatasetButton filename={activeDataset.filename} onRemove={handleClearSavedWork} /> : undefined} />
           </motion.div>
         </AnimatePresence>
 
@@ -1276,6 +1290,14 @@ export default function App() {
       <AnimatePresence>
         {aiKeySheetOpen && (
           <AiKeySheet onClose={() => setAiKeySheetOpen(false)} onChanged={() => refreshAiStatus()} models={aiStatus?.models} />
+        )}
+      </AnimatePresence>
+
+      {/* After the first sign-in: "A little about you" (date of birth for the age check, phone), once. */}
+      <AnimatePresence>
+        {aboutYou && session?.signedIn && (
+          <AboutYouPanel profile={aboutYou} onDone={p => setAboutYou(p.ageConfirmed === false ? p : null)}
+            onSignOut={() => { void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null).then(() => fetchSession().then(setSession)); setAboutYou(null); }} />
         )}
       </AnimatePresence>
 

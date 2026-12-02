@@ -12,6 +12,7 @@ import { DataTable, num } from '../stats/methodKit';
 import UseEngineDataset from './UseEngineDataset';
 import BiImport from './BiImport';
 import Orb from '../Orb';
+import { ArtFill } from '../AiPanel';
 import { RUN_LOGGED_EVENT } from '../../swarm/interaction';
 
 const EMPTY: Dataset = { filename: '', rows: [], columns: [], rowCount: 0, originalRowCount: 0 };
@@ -36,22 +37,36 @@ function LargeUpload({ onUploaded }: { onUploaded: () => void }) {
     }
   };
   return (
-    <div className="card p-4 sm:p-5 space-y-3" data-agent="area-large-upload">
-      <div>
-        <h3 className="card-title flex items-center gap-2"><HardDriveUpload className="w-4 h-4" /> A large file</h3>
-        <p className="mt-1 text-sm text-label-2">CSV, Excel, JSON or Parquet up to several GB goes straight to the engine (Cloud Storage), not through the browser. You can analyse all of it there and open up to 100,000 rows here.</p>
-      </div>
-      <input ref={input} type="file" accept=".csv,.tsv,.txt,.json,.jsonl,.parquet,.xlsx,.xls" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
-      <button type="button" className="btn btn-secondary" disabled={state.phase === 'uploading'} onClick={() => input.current?.click()}>
-        {state.phase === 'uploading' ? <><Orb state="connecting" label="Uploading" /> {state.message}{state.progress != null ? ` · ${Math.round(state.progress * 100)}%` : ''}</> : 'Choose a file'}
-      </button>
-      {state.phase === 'error' && <p className="text-sm text-red" role="alert">{state.message}</p>}
-      {state.phase === 'done' && state.dataset && (
-        <div className="space-y-2">
-          <p className="text-sm text-label">Uploaded “{state.dataset.name}”: {state.dataset.rows.toLocaleString()} rows × {state.dataset.columns.length} columns.</p>
-          <UseEngineDataset dataset={state.dataset} mode="open" />
+    <div className="relative overflow-hidden rounded-[26px] bg-surface p-2 flex flex-col md:flex-row gap-1 shadow-[0_0_0_0.5px_rgba(0,0,0,0.06),0_1px_2px_rgba(0,0,0,0.04),0_24px_50px_-32px_rgba(30,50,110,0.35)] dark:shadow-[inset_0_0_0_0.5px_rgba(255,255,255,0.1)]" data-agent="area-large-upload">
+      {/* The artwork: living colour, with a stack of glass rows (a big table) and "GB". */}
+      <div aria-hidden="true" className="relative shrink-0 overflow-hidden rounded-[20px] h-[150px] md:h-auto md:min-h-[176px] md:w-[300px]">
+        <ArtFill design="threads" />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(180deg, rgba(0,0,0,0) 40%, rgba(0,0,0,0.3))' }} />
+        <div className="absolute left-1/2 top-[46%] -translate-x-1/2 -translate-y-1/2 w-[120px] h-[92px]">
+          {[[0, 0.55, 0.84], [22, 0.75, 0.92], [44, 0.9, 1], [66, 1, 1]].map(([top, o, sc]) => (
+            <span key={top} className="absolute inset-x-0 h-[20px] rounded-[7px]" style={{ top, opacity: o, transform: `scale(${sc})`, background: 'rgba(255,255,255,0.24)', backdropFilter: 'blur(6px)', WebkitBackdropFilter: 'blur(6px)', boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.55)' }} />
+          ))}
         </div>
-      )}
+        <span className="absolute right-4 top-3 text-[28px] font-bold tracking-[-0.02em] text-white" style={{ textShadow: '0 2px 10px rgba(0,0,0,0.35)' }}>GB</span>
+        <span className="absolute left-4 bottom-3 text-[12px] font-semibold tracking-wide uppercase text-white/90" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.35)' }}>Large file</span>
+      </div>
+      <div className="relative flex-1 min-w-0 px-3 pt-3 pb-3 sm:px-5 sm:py-5 space-y-3 flex flex-col justify-center">
+        <div>
+          <h3 className="card-title text-[19px] flex items-center gap-2"><HardDriveUpload className="w-[18px] h-[18px]" /> Too big for the browser? Send it to the engine</h3>
+          <p className="mt-1 text-sm text-label-2 max-w-[62ch]">CSV, Excel, JSON or Parquet up to several GB goes straight to the engine (Cloud Storage), not through the browser. You can analyse all of it there and open up to 100,000 rows here.</p>
+        </div>
+        <input ref={input} type="file" accept=".csv,.tsv,.txt,.json,.jsonl,.parquet,.xlsx,.xls" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
+        <button type="button" className="btn bg-label text-canvas hover:opacity-90 self-start" data-agent="large-upload-choose" disabled={state.phase === 'uploading'} onClick={() => input.current?.click()}>
+          {state.phase === 'uploading' ? <><Orb state="connecting" label="Uploading" /> {state.message}{state.progress != null ? ` · ${Math.round(state.progress * 100)}%` : ''}</> : 'Choose a large file'}
+        </button>
+        {state.phase === 'error' && <p className="text-sm text-red" role="alert">{state.message}</p>}
+        {state.phase === 'done' && state.dataset && (
+          <div className="space-y-2">
+            <p className="text-sm text-label">Uploaded “{state.dataset.name}”: {state.dataset.rows.toLocaleString()} rows × {state.dataset.columns.length} columns.</p>
+            <UseEngineDataset dataset={state.dataset} mode="open" />
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -110,23 +125,38 @@ function EngineDatasets({ refreshKey }: { refreshKey: number }) {
   );
 }
 
-/** Import from outside the browser: connectors, large files, and data the engine already has. */
-export default function EngineImport() {
+/** Every way to bring data in, as one row of tabs: the first shows `upload` (the drop area), with the large-file panel under it. */
+const SOURCES = [
+  ['upload', 'Upload a file'], ['large', 'Large file'], ['from-url', 'Web address'], ['from-api', 'API'], ['from-sql', 'Database'],
+  ['from-bigquery', 'BigQuery'], ['from-gcs', 'Cloud Storage'], ['bi', 'Tableau / Power BI'], ['engine', 'In the engine'],
+] as const;
+type Source = (typeof SOURCES)[number][0];
+
+export default function ImportSources({ upload }: { upload: React.ReactNode }) {
+  const [source, setSource] = useState<Source>('upload');
+  // Each form keeps what you typed while you look at another tab; it's only built once you open it.
+  const [seen, setSeen] = useState<Set<Source>>(() => new Set(['upload']));
   const [refresh, setRefresh] = useState(0);
+  const pick = (s: Source) => { setSource(s); setSeen(v => (v.has(s) ? v : new Set(v).add(s))); };
+  const connectors = SOURCES.map(([id]) => id).filter((id): id is Extract<Source, `from-${string}`> => id.startsWith('from-'));
   return (
-    <section aria-labelledby="engine-import-heading" className="space-y-4" data-agent="area-engine-import">
-      <div>
-        <h2 id="engine-import-heading" className="section-title">Bring in data from elsewhere</h2>
-        <p className="mt-1 text-sm text-label-2">A web address, a database, BigQuery or Cloud Storage, a Tableau or Power BI workbook — or a file too large for the browser. It goes into the engine first, then opens here.</p>
+    <div className="space-y-5" data-agent="area-engine-import">
+      <div className="-mx-4 px-4 sm:mx-0 sm:px-0 flex flex-nowrap sm:flex-wrap gap-2 overflow-x-auto scrollbar-none" role="tablist" aria-label="Ways to bring in data">
+        {SOURCES.map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={source === id} onClick={() => pick(id)}
+            data-agent={id.startsWith('from-') ? `method-${id}` : `import-source-${id}`}
+            className={`shrink-0 h-9 px-4 rounded-full text-[13px] font-medium transition-colors ${source === id ? 'bg-label text-canvas' : 'bg-fill text-label hover:bg-fill-strong'}`}>
+            {label}
+          </button>
+        ))}
       </div>
-      <MethodPanel group="import" dataset={EMPTY} />
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 items-start">
-        <div className="space-y-4">
-          <LargeUpload onUploaded={() => setRefresh(n => n + 1)} />
-          <BiImport onImported={() => setRefresh(n => n + 1)} />
-        </div>
-        <EngineDatasets refreshKey={refresh} />
-      </div>
-    </section>
+      <div hidden={source !== 'upload'}>{upload}</div>
+      <div hidden={source !== 'upload' && source !== 'large'}><LargeUpload onUploaded={() => setRefresh(n => n + 1)} /></div>
+      {connectors.map(id => seen.has(id) && (
+        <div key={id} hidden={source !== id}><MethodPanel group="import" dataset={EMPTY} only={id} /></div>
+      ))}
+      {seen.has('bi') && <div hidden={source !== 'bi'}><BiImport onImported={() => setRefresh(n => n + 1)} /></div>}
+      {seen.has('engine') && <div hidden={source !== 'engine'}><EngineDatasets refreshKey={refresh} /></div>}
+    </div>
   );
 }

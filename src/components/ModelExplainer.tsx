@@ -5,6 +5,7 @@ import { Brain, AlertCircle } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
+import AiPanel from './AiPanel';
 
 interface ModelExplainerProps {
   result: any;
@@ -120,12 +121,12 @@ export default function ModelExplainer({ result }: ModelExplainerProps) {
                 </div>
               ) : explanation ? (
                  <div className="space-y-4">
-                    <div className="bg-well p-5 rounded-xl border border-separator">
+                    <AiPanel as="div" design="threads" label="AI explanation" wide={false}>
                        <h4 className="text-xs font-medium text-blue mb-2 flex items-center gap-2">
-                         <AiIcon className="w-3.5 h-3.5" /> Overall assessment
+                         Overall assessment
                        </h4>
                        <p className="text-sm text-label leading-relaxed">{explanation.overallSummary}</p>
-                    </div>
+                    </AiPanel>
                     
                     <div className="space-y-3">
                        {explanation.topFeatures?.slice(0, 2).map((feat: any, idx: number) => (

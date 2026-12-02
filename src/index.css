@@ -460,12 +460,13 @@
     padding: 0.25rem 0.8rem;
     font-size: 0.8125rem;
   }
+  /* Primary: black in light mode, white in dark mode (Apple style); blue is for links. */
   .btn-primary {
-    background-color: var(--blue);
-    color: #ffffff;
+    background-color: var(--label);
+    color: var(--canvas);
   }
   .btn-primary:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--blue) 88%, white);
+    background-color: color-mix(in srgb, var(--label) 86%, var(--canvas));
   }
   .btn-secondary {
     background-color: var(--fill);
@@ -475,11 +476,11 @@
     background-color: var(--fill-strong);
   }
   .btn-tinted {
-    background-color: color-mix(in srgb, var(--blue) 12%, transparent);
-    color: var(--blue);
+    background-color: color-mix(in srgb, var(--label) 9%, transparent);
+    color: var(--label);
   }
   .btn-tinted:hover:not(:disabled) {
-    background-color: color-mix(in srgb, var(--blue) 18%, transparent);
+    background-color: color-mix(in srgb, var(--label) 15%, transparent);
   }
   .btn-plain {
     color: var(--blue);
@@ -766,6 +767,32 @@
 .animate-fade-in { animation: fade-in 0.4s var(--ease-apple) both; }
 .animate-toast-in { animation: toast-in 0.3s var(--ease-apple) both; }
 .animate-bounce-once { animation: bounce-once 0.6s var(--ease-apple) 1; }
+
+/* Switching steps: the page slides in from the side it comes from (forward from the right,
+   back from the left), un-blurring, and its sections arrive one after another. */
+@keyframes stage-in-fwd {
+  from { opacity: 0; transform: translateX(32px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes stage-in-back {
+  from { opacity: 0; transform: translateX(-32px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes stage-title-in {
+  from { opacity: 0; transform: translateY(10px); filter: blur(4px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+.stage-in-fwd > * > * { animation: stage-in-fwd 0.55s var(--ease-apple) both; }
+.stage-in-back > * > * { animation: stage-in-back 0.55s var(--ease-apple) both; }
+.stage-in > * > :nth-child(2) { animation-delay: 60ms; }
+.stage-in > * > :nth-child(3) { animation-delay: 110ms; }
+.stage-in > * > :nth-child(4) { animation-delay: 150ms; }
+.stage-in > * > :nth-child(5) { animation-delay: 185ms; }
+.stage-in > * > :nth-child(n+6) { animation-delay: 215ms; }
+.stage-title-in { animation: stage-title-in 0.5s var(--ease-apple) both; }
+@media (prefers-reduced-motion: reduce) {
+  .stage-in-fwd > * > *, .stage-in-back > * > *, .stage-title-in { animation: fade-in 0.2s ease both; }
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,
