@@ -13,6 +13,8 @@ import { formatP } from '../utils/pAdjust';
 import Orb from './Orb';
 import PinButton from './pins/PinButton';
 import { snapshotPin } from './pins/SnapshotBody';
+import { Group, Row, RowSelect } from './model/theatre/Scenes';
+import { EffectRows } from './stats/StatCharts';
 
 interface Coef {
   term: string; estimate: number | null; se: number | null; statistic: number | null; pValue: number | null;
@@ -73,46 +75,42 @@ export default function StatsRegression({ dataset }: { dataset: Dataset }) {
   return (
     <div className="space-y-6">
       <div className="card p-4 sm:p-5 space-y-4">
-        <div>
-          <h3 className="card-title" data-agent="area-regression">Regression</h3>
-          <p className="mt-1 text-sm text-label-2">
-            See how each column relates to an outcome while the others are held fixed. A number outcome uses linear regression;
-            a yes/no outcome uses logistic regression. Text columns are compared against their first category.
-          </p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="field-label" htmlFor="reg-outcome">Outcome</label>
-            <select id="reg-outcome" data-agent="reg-outcome" className="input" value={outcome} onChange={e => setOutcome(e.target.value)}>
-              {names.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-6 lg:gap-10 items-start" data-agent="area-regression">
+          <div className="pt-1">
+            <h3 className="text-[26px] sm:text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-label">What moves the outcome?</h3>
+            <p className="mt-2 text-[16px] text-label-2 max-w-lg">
+              See how each column relates to an outcome while the others are held fixed. A number outcome uses linear regression;
+              a yes/no outcome uses logistic regression. Text columns are compared against their first category.
+            </p>
           </div>
-          <div>
-            <label className="field-label" htmlFor="reg-kind">Model</label>
-            <select id="reg-kind" data-agent="reg-kind" className="input" value={kind} onChange={e => setKind(e.target.value as typeof kind)}>
-              <option value="auto">Automatic ({resolvedKind})</option>
-              <option value="linear">Linear (number outcome)</option>
-              <option value="logistic">Logistic (yes/no outcome)</option>
-            </select>
-          </div>
-        </div>
-        <fieldset>
-          <legend className="field-label">Predictors</legend>
-          <div className="flex flex-wrap gap-x-5 gap-y-2">
-            {usable.filter(c => c.name !== outcome).map(c => (
-              <label key={c.name} className="flex items-center gap-2 text-sm text-label">
-                <input
-                  type="checkbox"
-                  data-agent={`reg-pred-${c.name}`}
-                  checked={predictors.includes(c.name)}
-                  onChange={e => setPredictors(e.target.checked ? [...predictors, c.name] : predictors.filter(p => p !== c.name))}
-                />
-                {c.name}
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <button type="button" data-agent="reg-run" onClick={run} disabled={loading || chosen.length === 0} aria-busy={loading} className="btn btn-primary">
+          <div className="space-y-5">
+            <Group title="Model">
+              <Row label="Outcome" htmlFor="reg-outcome">
+                <RowSelect id="reg-outcome" data-agent="reg-outcome" value={outcome} onChange={e => setOutcome(e.target.value)}>
+                  {names.map(n => <option key={n} value={n}>{n}</option>)}
+                </RowSelect>
+              </Row>
+              <Row label="Kind" htmlFor="reg-kind" last>
+                <RowSelect id="reg-kind" data-agent="reg-kind" value={kind} onChange={e => setKind(e.target.value as typeof kind)}>
+                  <option value="auto">Automatic ({resolvedKind})</option>
+                  <option value="linear">Linear (number outcome)</option>
+                  <option value="logistic">Logistic (yes/no outcome)</option>
+                </RowSelect>
+              </Row>
+            </Group>
+            <Group title="Columns that might explain it" footer={`${chosen.length} chosen`}>
+              {usable.filter(c => c.name !== outcome).map((c, i, all) => (
+                <label key={c.name} className="flex items-center gap-3 pl-4 cursor-pointer hover:bg-fill/40">
+                  <span className="flex-1 flex items-center justify-between gap-3 py-3 pr-4" style={{ boxShadow: i < all.length - 1 ? 'inset 0 -0.5px 0 var(--separator, rgba(60,60,67,0.18))' : undefined }}>
+                    <span className="text-[15px] text-label">{c.name}</span>
+                    <input type="checkbox" className="w-5 h-5 accent-[var(--color-blue,#007aff)]" data-agent={`reg-pred-${c.name}`} checked={predictors.includes(c.name)}
+                      onChange={e => setPredictors(e.target.checked ? [...predictors, c.name] : predictors.filter(p => p !== c.name))} />
+                  </span>
+                </label>
+              ))}
+            </Group>
+        <button type="button" data-agent="reg-run" onClick={run} disabled={loading || chosen.length === 0} aria-busy={loading}
+          className="w-full h-[50px] rounded-[14px] bg-label text-canvas text-[17px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform disabled:opacity-40">
           {loading ? <><Orb state="solving" onAccent label="Fitting the model" /> Fitting…</> : 'Run Regression'}
         </button>
         {error && (
@@ -120,11 +118,24 @@ export default function StatsRegression({ dataset }: { dataset: Dataset }) {
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
           </p>
         )}
+          </div>
+        </div>
       </div>
 
       {result && (
         <div className="card p-4 sm:p-5 space-y-5 animate-fade-in" role="region" aria-label="Regression result">
-          <div className="flex justify-end -mb-2">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex-1 min-w-[16rem]">
+              {(() => {
+                const sig = result.coefficients.filter(c => c.term !== '(Intercept)' && c.significant).map(c => c.term);
+                const p = (result.kind === 'linear' ? result.fit.fPValue : result.fit.lrPValue) as number;
+                return <>
+                  <p className={`text-[13px] font-semibold ${sig.length ? 'text-green' : 'text-label-2'}`}>{result.kind === 'linear' ? 'Linear' : 'Logistic'} regression · model p {formatP(p).startsWith('<') ? formatP(p) : `= ${formatP(p)}`}</p>
+                  <h3 className="mt-1 text-[28px] sm:text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-label">{sig.length ? `${sig.slice(0, 3).join(', ')}${sig.length > 3 ? ` and ${sig.length - 3} more` : ''} ${sig.length === 1 ? 'moves' : 'move'} ${result.outcome}.` : `Nothing clearly moves ${result.outcome}.`}</h3>
+                  <p className="mt-2 text-[16px] text-label-2 max-w-3xl">{result.kind === 'linear' ? `Together the columns explain ${((result.fit.rSquared as number) * 100).toFixed(1)} % of its variation, on ${result.n.toLocaleString()} rows.` : `Right ${((result.fit.accuracy as number) * 100).toFixed(1)} % of the time at a 0.5 cut-off; always guessing the common answer is right ${((result.fit.baseRate as number) * 100).toFixed(1)} %.`}</p>
+                </>;
+              })()}
+            </div>
             <PinButton agent="pin-stats-regression" pin={snapshotPin('Statistics · Regression', `${result.kind === 'linear' ? 'Linear' : 'Logistic'} regression of ${result.outcome ?? 'the outcome'}`,
               result.kind === 'linear' ? `Explains ${((result.fit.rSquared as number) * 100).toFixed(1)} % of the variation (R²), on ${result.n.toLocaleString()} rows.` : `Right ${((result.fit.accuracy as number) * 100).toFixed(1)} % of the time at 0.5, on ${result.n.toLocaleString()} rows.`, {
               stats: result.kind === 'linear'
@@ -144,6 +155,13 @@ export default function StatsRegression({ dataset }: { dataset: Dataset }) {
               </div>
             ))}
           </dl>
+          <EffectRows
+            noEffect={result.kind === 'logistic' ? 0 : 0}
+            unitNote={result.kind === 'linear' ? `How much ${result.outcome} changes for one unit more of each column, others held fixed.` : 'Each column’s effect on the log-odds (the label is the odds ratio), others held fixed.'}
+            terms={result.coefficients.filter(c => c.term !== '(Intercept)' && c.estimate != null && c.ci[0] != null && c.ci[1] != null).map(c => ({
+              name: c.term, value: c.estimate as number, lo: c.ci[0] as number, hi: c.ci[1] as number, significant: c.significant,
+              label: result.kind === 'logistic' && c.oddsRatio != null ? `×${fmt(c.oddsRatio)}` : fmt(c.estimate),
+            }))} />
           <div className="overflow-x-auto">
             <table className="w-full text-sm tabular-nums">
               <thead>

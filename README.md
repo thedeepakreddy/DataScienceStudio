@@ -234,6 +234,7 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **SQL editor** (Expert): read-only, in a fresh in-browser database; any result can become the working data.
 
 ### 4. Statistics
+- **Answers first.** Every Compare and Regression result opens with the answer in a few words (*Yes, a real difference.* / *No clear relationship.* / *Tenure moves Churn.*), then a chart drawn from the engine's numbers: the estimate with its confidence band against "no difference", each group's average with its 95 % range, how each category splits across the other (for two category columns), or each column's effect against "no effect". The test statistics, assumptions, per-group numbers and pairwise comparisons follow in tidy settings-style lists. Settings sit in one panel beside the question, and all the tools sit in one bar: Compare, Relationships, Causal effect, Experiments, Survival, Bayesian and hypotheses.
 - **Compare & relate:** the right test from the column types (Welch t-test, Welch ANOVA + Tukey, Pearson, paired t, chi-squared), with effect sizes, confidence intervals, assumption checks and the matching non-parametric test; multiple-test correction.
 - **Models:** linear and logistic regression, GLMs, mixed-effects, robust and quantile regression, ANOVA/ANCOVA, bootstrap intervals.
 - **Causal inference:** matching/weighting, difference-in-differences, instrumental variables, regression discontinuity, synthetic control, uplift.

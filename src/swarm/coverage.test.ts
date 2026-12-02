@@ -25,6 +25,8 @@ for (const [, src] of pageSources) {
   // Shared controls (RunBar, PinButton) take their tag as an `agent` prop.
   for (const m of src.matchAll(/(?:data-agent|\bagent)="([^"]+)"/g)) staticTags.add(m[1]);
   for (const m of src.matchAll(/(?:data-agent|\bagent)=\{`([^`$]*)\$\{/g)) prefixes.add(m[1]);
+  // A shared tool bar takes its tag prefix as a prop: agentPrefix="x" gives x-<id>.
+  for (const m of src.matchAll(/\bagentPrefix="([^"]+)"/g)) prefixes.add(`${m[1]}-`);
   // Options of a shared control (a segmented switch) carry their tag as a field: { agent: 'x' }.
   for (const m of src.matchAll(/\bagent:\s*'([^']+)'/g)) staticTags.add(m[1]);
   // Tags handed to a shared layout (the dashboard grid) as a field: { agent: `x-${…}` }.
