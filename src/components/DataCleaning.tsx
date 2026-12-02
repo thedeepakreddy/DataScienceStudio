@@ -11,6 +11,7 @@ import DeepQualityAudit from './DeepQualityAudit';
 import MethodPanel from './stats/MethodPanel';
 import { usePipelineContext } from '../contexts/PipelineContext';
 import { describeCleaningOperation } from '../utils/cleaningOperations';
+import { isIdentifierColumn } from '../utils/csvParser';
 import {
   AppliedOperation, DeriveTransform, OperationError, OperationId, OperationParams, OperationResult, applyOperation,
 } from '../operations/registry';
@@ -29,8 +30,14 @@ interface DataCleaningProps {
 
 export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal, datasetId = null, activeVersionId = null, onUndo, canUndo = false }: DataCleaningProps) {
   const { expertMode, setCleaningSteps } = usePipelineContext();
-  const [selectedCol, setSelectedCol] = useState(dataset.columns[0]?.name || '');
-  const [imputeStrategy, setImputeStrategy] = useState<'mean' | 'median' | 'zero' | 'mode'>('mean');
+  // Start the fill tool on a column that actually has gaps.
+  const [selectedCol, setSelectedCol] = useState((dataset.columns.find(c => c.missingCount > 0) ?? dataset.columns[0])?.name || '');
+  const [imputeStrategy, setImputeStrategy] = useState<'mean' | 'median' | 'zero' | 'mode'>(() => (dataset.columns.find(c => c.name === selectedCol)?.type === 'numeric' ? 'mean' : 'mode'));
+  // Text columns can only take the most common value; switch to it when such a column is chosen.
+  useEffect(() => {
+    if (dataset.columns.find(c => c.name === selectedCol)?.type !== 'numeric') setImputeStrategy('mode');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCol]);
   const [operations, setOperations] = useState<CleaningOperation[]>([]);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -286,6 +293,43 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
         </div>
       )}
 
+      {/* What needs attention, from the columns' real facts; each with the fix one tap away. */}
+      {(() => {
+        const rows = dataset.rowCount || 1;
+        const items: { key: string; title: string; note: string; action: string; agent: string; run: () => void; tone: 'orange' | 'red' }[] = [];
+        for (const c of dataset.columns) {
+          if (c.missingCount > 0) items.push({
+            key: `m-${c.name}`, title: `${c.name} has ${c.missingCount.toLocaleString()} empty ${c.missingCount === 1 ? 'cell' : 'cells'}`,
+            note: `${((c.missingCount / rows) * 100).toFixed(1)} % of rows · fill with the ${c.type === 'numeric' ? 'median' : 'most common value'}`, action: 'Fill',
+            agent: `attention-fill-${c.name}`, tone: c.missingCount / rows > 0.2 ? 'red' : 'orange',
+            run: () => { setSelectedCol(c.name); setImputeStrategy(c.type === 'numeric' ? 'median' : 'mode'); document.querySelector('[data-agent="area-fill"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
+          });
+        }
+        for (const c of dataset.columns) {
+          if (isIdentifierColumn(c, dataset.rowCount)) items.push({ key: `id-${c.name}`, title: `${c.name} looks like an ID`, note: 'A different value on every row: it can mislead a model', action: 'Remove', agent: `attention-remove-${c.name}`, tone: 'orange', run: () => handleDropColumn(c.name) });
+          else if (c.distinctCount <= 1 && dataset.rowCount > 1) items.push({ key: `k-${c.name}`, title: `${c.name} has a single value`, note: 'It can’t tell rows apart', action: 'Remove', agent: `attention-remove-${c.name}`, tone: 'orange', run: () => handleDropColumn(c.name) });
+        }
+        return (
+          <section aria-labelledby="attention-heading" data-agent="area-attention">
+            <p id="attention-heading" className="px-4 pb-1.5 text-[13px] uppercase tracking-[0.02em] text-label-2 font-sans">{items.length ? `Needs attention · ${items.length}` : 'Needs attention'}</p>
+            <ul className="card overflow-hidden">
+              {items.length === 0 && (
+                <li className="flex items-center gap-3 px-5 py-4"><CheckCircle className="w-5 h-5 text-green shrink-0" /><span><span className="block text-[15px] text-label">Nothing needs attention</span><span className="block text-[12px] text-label-2">No empty cells, ID-like or single-value columns.</span></span></li>
+              )}
+              {items.map((it, i) => (
+                <li key={it.key} className="flex items-center gap-3 pl-5" >
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${it.tone === 'red' ? 'bg-red' : 'bg-orange'}`} />
+                  <span className="flex-1 min-w-0 flex items-center gap-3 py-3 pr-4" style={{ boxShadow: i < items.length - 1 ? 'inset 0 -0.5px 0 var(--separator, rgba(60,60,67,0.18))' : undefined }}>
+                    <span className="flex-1 min-w-0"><span className="block text-[15px] text-label truncate">{it.title}</span><span className="block text-[12px] text-label-2 truncate">{it.note}</span></span>
+                    <button type="button" data-agent={it.agent} onClick={it.run} className={`h-8 px-4 rounded-full text-[14px] font-semibold bg-fill ${it.action === 'Remove' ? 'text-red' : 'text-blue'}`}>{it.action}</button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        );
+      })()}
+
       <section aria-labelledby="tools-heading">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -381,7 +425,7 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
 
             <ul className="mt-5 -mx-2 flex-1 max-h-[304px] overflow-y-auto divide-y divide-separator">
               {dataset.columns.map(col => {
-                const isId = col.name.toLowerCase().includes('id') || col.name.toLowerCase() === 'index';
+                const isId = isIdentifierColumn(col, dataset.rowCount);
                 return (
                   <li key={col.name} className="flex items-center justify-between gap-3 px-2 py-2">
                     <span className="flex items-center gap-2 min-w-0">

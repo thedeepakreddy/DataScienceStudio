@@ -223,6 +223,7 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Type detection** (numbers, categories, booleans, dates, ID-like columns) and **sample datasets**.
 
 ### 2. Clean
+- **Needs attention:** a short list at the top, from the columns' real facts: columns with empty cells (with the share of rows), ID-like columns and single-value columns, each with its fix one tap away (**Fill** opens the fill tool on that column with the right method; **Remove** drops it). When nothing is left, it says so. The fill tool starts on a column that has gaps.
 - **Fixes:** fill missing values, remove or add columns and rows, calculated columns, **one-hot** and **label encoding** (one number per category, most common first or alphabetical), remove duplicates, filter rows.
 - **More tools**, each previewed before applying: tidy text, change type (understands `$1,200`, `(300)`, `1.234,5`), replace values, join or append a second file, group-and-summarise, pivot.
 - **On the full data, in the engine:** profile, data rules, outliers (IQR, isolation forest, LOF), personal-data scan and masking, and **recipes** — repeatable preparation steps (filter, derive, bin, date parts, label/one-hot encode, scale, clip, group, pivot, window, join, SQL) saved as a new dataset.
