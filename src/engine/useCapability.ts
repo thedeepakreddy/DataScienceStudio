@@ -19,7 +19,7 @@ export interface CapabilityRun<T> {
   message: string;
   /** The job's live events so far (e.g. AutoML's fold scores); kept after it finishes, for replays. */
   live: Record<string, unknown>[];
-  run: (params: CapabilityParams[CapabilityName] | Record<string, unknown>, options?: { experiment?: string; withDataset?: boolean }) => Promise<void>;
+  run: (params: CapabilityParams[CapabilityName] | Record<string, unknown>, options?: { experiment?: string; withDataset?: boolean; job?: boolean }) => Promise<void>;
   cancel: () => void;
   reset: () => void;
 }
@@ -50,7 +50,7 @@ export function useCapability<T = Record<string, any>>(name: CapabilityName, dat
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  const run = useCallback<CapabilityRun<T>['run']>(async (params, options: { experiment?: string; withDataset?: boolean } = {}) => {
+  const run = useCallback<CapabilityRun<T>['run']>(async (params, options: { experiment?: string; withDataset?: boolean; job?: boolean } = {}) => {
     controller.current?.abort();
     const ctl = new AbortController();
     controller.current = ctl;
@@ -69,7 +69,7 @@ export function useCapability<T = Record<string, any>>(name: CapabilityName, dat
       setPhase('running');
       setMessage(CAPABILITIES[name].title);
       const res = await engine.runAndWait(name, params as never, {
-        datasetId, signal: ctl.signal, experiment: options.experiment,
+        datasetId, signal: ctl.signal, experiment: options.experiment, ...(options.job ? { mode: 'job' as const } : {}),
         onProgress: (p, m) => { setProgress(p); setMessage(m); },
         onLive: events => { if (!ctl.signal.aborted) setLive(prev => (events.length === prev.length ? prev : events)); },
       });

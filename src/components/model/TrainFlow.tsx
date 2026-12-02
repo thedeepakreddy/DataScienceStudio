@@ -96,7 +96,7 @@ export default function TrainFlow({ dataset, onOpen, oneAlgorithm }: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [r]);
 
-  const start = () => { const p = f.params(); setRanParams(p); setEditing(false); void run.run(p); };
+  const start = () => { const p = f.params(); setRanParams(p); setEditing(false); void run.run(p, { job: true }); };
 
   // The stage's data: live events while running, the result afterwards (with its recorded events, or the leaderboard).
   const events = run.live as Live[];
@@ -328,6 +328,9 @@ function UnderstandScene({ r, params, stage, events, onOpen, onChange, onAgain }
       <div className="rounded-[28px] p-6 sm:p-10 text-white" style={{ background: '#000' }}>
         <p className="text-[13px] font-semibold" style={{ color: sys('green', true) }}>Best of {(r.leaderboard ?? []).filter((b: any) => 'cvMean' in b).length} algorithms · measured on rows it never saw</p>
         <h2 className="mt-2 text-[28px] sm:text-[44px] leading-[1.08] font-bold tracking-[-0.025em] max-w-4xl">{r.champion?.label} {verdict}</h2>
+        {outcome && outcome.truePos + outcome.falsePos === 0 && (
+          <p className="mt-3 text-[15px] max-w-3xl" style={{ color: sys('orange', true) }}>It never says “{String(r.positiveClass)}” at a 50 % cut-off, so it catches none of them. Try a lower cut-off (Every detail → cut-offs), more rows, or judge models by a different metric.</p>
+        )}
         {r.comparison && <p className="mt-3 text-[15px] max-w-3xl" style={{ color: c.secondary }}>{r.comparison.significant ? `Reliably better than the runner-up, ${r.comparison.runnerUp}.` : `Not reliably better than ${r.comparison.runnerUp}: either is a sound choice.`}</p>}
         <dl className="mt-8 grid grid-cols-2 lg:grid-cols-4 gap-3">
           {metrics.map(([label, value, note]) => (

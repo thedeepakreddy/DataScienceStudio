@@ -23,6 +23,8 @@ export default function Arena({ runners, previousOrder, metric = 'Accuracy', dar
   const order = [...runners.keys()].sort((a, b) => scores[b] - scores[a]);
   const [focus, setFocus] = useState<number | null>(null);
   const on = focus ?? order[0];
+  // Draw lines in while the race runs; a finished race (a result, or a replay's end) shows at once.
+  const drawIn = runners.some(r => r.folds.length < r.totalFolds);
 
   const W = 720, H = height, L = 8, R = 52, T = 14, B = 30;
   const folds = Math.max(...runners.map(r => r.totalFolds));
@@ -68,7 +70,7 @@ export default function Arena({ runners, previousOrder, metric = 'Accuracy', dar
               <g key={r.name} opacity={focused ? 1 : 0.45} style={{ transition: 'opacity .3s' }}>
                 {focused && ln.area && <motion.path d={ln.area} fill={`url(#ar-area-${i})`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.6, delay: 0.5 }} />}
                 <motion.path d={ln.d} fill="none" stroke={col} strokeWidth={focused ? 3 : 2} strokeLinecap="round" strokeLinejoin="round"
-                  initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: [0.25, 0.1, 0.25, 1] }} />
+                  initial={drawIn ? { pathLength: 0 } : false} animate={{ pathLength: 1 }} transition={{ duration: 0.9, ease: [0.25, 0.1, 0.25, 1] }} />
                 {r.folds.map((s, k) => <circle key={k} cx={X(k + 1)} cy={Y(s)} r={focused ? 2.6 : 2} fill={col} opacity={0.5} />)}
                 <motion.circle cx={hx} cy={hy} r={focused ? 5 : 3.5} fill={col} stroke={dark ? '#000' : '#fff'} strokeWidth={2}
                   initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 22, delay: 0.85 }} style={{ transformOrigin: `${hx}px ${hy}px` }} />
@@ -95,7 +97,7 @@ export default function Arena({ runners, previousOrder, metric = 'Accuracy', dar
         {order.map((i, k) => {
           const r = runners[i], before = previousOrder?.indexOf(r.name) ?? -1, moved = before >= 0 ? before - k : 0, finished = r.folds.length >= r.totalFolds;
           return (
-            <motion.li key={r.name} layout transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
+            <motion.li key={r.name} layout="position" transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
               <button type="button" onClick={() => setFocus(i === on && focus !== null ? null : i)} className="w-full flex items-center gap-3 pl-4 text-left"
                 style={{ background: i === on ? (dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.03)') : 'transparent' }}>
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: i === on ? colour(i) : c.gray }} />
