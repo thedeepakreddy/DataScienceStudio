@@ -169,7 +169,7 @@ export function TrainStage({ target, runners, previousOrder, metric, map, tree, 
           {curve ? <LearningCurve loss={curve} /> : <Waiting text={running ? waitText : 'Shown for boosted trees and forests; this model learns in one go.'} />}
         </StageCard>
         <StageCard wide title="How it splits the rows" sub={tree ? `A small tree that copies the best model: it ${tree.agreementKind} ${tree.agreementKind.startsWith('R²') ? tree.agreement.toFixed(2) : `${Math.round(tree.agreement * 100)} % of the time`}. Each branch is as wide as the rows that go that way.` : 'A small tree that copies the best model'}>
-          {tree ? <TreeFlow tree={tree.tree} positive={tree.positive} /> : <Waiting text={running ? waitText : 'Not available for this outcome.'} />}
+          {tree && tree.tree.leaf ? <Waiting text={`The best model gives almost every row the same answer (“${tree.tree.leaf.label}”), so there is no split to show.`} /> : tree ? <TreeFlow tree={tree.tree} positive={tree.positive} /> : <Waiting text={running ? waitText : 'Not available for this outcome.'} />}
         </StageCard>
       </div>
       {footer}
