@@ -39,7 +39,7 @@ export default function Sheet({ open, onClose, title, subtitle, children, footer
                 <h2 className="text-[19px] font-semibold text-label font-sans">{title}</h2>
                 {subtitle && <p className="text-[13px] text-label-2">{subtitle}</p>}
               </div>
-              <button type="button" onClick={onClose} aria-label="Close" className="w-8 h-8 rounded-full bg-fill flex items-center justify-center text-label-2 hover:text-label shrink-0"><X className="w-4 h-4" /></button>
+              <button type="button" onClick={onClose} aria-label="Close" data-agent="sheet-close" className="w-8 h-8 rounded-full bg-fill flex items-center justify-center text-label-2 hover:text-label shrink-0"><X className="w-4 h-4" /></button>
             </header>
             <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4">{children}</div>
             {footer && <footer className="px-5 py-3 border-t border-separator shrink-0" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>{footer}</footer>}

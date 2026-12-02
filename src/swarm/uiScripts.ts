@@ -273,6 +273,16 @@ export const UI_SCRIPTS: Record<string, UiScript> = {
     await d.navigate('dashboard', 'Opening Dashboard');
     const ds = port.getDataset()!;
     const column = ds.columns.find(c => c.name.toLowerCase() === String(p.column).toLowerCase())!.name;
+    // A number range: keep rows between min and max (neither clears it).
+    if (p.min !== undefined || p.max !== undefined || (!p.values && ds.columns.find(c => c.name === column)?.type === 'numeric')) {
+      const clear = p.min === undefined && p.max === undefined;
+      const lo = p.min !== undefined ? Number(p.min) : -Infinity, hi = p.max !== undefined ? Number(p.max) : Infinity;
+      d.wait(clear ? `Clear the ${column} range` : `Keep ${column} from ${p.min ?? 'its lowest'} to ${p.max ?? 'its highest'}`);
+      await applyToDashboard({ ranges: { [column]: clear ? null : { min: p.min !== undefined ? lo : undefined, max: p.max !== undefined ? hi : undefined } } }, signal);
+      const kept = clear ? ds.rows.length : ds.rows.filter(r => { const v = Number(r[column]); return Number.isNaN(v) || (v >= lo && v <= hi); }).length;
+      d.done(`${kept.toLocaleString()} rows in view`);
+      return { summary: clear ? `Cleared the ${column} range.` : `Showing ${kept.toLocaleString()} rows with ${column} from ${p.min ?? 'its lowest'} to ${p.max ?? 'its highest'}.`, data: { column, min: p.min, max: p.max, rows: kept } };
+    }
     // Values are matched to the data's own spelling.
     const present = new Set(ds.rows.map(r => String(r[column] ?? 'Unknown')));
     const values = (p.values as unknown[]).map(v => [...present].find(x => x.toLowerCase() === String(v).toLowerCase())).filter((v): v is string => !!v);
@@ -321,6 +331,50 @@ export const UI_SCRIPTS: Record<string, UiScript> = {
     }
     d.done(`Added “${p.name}”`);
     return { summary: `Added the KPI “${p.name}” (${p.formula}).`, data: { name: p.name, formula: p.formula } };
+  },
+
+  'dashboard.add_chart': async (p, d, port) => {
+    await d.navigate('dashboard', 'Opening Dashboard');
+    const ds = port.getDataset()!;
+    const name = (c: string) => ds.columns.find(x => x.name.toLowerCase() === String(c).toLowerCase())?.name ?? c;
+    const cols: string[] = (p.columns as string[]).map(name);
+    const before = document.querySelectorAll('[data-agent^="dash-chart-"]:not([data-agent$="-menu"])').length;
+    await d.click('dash-add-chart', 'Add chart');
+    await d.click(`dash-type-${p.type}`, `Chart: ${p.type}`);
+    if (p.type === 'correlation' || p.type === 'table') {
+      // Choose exactly the named columns.
+      for (const c of ds.columns) {
+        const chip = findTarget(`dash-multi-${c.name}`);
+        if (!chip) continue;
+        const want = cols.includes(c.name);
+        if ((chip.getAttribute('aria-pressed') === 'true') !== want) await d.click(`dash-multi-${c.name}`, `${want ? 'Using' : 'Not using'} ${c.name}`);
+      }
+    } else {
+      if (p.aggregation) await d.select('dash-agg', p.aggregation, `Summarise as ${p.aggregation}`);
+      const roles = ['a', 'b', 'c'];
+      for (let i = 0; i < cols.length && i < roles.length; i++) {
+        if (!findTarget(`dash-role-${roles[i]}`)) continue;
+        await d.select(`dash-role-${roles[i]}`, cols[i], `Using ${cols[i]}`);
+      }
+    }
+    if (p.title) await d.type('dash-title', p.title, 'Titling the chart');
+    await d.click('dash-builder-save', 'Add to dashboard');
+    for (let t = 0; t < 40 && document.querySelectorAll('[data-agent^="dash-chart-"]:not([data-agent$="-menu"])').length <= before; t++) await new Promise(r => setTimeout(r, 100));
+    if (document.querySelectorAll('[data-agent^="dash-chart-"]:not([data-agent$="-menu"])').length <= before) {
+      const msg = pageAlert();
+      throw new UiError(msg ? `The page said: ${msg}` : 'The chart wasn’t added (check the columns suit the chart).');
+    }
+    d.done(`Added a ${p.type} chart`);
+    return { summary: `Added a ${p.type} chart of ${cols.join(', ')}${p.aggregation ? ` (${p.aggregation})` : ''}.`, data: { type: p.type, columns: cols, aggregation: p.aggregation, title: p.title } };
+  },
+
+  'dashboard.colors': async (p, d) => {
+    await d.navigate('dashboard', 'Opening Dashboard');
+    await d.click('dash-customize', 'Customize');
+    await d.click(`dash-palette-${p.palette}`, `Colours: ${p.palette}`);
+    await d.click('sheet-close', 'Close');
+    d.done(`Coloured ${p.palette}`);
+    return { summary: `The dashboard now uses the ${p.palette} colours.`, data: { palette: p.palette } };
   },
 
   'dashboard.save': async (p, d) => {

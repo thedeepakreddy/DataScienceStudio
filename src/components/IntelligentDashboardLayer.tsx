@@ -24,6 +24,7 @@ import ChartBuilder, { type ChartSpec } from './dashboard/ChartBuilder';
 import FilterBar from './dashboard/FilterBar';
 import Sheet from './dashboard/Sheet';
 import { PALETTES, paletteColors, paletteStyle, type PaletteChoice } from './dashboard/palettes';
+import { describeCard } from './dashboard/cards';
 import { Group, Row, RowSelect, Seg } from './model/theatre/Scenes';
 import { designDashboard } from '../swarm/dashboardDesign';
 import AiPanel from './AiPanel';
@@ -155,7 +156,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
   // Agents design dashboards too (docs/AGENTS_PLAN.md §6): a design arrives as an
   // event, is applied like any configuration, and the dashboard replies with
   // the charts that actually rendered — that reply is the agent's check.
-  const { setCategoryFilters, kpis: currentKpis, setKpis } = useDashboardContext();
+  const { setCategoryFilters, setNumericSlicers, kpis: currentKpis, setKpis } = useDashboardContext();
   const initialLoadDone = React.useRef(false);
   // When the agents last applied a design; a slower AI suggestion must not overwrite it.
   const agentDesignedAt = React.useRef(0);
@@ -179,11 +180,22 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       if (design.layout) setLayout(design.layout);
     }
     if (filters) setCategoryFilters({ ...categoryFilters, ...filters });
+    // Number ranges: { column: { min?, max? } } keeps rows between them (a null range clears it).
+    if (detail?.ranges) setNumericSlicers(prev => {
+      const next = { ...prev };
+      for (const [col, r] of Object.entries(detail.ranges as Record<string, { min?: number; max?: number } | null>)) {
+        const c = dataset.columns.find((x: any) => x.name === col);
+        if (!c || !r) { delete next[col]; continue; }
+        const lo = c.statistics?.min ?? 0, hi = c.statistics?.max ?? 0;
+        next[col] = { min: lo, max: hi, currentMin: r.min ?? lo, currentMax: r.max ?? hi };
+      }
+      return next;
+    });
     // Reply once the new charts are on screen.
     let tries = 0;
     const want = design?.recommendedComponents ? withIds(design.recommendedComponents).filter((c: any) => c.type !== 'Filters Panel').map((c: any) => slug(c.id)) : [];
     const reply = () => {
-      const rendered = [...document.querySelectorAll<HTMLElement>('[data-agent^="dash-chart-"]')].map(el => el.dataset.agent!.slice('dash-chart-'.length));
+      const rendered = [...document.querySelectorAll<HTMLElement>('[data-agent^="dash-chart-"]:not([data-agent$="-menu"])')].map(el => el.dataset.agent!.slice('dash-chart-'.length));
       if (want.every((w: string) => rendered.includes(w)) || ++tries > 60) {
         window.dispatchEvent(new CustomEvent(DASHBOARD_APPLIED_EVENT, { detail: { rendered, expected: want } }));
       } else requestAnimationFrame(reply);
@@ -418,19 +430,27 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
   };
   // A card's name in lists: its own title, or what it shows ("MonthlyCharges by Target_Churn").
   const cardLabel = (id: string) => {
-    const rec = recs.find((r: any) => (r.id ?? r.type) === id), t = baseType(id), c = getColsForComp(id);
-    if (rec?.title && rec.title !== t) return rec.title;
-    if (t === 'KPI Cards') return 'Key numbers';
-    if (t === 'Bar Chart') return `${c[1] ?? 'Rows'} by ${c[0]}`;
-    if (t === 'Line Chart' || t === 'Area Chart') return `${c.slice(1).join(' & ')} over ${c[0]}`;
-    if (t === 'Pie Chart') return `Share by ${c[0]}`;
-    if (t === 'Scatter Plot') return `${c[1]} vs ${c[0]}`;
-    if (t === 'Histogram') return `Distribution of ${c[0]}`;
-    if (t === 'Box Plot') return `Spread of ${c[0]}${c[1] ? ` by ${c[1]}` : ''}`;
-    if (t === 'Heatmap Correlation Matrix') return 'How the numbers relate';
-    return 'Data table';
+    const rec = recs.find((r: any) => (r.id ?? r.type) === id);
+    return describeCard(id, getColsForComp(id), rec?.aggregation, rec?.title);
   };
-  const removeCard = (id: string) => setActiveComponents(activeComponents.filter(c => c !== id));
+  const [undoRemove, setUndoRemove] = useState<{ label: string; active: any[] } | null>(null);
+  const undoTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const removeCard = (id: string) => {
+    setUndoRemove({ label: cardLabel(id), active: activeComponents });
+    setActiveComponents(activeComponents.filter(c => c !== id));
+    if (undoTimer.current) clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndoRemove(null), 7000);
+  };
+  // A card as a picture (PNG), at twice the screen's sharpness, without the move/resize/menu controls.
+  const downloadCard = async (agent: string, name: string) => {
+    const el = document.querySelector<HTMLElement>(`[data-agent="${agent}"]`);
+    if (!el) return;
+    const { toPng } = await import('html-to-image');
+    const bg = getComputedStyle(document.body).backgroundColor;
+    const url = await toPng(el, { pixelRatio: 2, backgroundColor: bg, filter: n => !(n instanceof HTMLElement && /dash-(grip|corner|menu)/.test(n.className || '')) });
+    const a = document.createElement('a');
+    a.href = url; a.download = `${name.replace(/[^\w\- ]+/g, '').trim().slice(0, 80) || 'chart'}.png`; a.click();
+  };
   const duplicateCard = (id: string) => { const s0 = specOf(id); saveSpec({ ...s0, id: undefined, title: `${s0.title} (copy)` }); };
   const addStandard = (type: string) => { const id = nextId(type); setActiveComponents([...activeComponents, id]); };
 
@@ -448,10 +468,14 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
         {renderComponentWrapper(comp, comp)}
       </>,
       menu: type === 'KPI Cards'
-        ? [{ label: 'Remove', danger: true, onSelect: () => removeCard(comp), agent: `dash-remove-${slug(comp)}` }]
+        ? [
+          { label: 'Download as image', onSelect: () => downloadCard(agent, 'Key numbers'), agent: `dash-png-${slug(comp)}` },
+          { label: 'Remove', danger: true, onSelect: () => removeCard(comp), agent: `dash-remove-${slug(comp)}` },
+        ]
         : [
           { label: 'Edit chart…', onSelect: () => setBuilder({ open: true, spec: specOf(comp) }), agent: `dash-edit-${slug(comp)}` },
           { label: 'Duplicate', onSelect: () => duplicateCard(comp), agent: `dash-duplicate-${slug(comp)}` },
+          { label: 'Download as image', onSelect: () => downloadCard(agent, rec?.title || cardLabel(comp)), agent: `dash-png-${slug(comp)}` },
           { label: 'Remove', danger: true, onSelect: () => removeCard(comp), agent: `dash-remove-${slug(comp)}` },
         ],
     };
@@ -518,6 +542,12 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       <DashGrid storageKey={`dash-grid:${datasetId ?? dataset.filename}`} perRow={perRow} items={allItems} />
       </div>
 
+      {undoRemove && (
+        <div role="status" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[80] flex items-center gap-3 rounded-full bg-label text-canvas pl-4 pr-1.5 py-1.5 text-[14px] shadow-xl animate-toast-in max-w-[calc(100vw-24px)]">
+          <span className="truncate">Removed “{undoRemove.label}”</span>
+          <button type="button" data-agent="dash-undo-remove" onClick={() => { setActiveComponents(undoRemove.active); setUndoRemove(null); }} className="h-8 px-3.5 rounded-full bg-canvas/15 font-semibold shrink-0">Undo</button>
+        </div>
+      )}
       <ChartBuilder open={builder.open} initial={builder.spec} dataset={dataset} onClose={() => setBuilder({ open: false, spec: null })} render={spec => renderSpec(spec, 'preview')} onSave={saveSpec} previewStyle={colours} />
 
       {/* Customise: a sheet that fits any screen (a drawer on wide screens, from the bottom on phones). */}

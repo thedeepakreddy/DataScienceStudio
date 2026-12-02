@@ -577,10 +577,13 @@ const OTHER: Capability[] = [
     },
   },
   {
-    id: 'dashboard.filter', studio: 'Research', label: p => `Filter the dashboard to ${p.column} = ${(p.values ?? []).join(', ')}`, defaultRole: 'bi_analyst',
+    id: 'dashboard.filter', studio: 'Research', label: p => (p.min !== undefined || p.max !== undefined ? `Keep ${p.column} between ${p.min ?? 'its lowest'} and ${p.max ?? 'its highest'}` : `Filter the dashboard to ${p.column} = ${(p.values ?? []).join(', ')}`), defaultRole: 'bi_analyst',
     approval: 'autonomous', sideEffect: 'none', backend: false, idempotent: true, step: 'dashboard', timeoutMs: 60_000, uiOnly: true,
-    params: '{ column: string, values: string[] }  // empty values clears the filter',
-    validate: (p, ds) => requireCols(ds, [p?.column]) ?? (!Array.isArray(p?.values) ? 'Give the values to keep.' : null),
+    params: '{ column: string, values?: string[], min?: number, max?: number }  // values for a category (empty clears it); min/max for a number column (neither clears it)',
+    validate: (p, ds) => requireCols(ds, [p?.column]) ?? (
+      p?.min !== undefined || p?.max !== undefined
+        ? (ds?.columns.find(c => c.name.toLowerCase() === String(p.column).toLowerCase())?.type !== 'numeric' ? 'A range needs a number column.' : [p.min, p.max].some(v => v !== undefined && !Number.isFinite(Number(v))) ? 'min and max must be numbers.' : null)
+        : !Array.isArray(p?.values) ? 'Give the values to keep, or a min and max for a number column.' : null),
     run: async () => { throw new Error('Filters are set on the studio page.'); },
     selfCheck: passthroughCheck,
   },
@@ -595,6 +598,8 @@ const OTHER: Capability[] = [
   },
   ...([
     ['dashboard.add_kpi', 'Research', p => `Add the KPI “${p.name}”`, 'bi_analyst', 'dashboard', '{ name: string, formula: string /* e.g. SUM(revenue) / COUNT() */, format?: "number"|"percent"|"currency" }', (p: any) => (!p?.name || !p?.formula ? 'A KPI needs a name and a formula.' : null)],
+    ['dashboard.add_chart', 'Research', p => `Add a ${p.type} chart of ${(p.columns ?? []).join(', ')}`, 'dashboard_designer', 'dashboard', '{ type: "bar"|"line"|"area"|"donut"|"scatter"|"histogram"|"box"|"correlation"|"table", columns: string[] /* in role order: bar [group, value?]; line/area [along, value, value2?]; donut [split]; scatter [x, y, colour?]; histogram [number]; box [number, group?]; correlation/table [any number of columns] */, aggregation?: "avg"|"sum"|"count"|"median"|"min"|"max", title?: string }', (p: any, ds: Dataset | null) => (!CHART_TYPES.includes(p?.type) ? `Choose one of ${CHART_TYPES.join(', ')}.` : !Array.isArray(p?.columns) || !p.columns.length ? 'Name the columns to chart.' : requireCols(ds, p.columns) ?? (p.aggregation && !['avg', 'sum', 'count', 'median', 'min', 'max'].includes(p.aggregation) ? 'Unknown summary.' : null))],
+    ['dashboard.colors', 'Research', p => `Colour the dashboard ${p.palette}`, 'dashboard_designer', 'dashboard', '{ palette: "system"|"ocean"|"sunset"|"forest"|"vivid"|"calm"|"mono" }', (p: any) => (!PALETTE_IDS.includes(p?.palette) ? `Choose one of ${PALETTE_IDS.join(', ')}.` : null)],
     ['dashboard.save', 'Research', p => `Save the dashboard as “${p.name}”`, 'dashboard_designer', 'dashboard', '{ name: string }', (p: any) => (!p?.name ? 'Give the dashboard a name.' : null)],
     ['quality.add_rule', 'Data', p => `Add a ${String(p.kind).replace(/_/g, ' ')} rule for “${p.column}”`, 'data_steward', 'clean', '{ column: string, kind: "not_empty"|"unique"|"range"|"allowed_values"|"pattern", min?: number, max?: number, allowed?: string[], pattern?: string }', (p: any, ds: Dataset | null) => requireCols(ds, [p?.column])],
     ['workflow.save', 'Data', p => `Save the cleaning steps as “${p.name}”`, 'automation_engineer', 'clean', '{ name: string }', (p: any) => (!p?.name ? 'Give the workflow a name.' : null)],
@@ -613,6 +618,9 @@ const OTHER: Capability[] = [
     selfCheck: passthroughCheck,
   })),
 ];
+
+const CHART_TYPES = ['bar', 'line', 'area', 'donut', 'scatter', 'histogram', 'box', 'correlation', 'table'];
+const PALETTE_IDS = ['system', 'ocean', 'sunset', 'forest', 'vivid', 'calm', 'mono'];
 
 export const CAPABILITIES: Record<string, Capability> = Object.fromEntries(
   [...(Object.keys(DATA_OPS) as OperationId[]).filter(op => op in OPERATIONS).map(dataCapability), ...OTHER, ...ENGINE_AGENT_CAPABILITIES, ...NOTEBOOK_CAPABILITIES, ...GITHUB_CAPABILITIES]

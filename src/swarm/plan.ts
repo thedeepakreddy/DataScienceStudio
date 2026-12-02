@@ -356,6 +356,32 @@ function commandPlan(request: string, text: string, ds: Dataset, cols: string[])
     }
     return out.slice(0, 12);
   }
+  // "Colour the dashboard sunset" / "use the ocean palette on the dashboard"
+  if (/\bdashboard|\bcharts?\b/.test(text) && /\b(colou?rs?|palette|theme)\b/.test(text)) {
+    const pal = text.match(/\b(system|default|ocean|sunset|forest|vivid|calm|mono)\b/)?.[1];
+    if (pal) return [{ capability: 'dashboard.colors', params: { palette: pal === 'default' ? 'system' : pal }, why: `Colour every chart with the ${pal} palette.` }];
+  }
+  // "Add a bar chart of total MonthlyCharges by Contract" / "add a donut of Gender to the dashboard"
+  const chartWord = text.match(/\b(bar|line|area|donut|pie|scatter|histogram|box|correlation|table)\b(?:\s*(?:chart|plot|graph|map|matrix))?/);
+  if (chartWord && /\b(add|create|make|build|put|insert)\b/.test(text) && cols.length && !/\b(train|model|predict)\b/.test(text)) {
+    const type = chartWord[1] === 'pie' ? 'donut' : chartWord[1];
+    const kind = (c: string) => ds.columns.find(x => x.name === c)?.type;
+    // Roles in order: groups first for bar/donut/box, numbers first for histogram/box/scatter, the axis first for line/area.
+    const nums = cols.filter(c => kind(c) === 'numeric'), others = cols.filter(c => kind(c) !== 'numeric');
+    const columns = type === 'bar' || type === 'donut' ? [...others, ...nums] : type === 'line' || type === 'area' ? [...others, ...nums] : type === 'box' ? [...nums, ...others] : cols;
+    const aggregation = /\b(total|sum)\b/.test(text) ? 'sum' : /\b(count|how many|number of rows)\b/.test(text) ? 'count' : /\bmedian\b/.test(text) ? 'median' : /\b(minimum|min|smallest|lowest)\b/.test(text) ? 'min' : /\b(maximum|max|largest|highest)\b/.test(text) ? 'max' : /\b(average|mean|avg)\b/.test(text) ? 'avg' : undefined;
+    return [{ capability: 'dashboard.add_chart', params: { type, columns, ...(aggregation ? { aggregation } : {}) }, why: `Add a ${type} chart of ${columns.join(', ')} to the dashboard.` }];
+  }
+  // "Show MonthlyCharges between 50 and 100 on the dashboard" / "only rows with Tenure above 12"
+  if (/\bdashboard\b/.test(text) && cols.length) {
+    const c = ds.columns.find(x => x.name === cols[0] && x.type === 'numeric');
+    const between = text.match(/\bbetween\s+(-?[\d.]+)\s+and\s+(-?[\d.]+)/);
+    const above = text.match(/\b(?:above|over|more than|greater than|at least)\s+(-?[\d.]+)/), below = text.match(/\b(?:below|under|less than|at most)\s+(-?[\d.]+)/);
+    if (c && (between || above || below)) {
+      const min = between ? Number(between[1]) : above ? Number(above[1]) : undefined, max = between ? Number(between[2]) : below ? Number(below[1]) : undefined;
+      return [{ capability: 'dashboard.filter', params: { column: c.name, ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }, why: `Keep rows with ${c.name}${min !== undefined ? ` from ${min}` : ''}${max !== undefined ? ` up to ${max}` : ''}.` }];
+    }
+  }
   // "Show only Monthly contracts in the dashboard" / "filter the dashboard to Yearly"
   if (/\bdashboard\b/.test(text) && /\b(only|filter|just|limit)\b/.test(text)) {
     for (const c of ds.columns.filter(c => (c.type === 'categorical' || c.type === 'boolean') && c.distinctCount <= 30)) {

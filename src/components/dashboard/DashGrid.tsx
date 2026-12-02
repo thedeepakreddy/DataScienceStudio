@@ -27,7 +27,7 @@ function CardMenu({ title, actions, agent }: { title: string; actions: CardActio
   const W = 220;
   return (
     <>
-      <button type="button" className="dash-menu" aria-haspopup="menu" aria-expanded={!!at} aria-label={`More for ${title}`} data-agent={`${agent}-menu`}
+      <button type="button" className="dash-menu" aria-haspopup="menu" aria-expanded={!!at} aria-label={`More for ${title}`} data-agent={`card-menu-${agent}`}
         onClick={e => setAt(at ? null : (e.currentTarget as HTMLElement).getBoundingClientRect())}>
         <MoreHorizontal className="w-4 h-4" />
       </button>

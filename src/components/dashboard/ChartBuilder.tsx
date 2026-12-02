@@ -185,7 +185,7 @@ export default function ChartBuilder({ open, onClose, dataset, initial, render, 
                 <span className="block text-[15px] text-label">{m.multi === 'measure' ? 'Numbers to relate' : 'Columns to show'}</span>
                 <div className="flex flex-wrap gap-1.5">
                   {(m.multi === 'measure' ? measures : all).map(o => (
-                    <button key={o} type="button" aria-pressed={multi.includes(o)} onClick={() => setMulti(v => (v.includes(o) ? v.filter(x => x !== o) : [...v, o]))}
+                    <button key={o} type="button" aria-pressed={multi.includes(o)} data-agent={`dash-multi-${o}`} onClick={() => setMulti(v => (v.includes(o) ? v.filter(x => x !== o) : [...v, o]))}
                       className={`h-8 px-3 rounded-full text-[13.5px] ${multi.includes(o) ? 'bg-blue text-white' : 'bg-fill text-label'}`}>{o}</button>
                   ))}
                 </div>
