@@ -83,11 +83,11 @@ export const sig = (p: unknown, alpha = 0.05) => typeof p === 'number' && p < al
 // ------------------------------------------------------------------ building blocks
 export function StatGrid({ items }: { items: [string, React.ReactNode][] }) {
   return (
-    <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-separator rounded-xl overflow-hidden">
+    <dl className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
       {items.map(([k, v]) => (
-        <div key={k} className="bg-surface px-4 py-3">
-          <dt className="text-xs text-label-2">{k}</dt>
-          <dd className="mt-0.5 text-[17px] font-semibold tabular-nums text-label">{v}</dd>
+        <div key={k} className="rounded-[16px] bg-fill/60 px-4 py-3.5">
+          <dt className="text-[12px] text-label-2">{k}</dt>
+          <dd className="mt-1 text-[22px] leading-tight font-semibold tabular-nums text-label break-words" style={{ fontFamily: '"SF Pro Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, "Inter", sans-serif' }}>{v}</dd>
         </div>
       ))}
     </dl>
@@ -95,7 +95,12 @@ export function StatGrid({ items }: { items: [string, React.ReactNode][] }) {
 }
 
 export function Note({ children, tone = 'plain' }: { children: React.ReactNode; tone?: 'plain' | 'warn' }) {
-  return <p className={`rounded-xl px-3 py-2 text-sm ${tone === 'warn' ? 'bg-orange/10 text-orange' : 'bg-fill text-label-2'}`}>{children}</p>;
+  return (
+    <p className={`flex items-start gap-2.5 rounded-[14px] px-4 py-3 text-[14px] leading-snug ${tone === 'warn' ? 'bg-orange/10 text-label' : 'bg-fill/60 text-label-2'}`}>
+      <span aria-hidden className={`mt-[5px] w-2 h-2 rounded-full shrink-0 ${tone === 'warn' ? 'bg-orange' : 'bg-label-3'}`} />
+      <span>{children}</span>
+    </p>
+  );
 }
 
 /** Estimates with confidence intervals, drawn as a small forest plot next to the numbers. */
@@ -109,7 +114,7 @@ export function EffectTable({ rows, valueLabel = 'Estimate', zero = 0, log = fal
   const span = hi - lo || 1;
   const x = (v: number) => `${((t(v) - lo) / span) * 100}%`;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-[16px] bg-fill/40 px-4 py-2">
       <table className="w-full text-sm tabular-nums">
         <thead>
           <tr className="text-left text-xs text-label-2">
@@ -126,12 +131,12 @@ export function EffectTable({ rows, valueLabel = 'Estimate', zero = 0, log = fal
               <td className="py-1.5 pr-4 text-label-2 whitespace-nowrap">{r.ci ? `${num(r.ci[0])} – ${num(r.ci[1])}` : '—'}</td>
               <td className={`py-1.5 pr-4 ${sig(r.p) ? 'text-green font-medium' : 'text-label-2'}`}>{r.p === undefined ? '—' : pValue(r.p)}</td>
               <td className="py-1.5">
-                <div className="relative h-4" aria-hidden>
-                  <div className="absolute top-0 bottom-0 w-px bg-separator" style={{ left: x(zero) }} />
+                <div className="relative h-5" aria-hidden>
+                  <div className="absolute top-0 bottom-0 w-px bg-label/40" style={{ left: x(zero) }} />
                   {r.ci && Number.isFinite(r.ci[0]) && Number.isFinite(r.ci[1]) && (
-                    <div className={`absolute top-1/2 h-0.5 -translate-y-1/2 ${sig(r.p) ? 'bg-blue' : 'bg-label-3'}`} style={{ left: x(Math.min(...r.ci)), width: `calc(${x(Math.max(...r.ci))} - ${x(Math.min(...r.ci))})` }} />
+                    <div className={`absolute top-1/2 h-2 rounded-full -translate-y-1/2 ${sig(r.p) ? 'bg-blue/30' : 'bg-label-3/30'}`} style={{ left: x(Math.min(...r.ci)), width: `calc(${x(Math.max(...r.ci))} - ${x(Math.min(...r.ci))})` }} />
                   )}
-                  {Number.isFinite(r.value) && <div className={`absolute top-1/2 w-2 h-2 -ml-1 -translate-y-1/2 rounded-full ${sig(r.p) ? 'bg-blue' : 'bg-label-3'}`} style={{ left: x(r.value) }} />}
+                  {Number.isFinite(r.value) && <div className={`absolute top-1/2 w-3 h-3 -ml-1.5 -translate-y-1/2 rounded-full ring-2 ring-surface ${sig(r.p) ? 'bg-blue' : 'bg-label-3'}`} style={{ left: x(r.value) }} />}
                 </div>
               </td>
             </tr>
@@ -146,7 +151,7 @@ export function EffectTable({ rows, valueLabel = 'Estimate', zero = 0, log = fal
 export function DataTable({ rows, columns, limit = 20 }: { rows: Record<string, any>[]; columns: { key: string; label: string; format?: (v: any, row: any) => React.ReactNode }[]; limit?: number }) {
   if (!rows?.length) return null;
   return (
-    <div className="overflow-x-auto">
+    <div className="overflow-x-auto rounded-[16px] bg-fill/40 px-4 py-2">
       <table className="w-full text-sm tabular-nums">
         <thead><tr className="text-left text-xs text-label-2">{columns.map(c => <th key={c.key} className="py-1.5 pr-4 font-medium whitespace-nowrap">{c.label}</th>)}</tr></thead>
         <tbody className="divide-y divide-separator">
@@ -161,5 +166,5 @@ export function DataTable({ rows, columns, limit = 20 }: { rows: Record<string, 
 }
 
 export const Section: React.FC<{ title: string; children?: React.ReactNode }> = ({ title, children }) => (
-  <div className="space-y-2"><h4 className="text-sm font-semibold text-label">{title}</h4>{children}</div>
+  <div className="space-y-2"><h4 className="px-1 text-[13px] uppercase tracking-[0.02em] font-normal text-label-2 font-sans">{title}</h4>{children}</div>
 );

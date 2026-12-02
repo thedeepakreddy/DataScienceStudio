@@ -1095,3 +1095,8 @@
 
 /* An open dialog sits above the floating Ask AI button and its chat: they step aside until it closes. */
 body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe { visibility: hidden; }
+
+/* Clean's tool panel is narrow: forms written for half the page stack in one column there. */
+.clean-inspector .sm\:grid-cols-2,
+.clean-inspector .lg\:grid-cols-2,
+.clean-inspector .lg\:grid-cols-4 { grid-template-columns: minmax(0, 1fr); }

@@ -12,19 +12,21 @@ import type { CapabilityRun } from '../../engine/useCapability';
  * The Run button every engine panel shares: live progress while the engine
  * works, a Stop button, and the engine's own explanation when it can't run.
  */
-export default function RunBar({ run, label, onRun, disabled, agent }: {
+export default function RunBar({ run, label, onRun, disabled, agent, large }: {
   run: CapabilityRun<any>;
   label: string;
   onRun: () => void;
   disabled?: boolean;
   /** data-agent id, so the agent team can press it too. */
   agent?: string;
+  /** The big, full-width button of a question page. */
+  large?: boolean;
 }) {
   const busy = run.phase === 'syncing' || run.phase === 'running';
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-3">
-        <button type="button" className="btn btn-primary" onClick={onRun} disabled={busy || disabled} aria-busy={busy} data-agent={agent}>
+        <button type="button" className={large ? 'flex-1 min-w-[12rem] h-[50px] rounded-[14px] bg-label text-canvas text-[17px] font-semibold inline-flex items-center justify-center gap-2 active:scale-[0.99] transition-transform disabled:opacity-40' : 'btn btn-primary'} onClick={onRun} disabled={busy || disabled} aria-busy={busy} data-agent={agent}>
           {busy ? <><Orb state={run.phase === 'syncing' ? 'connecting' : 'solving'} onAccent label={run.message} /> Working…</> : label}
         </button>
         {busy && (

@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { Dataset } from '../types';
 import { apiFetch } from '../utils/api';
@@ -32,7 +32,7 @@ const fmt = (v: number | null | undefined) =>
   v === null || v === undefined || !Number.isFinite(v) ? '—' : Math.abs(v) >= 1000 ? v.toFixed(0) : Math.abs(v) >= 1 ? v.toFixed(3) : v.toPrecision(3);
 
 /** Linear or logistic regression: how each predictor relates to an outcome, holding the others fixed. */
-export default function StatsRegression({ dataset }: { dataset: Dataset }) {
+export default function StatsRegression({ dataset, preset }: { dataset: Dataset; /** A question to ask straight away (a new `n` asks it again). */ preset?: { outcome: string; predictors: string[]; n: number } }) {
   const logRun = useLogRun();
   const names = dataset.columns.map(c => c.name);
   const [outcome, setOutcome] = useState(dataset.columns.find(c => c.type === 'numeric')?.name ?? names[0] ?? '');
@@ -47,7 +47,8 @@ export default function StatsRegression({ dataset }: { dataset: Dataset }) {
   const resolvedKind = kind !== 'auto' ? kind : outcomeCol?.type === 'numeric' && (outcomeCol.distinctCount ?? 3) > 2 ? 'linear' : 'logistic';
   const chosen = predictors.filter(p => p !== outcome && names.includes(p));
 
-  const run = async () => {
+  const run = async (o = outcome, preds = chosen, k: 'linear' | 'logistic' = resolvedKind) => {
+    const outcome = o, chosen = preds, resolvedKind = k;
     setLoading(true);
     setError(null);
     try {
@@ -72,13 +73,30 @@ export default function StatsRegression({ dataset }: { dataset: Dataset }) {
     }
   };
 
+  // A question asked from the Statistics home: bring its answer into view when it arrives.
+  const revealNext = useRef(false);
+  useEffect(() => {
+    if (!result || !revealNext.current) return;
+    revealNext.current = false;
+    requestAnimationFrame(() => document.querySelector('[role="region"][aria-label="Regression result"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [result]);
+  useEffect(() => {
+    if (!preset) return;
+    revealNext.current = true;
+    const col = dataset.columns.find(c => c.name === preset.outcome);
+    setOutcome(preset.outcome); setPredictors(preset.predictors); setKind('auto');
+    void run(preset.outcome, preset.predictors, col?.type === 'numeric' && (col.distinctCount ?? 3) > 2 ? 'linear' : 'logistic');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset]);
+
   return (
     <div className="space-y-6">
-      <div className="card p-4 sm:p-5 space-y-4">
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-6 lg:gap-10 items-start" data-agent="area-regression">
-          <div className="pt-1">
-            <h3 className="text-[26px] sm:text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-label">What moves the outcome?</h3>
-            <p className="mt-2 text-[16px] text-label-2 max-w-lg">
+      <div>
+        <div className="space-y-5" data-agent="area-regression">
+          <div>
+            <p className="text-[13px] font-semibold text-blue">Linear / logistic regression</p>
+            <h3 className="mt-1 text-[24px] sm:text-[28px] leading-[1.15] font-bold tracking-[-0.02em] text-label">What moves the outcome?</h3>
+            <p className="mt-2 text-[15px] text-label-2 max-w-2xl">
               See how each column relates to an outcome while the others are held fixed. A number outcome uses linear regression;
               a yes/no outcome uses logistic regression. Text columns are compared against their first category.
             </p>
@@ -109,7 +127,7 @@ export default function StatsRegression({ dataset }: { dataset: Dataset }) {
                 </label>
               ))}
             </Group>
-        <button type="button" data-agent="reg-run" onClick={run} disabled={loading || chosen.length === 0} aria-busy={loading}
+        <button type="button" data-agent="reg-run" onClick={() => run()} disabled={loading || chosen.length === 0} aria-busy={loading}
           className="w-full h-[50px] rounded-[14px] bg-label text-canvas text-[17px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform disabled:opacity-40">
           {loading ? <><Orb state="solving" onAccent label="Fitting the model" /> Fitting…</> : 'Run Regression'}
         </button>

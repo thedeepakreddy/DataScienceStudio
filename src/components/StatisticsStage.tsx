@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Dataset } from '../types';
 import HypothesisLab from './HypothesisLab';
 import ABTestInterpreter from './ABTestInterpreter';
@@ -12,46 +12,65 @@ import StatsRegression from './StatsRegression';
 import StatsPower from './StatsPower';
 import MethodPanel, { type BuiltinMethod } from './stats/MethodPanel';
 import type { GroupId } from './stats/methods';
+import StatsHome, { BUILTIN_QUESTIONS, GROUP_INFO, type Suggestion } from './stats/StatsHome';
 import { ModelToolbar } from './model/theatre/Scenes';
 
+type View = 'home' | GroupId;
+
 // Tab ids "compare", "regression" and "power" are kept: the agent team drives them.
-const GROUPS: { id: GroupId; label: string; hint: string }[] = [
-  { id: 'compare', label: 'Compare', hint: 'Is a difference between two columns or groups real?' },
-  { id: 'regression', label: 'Relationships', hint: 'Which factors move an outcome, and by how much?' },
-  { id: 'causal', label: 'Causal effect', hint: 'What did a treatment, change or rule actually cause?' },
-  { id: 'power', label: 'Experiments', hint: 'Plan, monitor and read A/B tests.' },
-  { id: 'survival', label: 'Survival', hint: 'How long until something happens, and what changes it?' },
-  { id: 'bayesian', label: 'Bayesian', hint: 'Answers as probabilities: how likely is each conclusion?' },
-  { id: 'hypothesis', label: 'AI hypotheses', hint: 'Let AI suggest what to test in your data.' },
+const TOOLS: { id: View; label: string; hint: string }[] = [
+  { id: 'home', label: 'All questions', hint: 'What do you want to know? Suggested questions and every test.' },
+  ...GROUP_INFO.map(g => ({ id: g.id as View, label: g.title, hint: g.blurb })),
 ];
+
+const b = (group: GroupId, id: string, render: () => React.ReactNode): BuiltinMethod => ({
+  title: BUILTIN_QUESTIONS[`${group}:${id}`].title, answers: BUILTIN_QUESTIONS[`${group}:${id}`].question, render,
+});
 
 /** The Statistics step: is a difference, relationship or effect real, or chance? */
 export default function StatisticsStage({ dataset }: { dataset: Dataset }) {
-  const [view, setView] = useState<GroupId>('compare');
+  const [view, setView] = useState<View>('home');
+  const [visited, setVisited] = useState<Set<View>>(() => new Set(['home']));
   // Tests run in this visit, for multiple-comparison correction.
   const [sessionTests, setSessionTests] = useState<SessionTest[]>([]);
+  // A method to open in a group, and questions to ask straight away (a new n asks again).
+  const [pick, setPick] = useState<Partial<Record<GroupId, { id: string; n: number }>>>({});
+  const [comparePreset, setComparePreset] = useState<{ a: string; b: string; n: number }>();
+  const [regPreset, setRegPreset] = useState<{ outcome: string; predictors: string[]; n: number }>();
+  const n = useRef(0);
+  const top = useRef<HTMLDivElement>(null);
+
+  const go = (v: View) => {
+    setView(v);
+    setVisited(s => (s.has(v) ? s : new Set([...s, v])));
+    requestAnimationFrame(() => top.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  };
+  const open = (g: GroupId, id: string) => { setPick(p => ({ ...p, [g]: { id, n: ++n.current } })); go(g); };
+  const ask = (s: Suggestion) => {
+    if (s.kind === 'drivers') { setRegPreset({ outcome: s.outcome, predictors: s.predictors, n: ++n.current }); open('regression', 'quick'); }
+    else { setComparePreset({ a: s.a, b: s.b, n: ++n.current }); open('compare', 'quick'); }
+  };
 
   const builtins = useMemo<Partial<Record<GroupId, Record<string, BuiltinMethod>>>>(() => ({
-    compare: { quick: { title: 'Compare two columns', answers: '', render: () => <StatsCompare dataset={dataset} sessionTests={sessionTests} onTestRun={t => setSessionTests(prev => [...prev, t])} /> } },
-    regression: { quick: { title: 'Linear / logistic regression', answers: '', render: () => <StatsRegression dataset={dataset} /> } },
+    compare: { quick: b('compare', 'quick', () => <StatsCompare dataset={dataset} preset={comparePreset} sessionTests={sessionTests} onTestRun={t => setSessionTests(prev => [...prev, t])} />) },
+    regression: { quick: b('regression', 'quick', () => <StatsRegression dataset={dataset} preset={regPreset} />) },
     power: {
-      quick: { title: 'Sample size & power', answers: '', render: () => <StatsPower /> },
-      interpret: { title: 'Explain my test numbers (AI)', answers: '', render: () => <ABTestInterpreter /> },
+      quick: b('power', 'quick', () => <StatsPower />),
+      interpret: b('power', 'interpret', () => <ABTestInterpreter />),
     },
     causal: {}, survival: {}, bayesian: {},
-    hypothesis: { quick: { title: 'AI hypotheses', answers: '', render: () => <HypothesisLab dataset={dataset} /> } },
-  }), [dataset, sessionTests]);
+    hypothesis: { quick: b('hypothesis', 'quick', () => <HypothesisLab dataset={dataset} />) },
+  }), [dataset, sessionTests, comparePreset, regPreset]);
 
-  const current = GROUPS.find(g => g.id === view)!;
   return (
-    <div className="space-y-6">
-      <div className="space-y-2">
-        <ModelToolbar<GroupId> tools={GROUPS} active={view} onOpen={(id: GroupId) => setView(id)} label="Statistics tools" agentPrefix="stats-tab" />
-        <p className="text-[15px] text-label-2 px-1">{current.hint}</p>
-      </div>
-      {GROUPS.map(g => (
+    <div className="space-y-8 scroll-mt-28" ref={top}>
+      <ModelToolbar<View> tools={TOOLS} active={view} onOpen={go} label="Statistics tools" agentPrefix="stats-tab" />
+      {visited.has('home') && (
+        <div hidden={view !== 'home'}><StatsHome dataset={dataset} onAsk={ask} onOpen={open} /></div>
+      )}
+      {GROUP_INFO.filter(g => visited.has(g.id)).map(g => (
         <div key={g.id} hidden={view !== g.id}>
-          <MethodPanel group={g.id} dataset={dataset} builtins={builtins[g.id]} />
+          <MethodPanel group={g.id} dataset={dataset} builtins={builtins[g.id]} pick={pick[g.id]} />
         </div>
       ))}
     </div>

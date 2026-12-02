@@ -4,7 +4,8 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { ChevronLeft, Compass, Plus, X } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Compass, Plus, X } from 'lucide-react';
+import { Group, RowSelect } from '../model/theatre/Scenes';
 import type { Dataset } from '../../types';
 import { useCapability } from '../../engine/useCapability';
 import { useLogRun } from '../../contexts/WorkspaceContext';
@@ -24,13 +25,13 @@ const Guide: React.FC<{ guide: GuideStep; onPick: (id: string) => void }> = ({ g
   const step = path[path.length - 1];
   if (!open) {
     return (
-      <button type="button" className="btn btn-plain -ml-2 text-sm" onClick={() => setOpen(true)}>
-        <Compass className="w-4 h-4" /> Not sure which method? Help me choose
+      <button type="button" className="w-full flex items-center gap-2 rounded-[12px] px-4 py-3 text-[14px] text-blue bg-blue/8 hover:bg-blue/12 transition-colors" onClick={() => setOpen(true)} data-agent="method-guide">
+        <Compass className="w-4 h-4 shrink-0" /> <span className="text-left">Not sure which one? Help me choose</span>
       </button>
     );
   }
   return (
-    <div className="rounded-2xl border border-separator p-4 space-y-3 animate-fade-in">
+    <div className="rounded-[14px] bg-raised p-4 space-y-3 animate-fade-in" style={{ boxShadow: 'var(--elevation-1)' }}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-semibold text-label">{step.question}</p>
         <button type="button" aria-label="Close the guide" className="text-label-3 hover:text-label" onClick={() => { setOpen(false); setPath([guide]); }}><X className="w-4 h-4" /></button>
@@ -103,44 +104,65 @@ export function toParams(m: Method, fields: Field[], v: Values): Record<string, 
   return m.params ? m.params(clean) : clean;
 }
 
-const FieldInput: React.FC<{ field: Field; dataset: Dataset; value: any; onChange: (v: any) => void; taken: string[]; id: string }> = ({ field: f, dataset, value, onChange, taken, id }) => {
-  const label = <label className="field-label" htmlFor={id}>{f.label}</label>;
+/** One setting, as a row of an Apple settings list (single values) or a block (chips, editors). */
+const isBlock = (f: Field) => f.kind === 'columns' || f.kind === 'custom' || f.kind === 'arms' || (f.kind === 'text' && !!f.multiline);
+const rowLine = (last: boolean) => ({ boxShadow: last ? undefined : 'inset 0 -0.5px 0 var(--separator, rgba(60,60,67,0.18))' });
+const inputCls = 'bg-transparent text-right text-[15px] text-label-2 outline-none placeholder:text-label-3 min-w-0';
+
+const FieldInput: React.FC<{ field: Field; dataset: Dataset; value: any; onChange: (v: any) => void; taken: string[]; id: string; last: boolean }> = ({ field: f, dataset, value, onChange, taken, id, last }) => {
+  const row = (control: React.ReactNode, sub?: React.ReactNode) => (
+    <div className="pl-4">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 py-2.5 pr-4 min-h-[46px]" style={rowLine(last)}>
+        <span className="flex-1 min-w-[8rem]">
+          <label htmlFor={id} className="block text-[15px] text-label">{f.label}</label>
+          {sub && <span className="block text-[12px] text-label-2">{sub}</span>}
+        </span>
+        {control}
+      </div>
+    </div>
+  );
+  const block = (control: React.ReactNode, labelId?: string) => (
+    <div className="pl-4"><div className="py-3 pr-4 space-y-2.5" style={rowLine(last)}>
+      <span className="block text-[15px] text-label" id={labelId}>{f.label}{f.kind === 'columns' && f.max ? <span className="text-label-2"> · up to {f.max}</span> : null}</span>
+      {control}
+    </div></div>
+  );
   if (f.kind === 'column') {
     const cols = columnsFor(dataset, f.filter);
-    return <div>{label}<select id={id} data-agent={`field-${id}`} className="input" value={value} onChange={e => onChange(e.target.value)}>
+    return row(<RowSelect id={id} data-agent={`field-${id}`} value={value} onChange={e => onChange(e.target.value)}>
       {f.optional && <option value="">None</option>}
       {cols.length === 0 && !f.optional && <option value="">No suitable column</option>}
       {cols.map(c => <option key={c} value={c}>{c}</option>)}
-    </select></div>;
+    </RowSelect>);
   }
   if (f.kind === 'columns') {
     const cols = columnsFor(dataset, f.filter).filter(c => !taken.includes(c));
     const sel: string[] = value ?? [];
     const toggle = (c: string) => onChange(sel.includes(c) ? sel.filter(x => x !== c) : f.max && sel.length >= f.max ? sel : [...sel, c]);
-    return <div className="sm:col-span-2 lg:col-span-4">
-      <span className="field-label" id={id}>{f.label}{f.max ? ` (up to ${f.max})` : ''}</span>
+    return block(
       <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={id}>
         {cols.map(c => (
           <button key={c} type="button" aria-pressed={sel.includes(c)} onClick={() => toggle(c)} data-agent={`field-${id}-${c}`}
-            className={`px-2.5 py-1 rounded-full text-sm border transition-colors ${sel.includes(c) ? 'bg-label text-canvas border-label' : 'border-separator text-label hover:bg-fill'}`}>
+            className={`h-8 px-3 rounded-full text-[14px] transition-colors ${sel.includes(c) ? 'bg-blue text-white' : 'bg-fill text-label hover:bg-fill-strong'}`}>
             {c}
           </button>
         ))}
         {cols.length === 0 && <span className="text-sm text-label-3">No suitable columns.</span>}
-      </div>
-    </div>;
+      </div>, id);
   }
-  if (f.kind === 'select') return <div>{label}<select id={id} data-agent={`field-${id}`} className="input" value={value} onChange={e => onChange(e.target.value)}>{f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</select></div>;
-  if (f.kind === 'number') return <div>{label}<input id={id} data-agent={`field-${id}`} className="input" type="number" inputMode="decimal" value={value} min={f.min} max={f.max} step={f.step ?? 'any'} placeholder={f.optional ? 'Optional' : ''} onChange={e => onChange(e.target.value)} /></div>;
-  if (f.kind === 'toggle') return <label className="flex items-center gap-2 text-sm text-label self-end pb-2"><input data-agent={`field-${id}`} type="checkbox" checked={!!value} onChange={e => onChange(e.target.checked)} /> {f.label}</label>;
-  if (f.kind === 'text' && f.multiline) return <div className="sm:col-span-2 lg:col-span-4">{label}<textarea id={id} data-agent={`field-${id}`} className="input min-h-[5rem] font-mono text-sm" value={value} placeholder={f.placeholder} onChange={e => onChange(e.target.value)} /></div>;
-  if (f.kind === 'text') return <div className="sm:col-span-2">{label}<input id={id} type={f.secret ? 'password' : 'text'} autoComplete={f.secret ? 'off' : undefined} data-agent={`field-${id}`} className="input" value={value} placeholder={f.placeholder} onChange={e => onChange(e.target.value)} /></div>;
-  if (f.kind === 'custom') { const Editor = f.editor; return <div className="sm:col-span-2 lg:col-span-4"><span className="field-label" id={id}>{f.label}</span><Editor value={value} onChange={onChange} id={id} dataset={dataset} /></div>; }
+  if (f.kind === 'select') return row(<RowSelect id={id} data-agent={`field-${id}`} value={value} onChange={e => onChange(e.target.value)}>{f.options.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}</RowSelect>);
+  if (f.kind === 'number') return row(<input id={id} data-agent={`field-${id}`} className={`${inputCls} w-32`} type="number" inputMode="decimal" value={value} min={f.min} max={f.max} step={f.step ?? 'any'} placeholder={f.optional ? 'Optional' : 'Enter'} onChange={e => onChange(e.target.value)} />);
+  if (f.kind === 'toggle') return row(
+    <input id={id} data-agent={`field-${id}`} type="checkbox" role="switch" checked={!!value} onChange={e => onChange(e.target.checked)}
+      className="relative w-[46px] h-[28px] shrink-0 appearance-none rounded-full bg-fill-strong checked:bg-green transition-colors cursor-pointer before:content-[''] before:absolute before:top-[2px] before:left-[2px] before:w-6 before:h-6 before:rounded-full before:bg-white before:shadow before:transition-transform checked:before:translate-x-[18px]" />);
+  if (f.kind === 'text' && f.multiline) return block(<textarea id={id} data-agent={`field-${id}`} className="w-full rounded-[10px] bg-fill/60 px-3 py-2 min-h-[5rem] font-mono text-sm text-label outline-none" value={value} placeholder={f.placeholder} onChange={e => onChange(e.target.value)} />);
+  if (f.kind === 'text') return row(<input id={id} type={f.secret ? 'password' : 'text'} autoComplete={f.secret ? 'off' : undefined} data-agent={`field-${id}`} className={`${inputCls} w-[55%]`} value={value} placeholder={f.placeholder ?? 'Enter'} onChange={e => onChange(e.target.value)} />);
+  if (f.kind === 'custom') { const Editor = f.editor; return block(<Editor value={value} onChange={onChange} id={id} dataset={dataset} />, id); }
   // arms: results so far, one row per option
   const arms: any[] = value;
   const set = (i: number, k: string, x: string) => onChange(arms.map((a, j) => (j === i ? { ...a, [k]: x } : a)));
-  return <div className="sm:col-span-2 lg:col-span-4 space-y-2">
-    <span className="field-label">{f.label}</span>
+  return block(<div className="space-y-2">
+    <div className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 text-[12px] text-label-2 px-1"><span>Option</span><span>Successes</span><span>Trials</span><span className="w-4" /></div>
     {arms.map((a, i) => (
       <div key={i} className="grid grid-cols-[1fr_1fr_1fr_auto] gap-2 items-center">
         <input className="input" aria-label="Option name" value={a.name} onChange={e => set(i, 'name', e.target.value)} />
@@ -149,8 +171,8 @@ const FieldInput: React.FC<{ field: Field; dataset: Dataset; value: any; onChang
         <button type="button" aria-label="Remove option" className="text-label-3 disabled:opacity-30" disabled={arms.length <= 2} onClick={() => onChange(arms.filter((_, j) => j !== i))}><X className="w-4 h-4" /></button>
       </div>
     ))}
-    <button type="button" className="btn btn-plain -ml-2 !text-sm" onClick={() => onChange([...arms, { name: String.fromCharCode(65 + arms.length), successes: '', trials: '' }])}><Plus className="w-4 h-4" /> Add option</button>
-  </div>;
+    <button type="button" className="inline-flex items-center gap-1.5 text-[14px] text-blue" onClick={() => onChange([...arms, { name: String.fromCharCode(65 + arms.length), successes: '', trials: '' }])}><Plus className="w-4 h-4" /> Add option</button>
+  </div>);
 };
 
 const TONE = { good: 'text-green', warn: 'text-orange', plain: 'text-label' };
@@ -177,26 +199,31 @@ export const EngineMethod: React.FC<{ method: Method; dataset: Dataset }> = ({ m
     try { headline = m.headline(r, ran); tone = m.tone?.(r, ran) ?? 'plain'; body = m.render(r, ran); }
     catch { headline = 'The result arrived but couldn’t be displayed fully.'; }
   }
+  const visible = m.fields.filter(f => shown(f, values));
   return (
     <div className="space-y-6">
-      <div className="card p-4 sm:p-5 space-y-4" data-agent={`area-${m.id}`}>
-        <div>
-          <h3 className="card-title">{m.title}</h3>
-          <p className="mt-1 text-sm text-label-2">{m.answers}</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {m.fields.filter(f => shown(f, values)).map(f => (
-            <FieldInput key={f.key} id={`${m.id}-${f.key}`} field={f} dataset={dataset} value={values[f.key]}
-              taken={f.kind === 'columns' ? singles : []} onChange={x => setValues(prev => ({ ...prev, [f.key]: x }))} />
-          ))}
-        </div>
-        <RunBar run={run} label="Run" agent={`${m.id}-run`} disabled={!!issue}
+      <div className="space-y-5" data-agent={`area-${m.id}`}>
+        <header>
+          <p className="text-[13px] font-semibold text-blue">{m.title}</p>
+          <h3 className="mt-1 text-[24px] sm:text-[28px] leading-[1.15] font-bold tracking-[-0.02em] text-label">{m.answers}</h3>
+        </header>
+        {visible.length > 0 && (
+          <Group title="Settings" footer={issue && run.phase === 'idle' ? issue : undefined}>
+            {visible.map((f, i) => (
+              <FieldInput key={f.key} id={`${m.id}-${f.key}`} field={f} dataset={dataset} value={values[f.key]} last={i === visible.length - 1}
+                taken={f.kind === 'columns' ? singles : []} onChange={x => setValues(prev => ({ ...prev, [f.key]: x }))} />
+            ))}
+          </Group>
+        )}
+        <RunBar run={run} large label="Run" agent={`${m.id}-run`} disabled={!!issue}
           onRun={() => { setRan(values); run.run(toParams(m, m.fields, values), { withDataset: m.fields.some(f => f.kind === 'column' || f.kind === 'columns') }); }} />
-        {issue && run.phase === 'idle' && <p className="text-xs text-label-3">{issue}</p>}
       </div>
       {r && ran && (
-        <div className="card p-4 sm:p-5 space-y-5 animate-fade-in" role="region" aria-label="Result">
-          <p className={`text-[17px] font-semibold ${TONE[tone]}`}>{headline}</p>
+        <div className="card p-5 sm:p-7 space-y-6 animate-fade-in" role="region" aria-label="Result">
+          <div>
+            <p className={`text-[13px] font-semibold ${tone === 'good' ? 'text-green' : tone === 'warn' ? 'text-orange' : 'text-label-2'}`}>{tone === 'good' ? 'Clear finding' : tone === 'warn' ? 'Read with care' : 'Result'} · {m.title}</p>
+            <p className="mt-1.5 text-[20px] sm:text-[24px] leading-[1.25] font-semibold tracking-[-0.01em] text-label">{headline}</p>
+          </div>
           {body}
           <ResultFooter agent={`pin-${m.id}`} provenance={<Provenance manifest={r.manifest} runId={r.runId} notes={r.notes} />}
             pin={{ title: m.title, headline, view: { kind: 'method', methodId: m.id, values: storedValues(m, ran) }, capability: m.cap, params: storedParams(m, toParams(m, m.fields, ran)), result: r }} />
@@ -206,34 +233,59 @@ export const EngineMethod: React.FC<{ method: Method; dataset: Dataset }> = ({ m
   );
 };
 
-/** One group of the Statistics stage: a guide, method chips, and the chosen method. */
-export default function MethodPanel({ group, dataset, builtins = {}, only }: {
-  group: GroupId; dataset: Dataset; builtins?: Record<string, BuiltinMethod>; /** Show just this method, without the chips (the page has its own). */ only?: string;
+/** One group of methods: a list of its questions beside the chosen one (stacked on small screens). */
+export default function MethodPanel({ group, dataset, builtins = {}, only, pick }: {
+  group: GroupId; dataset: Dataset; builtins?: Record<string, BuiltinMethod>; /** Show just this method, without the list (the page has its own). */ only?: string;
+  /** Open this method (a new `n` re-opens it). */ pick?: { id: string; n: number };
 }) {
   const ids = useMemo(() => GROUP_METHODS[group].filter(id => (!only || id === only) && (builtins[id] || ENGINE_METHODS[id])), [group, builtins, only]);
   const [active, setActive] = useState(ids[0]);
+  useEffect(() => { if (pick && ids.includes(pick.id)) setActive(pick.id); }, [pick, ids]);
   const guide = GUIDES[group];
   const title = (id: string) => builtins[id]?.title ?? ENGINE_METHODS[id]?.title ?? id;
+  const question = (id: string) => builtins[id]?.answers || ENGINE_METHODS[id]?.answers || '';
+  if (ids.length <= 1) return <>{ids.map(id => <div key={id}>{builtins[id] ? builtins[id].render() : <EngineMethod method={ENGINE_METHODS[id]} dataset={dataset} />}</div>)}</>;
   return (
-    <div className="space-y-4">
-      {ids.length > 1 && (
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-2" role="tablist" aria-label="Methods">
+    <div className="grid grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] gap-6 lg:gap-8 items-start">
+      <nav className="space-y-3 lg:sticky lg:top-24" aria-label="Methods">
+        {/* Phones: a row of pills. */}
+        <div className="lg:hidden -mx-4 px-4 overflow-x-auto scrollbar-none">
+          <div className="flex w-max gap-2" role="tablist">
             {ids.map(id => (
               <button key={id} type="button" role="tab" aria-selected={active === id} data-agent={`method-${id}`} onClick={() => setActive(id)}
-                className={`px-3 py-1.5 rounded-full text-sm transition-colors ${active === id ? 'bg-label text-surface' : 'bg-fill text-label hover:bg-fill-strong'}`}>
-                {title(id)}
-              </button>
+                className={`h-9 px-4 rounded-full text-[14px] whitespace-nowrap transition-colors ${active === id ? 'bg-label text-canvas' : 'bg-fill text-label'}`}>{title(id)}</button>
             ))}
           </div>
-          {guide && <Guide guide={guide} onPick={setActive} />}
         </div>
-      )}
-      {ids.map(id => (
-        <div key={id} hidden={active !== id}>
-          {builtins[id] ? builtins[id].render() : <EngineMethod method={ENGINE_METHODS[id]} dataset={dataset} />}
-        </div>
-      ))}
+        {/* Wide screens: a settings-style list with each method's question. */}
+        <ul className="hidden lg:block rounded-[14px] bg-raised overflow-hidden" style={{ boxShadow: 'var(--elevation-1)' }} role="tablist">
+          {ids.map((id, i) => {
+            const on = active === id;
+            return (
+              <li key={id}>
+                <button type="button" role="tab" aria-selected={on} data-agent={`method-${id}`} onClick={() => setActive(id)}
+                  className={`w-full text-left pl-4 transition-colors ${on ? 'bg-blue text-white' : 'hover:bg-fill/60'}`}>
+                  <span className="flex items-center gap-2 py-2.5 pr-3" style={{ boxShadow: i < ids.length - 1 && !on ? 'inset 0 -0.5px 0 var(--separator, rgba(60,60,67,0.18))' : undefined }}>
+                    <span className="flex-1 min-w-0">
+                      <span className={`block text-[14.5px] leading-snug ${on ? 'text-white font-medium' : 'text-label'}`}>{title(id)}</span>
+                      {question(id) && <span className={`block text-[12px] leading-snug line-clamp-2 ${on ? 'text-white/80' : 'text-label-2'}`}>{question(id)}</span>}
+                    </span>
+                    <ChevronRight className={`w-4 h-4 shrink-0 ${on ? 'text-white/80' : 'text-label-3'}`} />
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {guide && <Guide guide={guide} onPick={setActive} />}
+      </nav>
+      <div className="min-w-0">
+        {ids.map(id => (
+          <div key={id} hidden={active !== id}>
+            {builtins[id] ? builtins[id].render() : <EngineMethod method={ENGINE_METHODS[id]} dataset={dataset} />}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

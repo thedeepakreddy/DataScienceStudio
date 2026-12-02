@@ -3,9 +3,11 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-import React, { useState, useEffect } from 'react';
-import { Trash2, RotateCcw, CheckCircle, Plus, Minus, AlertTriangle, X, Undo2 } from 'lucide-react';
-import MoreCleanTools from './MoreCleanTools';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { Trash2, RotateCcw, CheckCircle, Plus, Minus, AlertTriangle, X, Undo2, Check, Droplet, Columns3, Rows3, Type as TypeIcon, Filter, Copy, Sigma, Merge, Table2, ShieldCheck, Workflow } from 'lucide-react';
+import MoreCleanTools, { type Tab as MoreTab } from './MoreCleanTools';
+import CleanTable, { type ColumnAction } from './clean/CleanTable';
+import { countDuplicateRows, describeChange, diffDatasets, type DataChange } from './clean/diff';
 import { Dataset, CleaningOperation } from '../types';
 import DeepQualityAudit from './DeepQualityAudit';
 import MethodPanel from './stats/MethodPanel';
@@ -263,6 +265,99 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
     triggerSuccess('Dataset completely restored to original raw state.');
   };
 
+
+  // ---------------------------------------------------------------- the new Clean workspace
+  type ToolId = 'fill' | 'columns' | 'rows' | 'features' | MoreTab;
+  const TOOLS: { id: ToolId; label: string; icon: React.ElementType; agent: string }[] = [
+    { id: 'fill', label: 'Fill gaps', icon: Droplet, agent: 'clean-tool-fill' },
+    { id: 'columns', label: 'Columns', icon: Columns3, agent: 'clean-tool-columns' },
+    { id: 'rows', label: 'Rows', icon: Rows3, agent: 'clean-tool-rows' },
+    { id: 'standardise', label: 'Tidy & types', icon: TypeIcon, agent: 'more-tab-standardise' },
+    { id: 'filter', label: 'Filter', icon: Filter, agent: 'more-tab-filter' },
+    { id: 'duplicates', label: 'Duplicates', icon: Copy, agent: 'more-tab-duplicates' },
+    { id: 'features', label: 'Features', icon: Sigma, agent: 'clean-tool-features' },
+    { id: 'combine', label: 'Combine', icon: Merge, agent: 'more-tab-combine' },
+    { id: 'summarise', label: 'Summarise', icon: Table2, agent: 'more-tab-summarise' },
+    { id: 'rules', label: 'Rules', icon: ShieldCheck, agent: 'more-tab-rules' },
+    { id: 'workflows', label: 'Workflows', icon: Workflow, agent: 'more-tab-workflows' },
+  ];
+  const MORE: MoreTab[] = ['standardise', 'filter', 'duplicates', 'rules', 'combine', 'summarise', 'workflows'];
+  const [tool, setTool] = useState<ToolId>(() => (dataset.columns.some(c => c.missingCount > 0) ? 'fill' : 'columns'));
+
+  // What the last change did, from whichever tool (or agent) made it: shown in the table.
+  const [change, setChange] = useState<DataChange | null>(null);
+  const prevData = useRef(dataset);
+  useEffect(() => {
+    const before = prevData.current;
+    prevData.current = dataset;
+    if (before === dataset) return;
+    if (before.filename !== dataset.filename) { setChange(null); return; }
+    setChange(diffDatasets(before, dataset));
+  }, [dataset]);
+  // A previewed change (not applied yet), shown in the table in orange.
+  const [previewAfter, setPreviewAfter] = useState<Dataset | null>(null);
+  const previewChange = useMemo(() => (previewAfter ? diffDatasets(dataset, previewAfter) : null), [previewAfter, dataset]);
+
+  // Health: real counts from the table.
+  const health = useMemo(() => {
+    const cells = Math.max(1, dataset.rows.length * dataset.columns.length);
+    const empty = dataset.columns.reduce((a, c) => a + c.missingCount, 0);
+    return { complete: 1 - empty / cells, empty, dups: countDuplicateRows(dataset) };
+  }, [dataset]);
+
+  // One combined version for several fixes, so "Fix all" is one step to undo.
+  const applyMany = (steps: { op: OperationId; params: any }[], label: string) => {
+    try {
+      let ds = dataset;
+      const done: string[] = [];
+      for (const st of steps) { const r = applyOperation(ds, st.op as any, st.params); ds = r.dataset; done.push(r.summary); }
+      setOperations(prev => [...prev, { id: crypto.randomUUID(), type: 'registry', column: '', params: { summary: label, op: 'workflow', steps } }]);
+      onUpdateDataset(ds, steps.length === 1 ? ({ op: steps[0].op, params: steps[0].params } as AppliedOperation) : undefined, `${label}: ${done.join(' ')}`);
+      triggerSuccess(label);
+    } catch (err) {
+      if (err instanceof OperationError) setErrorMsg(err.message); else throw err;
+    }
+  };
+
+  type Issue = { key: string; title: string; note: string; action: string; agent: string; tone: 'orange' | 'red'; run: () => void; fix?: { op: OperationId; params: any } };
+  const issues: Issue[] = [];
+  const rowsN = Math.max(1, dataset.rows.length);
+  for (const c of dataset.columns) {
+    if (c.missingCount > 0) {
+      const strategy = c.type === 'numeric' ? 'median' : 'mode';
+      const fix = { op: 'fill_missing' as OperationId, params: { column: c.name, strategy } };
+      issues.push({ key: `m-${c.name}`, title: `${c.name}: ${c.missingCount.toLocaleString()} empty ${c.missingCount === 1 ? 'cell' : 'cells'}`, note: `${((c.missingCount / rowsN) * 100).toFixed(1)} % of rows · fill with the ${c.type === 'numeric' ? 'median' : 'most common value'}`,
+        action: 'Fill', agent: `attention-fill-${c.name}`, tone: c.missingCount / rowsN > 0.2 ? 'red' : 'orange', fix, run: () => applyMany([fix], `Filled the gaps in ${c.name}`) });
+    }
+  }
+  if (health.dups > 0) {
+    const fix = { op: 'remove_duplicates' as OperationId, params: {} };
+    issues.push({ key: 'dups', title: `${health.dups.toLocaleString()} repeated ${health.dups === 1 ? 'row' : 'rows'}`, note: 'Exact copies of an earlier row', action: 'Remove', agent: 'attention-dups', tone: 'orange', fix, run: () => applyMany([fix], 'Removed repeated rows') });
+  }
+  for (const c of dataset.columns) {
+    if (isIdentifierColumn(c, dataset.rowCount)) issues.push({ key: `id-${c.name}`, title: `${c.name} looks like an ID`, note: 'A different value on every row: it can mislead a model', action: 'Remove', agent: `attention-remove-${c.name}`, tone: 'orange', run: () => handleDropColumn(c.name) });
+    else if (c.distinctCount <= 1 && dataset.rowCount > 1) issues.push({ key: `k-${c.name}`, title: `${c.name} has a single value`, note: 'It can’t tell rows apart', action: 'Remove', agent: `attention-remove-${c.name}`, tone: 'orange', run: () => handleDropColumn(c.name) });
+  }
+  // "Fix all" fills gaps and removes repeated rows; it never drops columns on its own.
+  const fixable = issues.filter(i => i.fix);
+  const fixAll = () => applyMany(fixable.map(i => i.fix!), fixable.length === 1 ? fixable[0].title.replace(/:.*/, '') + ' fixed' : `Fixed ${fixable.length} issues`);
+
+  // A column header's actions, through the same operation registry.
+  const columnAction = (column: string, a: ColumnAction) => {
+    const reg = (op: OperationId, params: any, type: CleaningOperation['type'] = 'registry') => runOperation(op as any, params, { type, column, params: { ...params, op } });
+    switch (a.kind) {
+      case 'fill': { const col = dataset.columns.find(c => c.name === column); reg('fill_missing', { column, strategy: col?.type !== 'numeric' ? 'mode' : a.strategy }, 'fill_missing'); break; }
+      case 'tidy': reg('standardize_text', { column, trim: true, collapseSpaces: true, case: 'none' }); break;
+      case 'type': reg('convert_type', { column, to: a.to }, 'type_convert'); break;
+      case 'rename': reg('rename_column', { from: column, to: a.to }); break;
+      case 'onehot': reg('one_hot_encode', { column }); break;
+      case 'label': reg('label_encode', { column, order: 'frequency' }); break;
+      case 'derive': reg('derive_column', { source: column, transform: a.transform }); break;
+      case 'drop': handleDropColumn(column); break;
+      case 'replace': setTool('standardise'); break;
+    }
+  };
+
   const columnOptions = (withType = false) =>
     dataset.columns.map(c => (
       <option key={c.name} value={c.name}>
@@ -271,7 +366,7 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
     ));
 
   return (
-    <div className="space-y-12" id="cleaning_module">
+    <div className="space-y-8" id="cleaning_module">
       {errorMsg && (
         <div role="alert" className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-full bg-raised shadow-xl px-4 py-2.5 text-sm font-medium text-red animate-toast-in">
           <AlertTriangle className="w-4 h-4 shrink-0" />
@@ -293,78 +388,86 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
         </div>
       )}
 
-      {/* What needs attention, from the columns' real facts; each with the fix one tap away. */}
-      {(() => {
-        const rows = dataset.rowCount || 1;
-        const items: { key: string; title: string; note: string; action: string; agent: string; run: () => void; tone: 'orange' | 'red' }[] = [];
-        for (const c of dataset.columns) {
-          if (c.missingCount > 0) items.push({
-            key: `m-${c.name}`, title: `${c.name} has ${c.missingCount.toLocaleString()} empty ${c.missingCount === 1 ? 'cell' : 'cells'}`,
-            note: `${((c.missingCount / rows) * 100).toFixed(1)} % of rows · fill with the ${c.type === 'numeric' ? 'median' : 'most common value'}`, action: 'Fill',
-            agent: `attention-fill-${c.name}`, tone: c.missingCount / rows > 0.2 ? 'red' : 'orange',
-            run: () => { setSelectedCol(c.name); setImputeStrategy(c.type === 'numeric' ? 'median' : 'mode'); document.querySelector('[data-agent="area-fill"]')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); },
-          });
-        }
-        for (const c of dataset.columns) {
-          if (isIdentifierColumn(c, dataset.rowCount)) items.push({ key: `id-${c.name}`, title: `${c.name} looks like an ID`, note: 'A different value on every row: it can mislead a model', action: 'Remove', agent: `attention-remove-${c.name}`, tone: 'orange', run: () => handleDropColumn(c.name) });
-          else if (c.distinctCount <= 1 && dataset.rowCount > 1) items.push({ key: `k-${c.name}`, title: `${c.name} has a single value`, note: 'It can’t tell rows apart', action: 'Remove', agent: `attention-remove-${c.name}`, tone: 'orange', run: () => handleDropColumn(c.name) });
-        }
-        return (
-          <section aria-labelledby="attention-heading" data-agent="area-attention">
-            <p id="attention-heading" className="px-4 pb-1.5 text-[13px] uppercase tracking-[0.02em] text-label-2 font-sans">{items.length ? `Needs attention · ${items.length}` : 'Needs attention'}</p>
-            <ul className="card overflow-hidden">
-              {items.length === 0 && (
-                <li className="flex items-center gap-3 px-5 py-4"><CheckCircle className="w-5 h-5 text-green shrink-0" /><span><span className="block text-[15px] text-label">Nothing needs attention</span><span className="block text-[12px] text-label-2">No empty cells, ID-like or single-value columns.</span></span></li>
+      {/* 1 · Data health: how complete the table is, what needs fixing, and a one-tap fix. */}
+      <section aria-label="Data health" data-agent="area-attention" className="rounded-[28px] p-5 sm:p-7 overflow-hidden relative bg-raised" style={{ boxShadow: 'var(--elevation-2, var(--elevation-1))' }}>
+        <div className="grid grid-cols-1 lg:grid-cols-[auto_minmax(0,1fr)] gap-6 lg:gap-10 items-center">
+          <div className="flex items-center gap-5">
+            <HealthRing value={health.complete} />
+            <div>
+              <p className="text-[13px] font-semibold text-label-2">Data health</p>
+              <p className="text-[28px] sm:text-[34px] leading-[1.05] font-bold tracking-[-0.02em] text-label">{issues.length === 0 ? 'Ready to analyse' : `${issues.length} ${issues.length === 1 ? 'thing' : 'things'} to fix`}</p>
+              <p className="mt-1 text-[13px] text-label-2 tabular-nums">{dataset.rows.length.toLocaleString()} rows · {dataset.columns.length} columns · {health.empty.toLocaleString()} empty {health.empty === 1 ? 'cell' : 'cells'} · {health.dups.toLocaleString()} repeated {health.dups === 1 ? 'row' : 'rows'}</p>
+              {fixable.length > 0 && (
+                <button type="button" onClick={fixAll} data-agent="clean-fix-all"
+                  className="mt-3 h-10 px-5 rounded-full bg-blue text-white text-[15px] font-semibold inline-flex items-center gap-2 active:scale-[0.98] transition-transform">
+                  <Check className="w-4 h-4" /> Fix {fixable.length === 1 ? 'it' : `all ${fixable.length}`}
+                </button>
               )}
-              {items.map((it, i) => (
-                <li key={it.key} className="flex items-center gap-3 pl-5" >
+            </div>
+          </div>
+          {issues.length > 0 ? (
+            <ul className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+              {issues.map(it => (
+                <li key={it.key} className="flex items-center gap-3 rounded-[16px] bg-fill/50 pl-4 pr-2 py-2.5">
                   <span className={`w-2 h-2 rounded-full shrink-0 ${it.tone === 'red' ? 'bg-red' : 'bg-orange'}`} />
-                  <span className="flex-1 min-w-0 flex items-center gap-3 py-3 pr-4" style={{ boxShadow: i < items.length - 1 ? 'inset 0 -0.5px 0 var(--separator, rgba(60,60,67,0.18))' : undefined }}>
-                    <span className="flex-1 min-w-0"><span className="block text-[15px] text-label truncate">{it.title}</span><span className="block text-[12px] text-label-2 truncate">{it.note}</span></span>
-                    <button type="button" data-agent={it.agent} onClick={it.run} className={`h-8 px-4 rounded-full text-[14px] font-semibold bg-fill ${it.action === 'Remove' ? 'text-red' : 'text-blue'}`}>{it.action}</button>
-                  </span>
+                  <span className="flex-1 min-w-0"><span className="block text-[14.5px] text-label truncate">{it.title}</span><span className="block text-[12px] text-label-2 truncate">{it.note}</span></span>
+                  <button type="button" data-agent={it.agent} onClick={it.run} className={`h-8 px-3.5 rounded-full text-[13.5px] font-semibold bg-raised shrink-0 ${it.action === 'Remove' ? 'text-red' : 'text-blue'}`}>{it.action}</button>
                 </li>
               ))}
             </ul>
-          </section>
-        );
-      })()}
+          ) : (
+            <p className="flex items-center gap-2 text-[15px] text-label-2"><CheckCircle className="w-5 h-5 text-green" /> No empty cells, repeated rows, ID-like or single-value columns.</p>
+          )}
+        </div>
+      </section>
 
-      <section aria-labelledby="tools-heading">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="tools-heading" className="section-title">Fix and reshape</h2>
-            <p className="mt-1 text-sm text-label-2">Every change applies instantly and shows up in the preview below.</p>
-          </div>
-          <div className="flex gap-2">
-            {onUndo && (
-              <button type="button" onClick={onUndo} className="btn btn-secondary" disabled={!canUndo} title="Go back to the previous version">
-                <Undo2 className="w-4 h-4" /> Undo
+      {/* 2 · The live table beside the tools. */}
+      <section aria-label="Your data" className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_400px] gap-5 items-start">
+        <div className="card p-0 overflow-hidden min-w-0">
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 pt-4">
+            <div>
+              <h2 className="text-[20px] font-semibold text-label font-sans">Your data</h2>
+              <p className="text-[12.5px] text-label-2">Click a column’s name for its actions. Every change is a new version you can undo.</p>
+            </div>
+            <div className="flex gap-2">
+              {onUndo && (
+                <button type="button" onClick={onUndo} className="h-9 px-3.5 rounded-full bg-fill text-[14px] text-label inline-flex items-center gap-1.5 disabled:opacity-40" disabled={!canUndo} title="Go back to the previous version" data-agent="clean-undo">
+                  <Undo2 className="w-4 h-4" /> Undo
+                </button>
+              )}
+              <button type="button" onClick={resetAll} className="h-9 px-3.5 rounded-full bg-fill text-[14px] text-label inline-flex items-center gap-1.5 disabled:opacity-40" disabled={operations.length === 0}>
+                <RotateCcw className="w-4 h-4" /> Original
               </button>
-            )}
-            <button type="button" onClick={resetAll} className="btn btn-secondary" disabled={operations.length === 0}>
-              <RotateCcw className="w-4 h-4" /> Reset to Original
-            </button>
+            </div>
           </div>
+          {(previewChange || change) && (
+            <div className={`mx-4 mt-3 flex items-center gap-2.5 rounded-[12px] px-3.5 py-2.5 text-[13.5px] animate-fade-in ${previewChange ? 'bg-orange/12' : 'bg-green/12'}`} role="status" aria-live="polite" data-agent="clean-change">
+              <span className={`w-2 h-2 rounded-full shrink-0 ${previewChange ? 'bg-orange' : 'bg-green'}`} />
+              <span className="flex-1 min-w-0 text-label"><span className="font-semibold">{previewChange ? 'Preview' : 'Just changed'}:</span> {describeChange((previewChange ?? change)!)}{previewChange ? ' · apply it in the panel' : ''}</span>
+              {!previewChange && <button type="button" className="text-label-3 hover:text-label" aria-label="Hide" onClick={() => setChange(null)}><X className="w-4 h-4" /></button>}
+            </div>
+          )}
+          <CleanTable dataset={dataset} change={change} preview={previewAfter && previewChange ? { dataset: previewAfter, change: previewChange } : null}
+            onAction={columnAction} onDeleteRow={handleDeleteRow} />
         </div>
 
-        {operations.length > 0 && (
-          <div className="mt-4 flex flex-wrap items-center gap-2" aria-label="Changes applied">
-            <span className="text-xs font-medium text-label-2 mr-1">
-              {operations.length} {operations.length === 1 ? 'change' : 'changes'} applied
-            </span>
-            {operations.map((op) => (
-              <span key={op.id} className="tag bg-green/12 text-green">
-                <CheckCircle className="w-3 h-3" />
-                {describeCleaningOperation(op)}
-              </span>
-            ))}
+        <aside className="clean-inspector card p-4 sm:p-5 xl:sticky xl:top-24 xl:max-h-[calc(100vh-7rem)] xl:overflow-y-auto" data-agent="area-more-tools" aria-label="Cleaning tools">
+          <div className="grid grid-cols-4 gap-1.5" role="tablist">
+            {TOOLS.map(t => {
+              const Icon = t.icon, on = tool === t.id;
+              return (
+                <button key={t.id} type="button" role="tab" aria-selected={on} data-agent={t.agent} onClick={() => setTool(t.id)}
+                  className={`flex flex-col items-center gap-1 rounded-[12px] px-1 py-2.5 text-[11.5px] leading-tight transition-colors ${on ? 'bg-blue text-white' : 'text-label hover:bg-fill/70'}`}>
+                  <Icon className={`w-5 h-5 ${on ? 'text-white' : 'text-blue'}`} strokeWidth={1.75} />
+                  <span className="text-center">{t.label}</span>
+                </button>
+              );
+            })}
           </div>
-        )}
-
-        <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <div className="mt-5 pt-5 border-t border-separator">
+            <div hidden={tool !== 'fill'}>
           {/* Fill missing values */}
-          <div className="card p-4 sm:p-5 flex flex-col">
+          <div className="flex flex-col">
             <h3 className="card-title" data-agent="area-fill">Fill missing values</h3>
             <p className="mt-1 text-sm text-label-2">Replace empty cells in a column with a sensible value.</p>
 
@@ -416,14 +519,16 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
             </button>
           </div>
 
+            </div>
+            <div hidden={tool !== 'columns'} className="space-y-8">
           {/* Remove columns */}
-          <div className="card p-4 sm:p-5 flex flex-col">
+          <div className="flex flex-col">
             <h3 className="card-title" data-agent="area-remove-columns">Remove columns</h3>
             <p className="mt-1 text-sm text-label-2">
               Drop IDs and anything that won’t help the analysis. IDs can mislead a model.
             </p>
 
-            <ul className="mt-5 -mx-2 flex-1 max-h-[304px] overflow-y-auto divide-y divide-separator">
+            <ul className="mt-5 -mx-2 flex-1 max-h-[420px] overflow-y-auto divide-y divide-separator">
               {dataset.columns.map(col => {
                 const isId = isIdentifierColumn(col, dataset.rowCount);
                 return (
@@ -449,7 +554,7 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
           </div>
 
           {/* Add a column */}
-          <div className="card p-4 sm:p-5 flex flex-col">
+          <div className="flex flex-col">
             <h3 className="card-title">Add a column</h3>
             <p className="mt-1 text-sm text-label-2">Create a new column with the same starting value in every row.</p>
 
@@ -494,8 +599,10 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
             </button>
           </div>
 
+            </div>
+            <div hidden={tool !== 'rows'}>
           {/* Rows */}
-          <div className="card p-4 sm:p-5 flex flex-col">
+          <div className="flex flex-col">
             <h3 className="card-title">Add or remove rows</h3>
             <p className="mt-1 text-sm text-label-2">
               Append an empty row, or delete one by its number in the preview.
@@ -540,78 +647,11 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
             </div>
           </div>
 
-          {/* Group and summarize (Expert) */}
-          {expertMode && (
-            <div className="card p-4 sm:p-5 flex flex-col">
-              <h3 className="card-title">Group and summarize</h3>
-              <p className="mt-1 text-sm text-label-2">
-                Group rows by one column and calculate a count, total or average of another.
-              </p>
-
-              <div className="mt-5 space-y-4 flex-1">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="field-label" htmlFor="group-col">Group by</label>
-                    <select id="group-col" value={groupByCol} onChange={(e) => setGroupByCol(e.target.value)} className="input">
-                      {columnOptions()}
-                    </select>
-                  </div>
-                  <div>
-                    <label className="field-label" htmlFor="agg-col">Summarize</label>
-                    <select id="agg-col" value={aggCol} onChange={(e) => setAggCol(e.target.value)} className="input">
-                      {columnOptions(true)}
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="field-label">Function</span>
-                  <div className="segmented w-full" role="group" aria-label="Aggregation function">
-                    {(['count', 'sum', 'mean', 'min', 'max'] as const).map((f) => (
-                      <button
-                        key={f}
-                        type="button"
-                        aria-pressed={aggFunc === f}
-                        onClick={() => setAggFunc(f)}
-                        className="flex-1 capitalize"
-                      >
-                        {f}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {groupByResult && (
-                  <div className="rounded-xl bg-well max-h-[176px] overflow-y-auto">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="text-xs border-b border-separator">
-                          <th className="px-3 py-2 text-left">{groupByCol}</th>
-                          <th className="px-3 py-2 text-right">{aggFunc}({aggCol})</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-separator">
-                        {groupByResult.slice(0, 50).map((r, idx) => (
-                          <tr key={idx}>
-                            <td className="px-3 py-1.5 text-label truncate max-w-[180px]">{r.key}</td>
-                            <td className="px-3 py-1.5 text-right font-medium text-label">{r.val}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-
-              <button type="button" onClick={calculateGroupBy} className="btn btn-secondary w-full mt-5">
-                Calculate
-              </button>
             </div>
-          )}
-
+            <div hidden={tool !== 'features'}>
           {/* Feature engineering (Expert) */}
-          {expertMode && (
-            <div className="card p-4 sm:p-5 flex flex-col">
+          {(
+            <div className="flex flex-col">
               <h3 className="card-title">Engineer a feature</h3>
               <p className="mt-1 text-sm text-label-2">
                 Scale, transform or combine columns to give a model stronger signals.
@@ -703,88 +743,50 @@ export default function DataCleaning({ dataset, onUpdateDataset, onResetOriginal
               </button>
             </div>
           )}
-        </div>
-      </section>
-
-      <MoreCleanTools
-        dataset={dataset}
-        datasetId={datasetId}
-        activeVersionId={activeVersionId}
-        onApply={(result, applied) => {
-          setOperations(prev => [...prev, { id: crypto.randomUUID(), type: 'registry', column: '', params: { summary: result.summary, op: applied?.op ?? 'workflow' } }]);
-          onUpdateDataset(result.dataset, applied, result.summary);
-          triggerSuccess(result.summary);
-        }}
-      />
-
-      {/* Preview */}
-      <section aria-labelledby="preview-heading">
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <h2 id="preview-heading" className="section-title">Preview</h2>
-            <p className="mt-1 text-sm text-label-2">
-              First 10 of {dataset.rows.length.toLocaleString()} rows · {dataset.columns.length} columns
-            </p>
+            </div>
+            <div hidden={!MORE.includes(tool as MoreTab)}>
+              <MoreCleanTools bare tab={MORE.includes(tool as MoreTab) ? (tool as MoreTab) : 'standardise'}
+                dataset={dataset}
+                datasetId={datasetId}
+                activeVersionId={activeVersionId}
+                onPreview={setPreviewAfter}
+                onApply={(result, applied) => {
+                  setOperations(prev => [...prev, { id: crypto.randomUUID(), type: 'registry', column: '', params: { summary: result.summary, op: applied?.op ?? 'workflow' } }]);
+                  onUpdateDataset(result.dataset, applied, result.summary);
+                  triggerSuccess(result.summary);
+                }}
+              />
+            </div>
           </div>
-        </div>
-
-        <div className="card mt-5 overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b border-separator text-xs">
-                <th className="px-4 py-3 w-12 text-right">#</th>
-                {dataset.columns.map(c => (
-                  <th key={c.name} className="px-4 py-3 min-w-[120px] whitespace-nowrap">{c.name}</th>
-                ))}
-                <th className="px-4 py-3 w-12" aria-label="Actions" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-separator text-label">
-              {dataset.rows.slice(0, 10).map((row, i) => (
-                <tr key={i} className="group">
-                  <td className="px-4 py-2.5 text-right text-label-3">{i}</td>
-                  {dataset.columns.map(c => {
-                    const cellVal = row[c.name];
-                    const isNull = cellVal === null || cellVal === undefined || cellVal === '';
-                    return (
-                      <td key={c.name} className="px-4 py-2.5 max-w-[200px] truncate">
-                        {isNull ? (
-                          <span className="tag bg-red/12 text-red">Missing</span>
-                        ) : typeof cellVal === 'boolean' ? (
-                          <span className={cellVal ? 'text-green' : 'text-label-2'}>{cellVal ? 'True' : 'False'}</span>
-                        ) : (
-                          String(cellVal)
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className="px-2 py-1 text-right">
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteRow(i)}
-                      className="btn btn-icon w-8 h-8 text-label-3 hover:text-red hover:bg-red/10"
-                      title={`Delete row ${i}`}
-                      aria-label={`Delete row ${i}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        </aside>
       </section>
 
-      <DeepQualityAudit dataset={dataset} />
-
-      <section aria-labelledby="engine-quality-heading" className="space-y-4">
+      <section aria-labelledby="deep-heading" className="space-y-6">
         <div>
-          <h2 id="engine-quality-heading" className="section-title">Full-data checks and preparation</h2>
-          <p className="mt-1 text-sm text-label-2">Run on every row by the engine: profile, data rules, unusual values, personal data and masking, preparation recipes and quick estimates.</p>
+          <h2 id="deep-heading" className="section-title">Deeper checks</h2>
+          <p className="mt-1 text-sm text-label-2">A full quality audit, and checks the engine runs on every row: profile, data rules, unusual values, personal data and masking, preparation recipes.</p>
         </div>
+        <DeepQualityAudit dataset={dataset} />
         <MethodPanel group="quality" dataset={dataset} />
       </section>
+    </div>
+  );
+}
+
+/** How complete the table is, as a ring (Apple Activity style), from the real share of filled cells. */
+function HealthRing({ value }: { value: number }) {
+  const r = 38, c = 2 * Math.PI * r, pct = Math.round(value * 1000) / 10;
+  const colour = value >= 0.99 ? 'var(--color-green, #34c759)' : value >= 0.9 ? 'var(--color-orange, #ff9500)' : 'var(--color-red, #ff3b30)';
+  return (
+    <div className="relative w-[96px] h-[96px] shrink-0" role="img" aria-label={`${pct} % of cells filled`}>
+      <svg viewBox="0 0 96 96" className="w-full h-full -rotate-90">
+        <circle cx="48" cy="48" r={r} fill="none" stroke="currentColor" strokeWidth="10" className="text-fill" />
+        <circle cx="48" cy="48" r={r} fill="none" stroke={colour} strokeWidth="10" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - value)} style={{ transition: 'stroke-dashoffset 900ms cubic-bezier(.25,.1,.25,1)' }} />
+      </svg>
+      <span className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-[18px] font-semibold tabular-nums text-label leading-none" style={{ fontFamily: '"SF Pro Rounded", ui-rounded, -apple-system, BlinkMacSystemFont, sans-serif' }}>{pct >= 99.95 ? '100' : pct}%</span>
+        <span className="text-[10px] text-label-2 mt-0.5">filled</span>
+      </span>
     </div>
   );
 }
