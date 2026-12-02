@@ -12,7 +12,7 @@ import { useDark } from '../import/studioGlass';
 import { SF, ink, niceTicks, sys } from '../model/theatre/apple';
 
 /** The real width of the chart's box, so text and marks keep their size on any screen. */
-function useWidth(initial = 640): [React.RefObject<HTMLElement | null>, number] {
+export function useWidth(initial = 640): [React.RefObject<HTMLElement | null>, number] {
   const ref = useRef<HTMLElement | null>(null);
   const [w, setW] = useState(initial);
   useLayoutEffect(() => {

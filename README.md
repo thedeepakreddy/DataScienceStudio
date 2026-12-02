@@ -233,7 +233,14 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Quality rules** re-checked after every change, the **quality audit** with fixes, **Undo**, **Reset to original**, and **Workflows** to replay the steps on a new file.
 
 ### 3. Explore
-- **Overview at a glance:** rows, columns, missing cells and duplicates in one strip, then every column as a row with a picture of its real values (range, median and spread for numbers; the commonest value's share for categories) and how complete it is. All Explore views sit in one tool bar.
+- **Discover** (the first view): rows, columns, missing cells and duplicates in one strip, then:
+  - **What stands out:** found by checking every column and every pair of number columns. It covers the strongest relationship, the most lopsided column, the column with the most unusual values, a value that dominates a category, and the biggest gaps. Each comes with a small chart of the real rows and *Look closer*.
+  - **Every column, up close:** pick a column for its full picture:
+    - numbers get a histogram with the median, average and unusual values marked, plus what the column moves with and its average in each group;
+    - categories get every value's count and share, plus the average of any number column in each;
+    - dates get a timeline of rows (or of any number column's average) per day, month or year.
+  - **How columns relate:** a correlation heatmap. Tap a pair for its scatter plot with the trend line, the correlation and the slope.
+  - Columns and relationships can be pinned to the Dashboard. On tables over 20,000 rows, the charts and findings use an evenly spread sample of 20,000 rows, and the page says so.
 - Overview, distributions, categories, outliers and correlations; deep analysis on the full data with pandas.
 - **Engine analyses:** segments (k-means, GMM, HDBSCAN), maps of the data (PCA, UMAP, t-SNE), market basket rules, time series (decompose, anomalies, change points), text (overview, sentiment, entities, topics by meaning, duplicates, zero-shot labels, semantic search), correlation with p-values, normality.
 - **SQL editor** (Expert): read-only, in a fresh in-browser database; any result can become the working data.

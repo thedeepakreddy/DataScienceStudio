@@ -41,7 +41,8 @@ import Orb from './Orb';
 import PinButton from './pins/PinButton';
 import { snapshotPin } from './pins/SnapshotBody';
 import AiPanel from './AiPanel';
-import { ColumnGlance, DatasetGlance } from './explore/ColumnGlance';
+import { DatasetGlance } from './explore/ColumnGlance';
+import Discover from './explore/Discover';
 import { ModelToolbar } from './model/theatre/Scenes';
 
 interface EDAReportProps {
@@ -271,7 +272,7 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
       <div id="eda_tabs_nav">
         <ModelToolbar label="Exploration views" agentPrefix="eda-tab" active={activeSubTab as string} onOpen={(id: string) => setActiveSubTab(id as any)}
           tools={([
-            { id: 'overview', label: 'Overview' },
+            { id: 'overview', label: 'Discover' },
             { id: 'summaries', label: 'Statistics' },
             { id: 'integrity', label: 'Data Quality' },
             { id: 'deepeda', label: 'Deep Analysis' },
@@ -296,7 +297,7 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
         {activeSubTab === 'overview' && (
           <div className="space-y-6 animate-fade-in">
             <DatasetGlance rows={dataset.rowCount} columns={dataset.columns.length} missingPct={String(overallMissingnessPercent)} missingCells={totalMissingCells} duplicates={duplicates.length} />
-            <ColumnGlance dataset={dataset} />
+            <Discover dataset={dataset} />
           </div>
         )}
 
