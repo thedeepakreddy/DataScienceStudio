@@ -12,6 +12,7 @@ import StatsRegression from './StatsRegression';
 import StatsPower from './StatsPower';
 import MethodPanel, { type BuiltinMethod } from './stats/MethodPanel';
 import type { GroupId } from './stats/methods';
+import { ModelToolbar } from './model/theatre/Scenes';
 
 // Tab ids "compare", "regression" and "power" are kept: the agent team drives them.
 const GROUPS: { id: GroupId; label: string; hint: string }[] = [
@@ -45,16 +46,8 @@ export default function StatisticsStage({ dataset }: { dataset: Dataset }) {
   return (
     <div className="space-y-6">
       <div className="space-y-2">
-        <div className="overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
-          <div className="segmented w-max" role="tablist" aria-label="Statistics tools">
-            {GROUPS.map(tab => (
-              <button key={tab.id} type="button" role="tab" data-agent={`stats-tab-${tab.id}`} aria-selected={view === tab.id} onClick={() => setView(tab.id)}>
-                {tab.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="text-sm text-label-2">{current.hint}</p>
+        <ModelToolbar<GroupId> tools={GROUPS} active={view} onOpen={(id: GroupId) => setView(id)} label="Statistics tools" agentPrefix="stats-tab" />
+        <p className="text-[15px] text-label-2 px-1">{current.hint}</p>
       </div>
       {GROUPS.map(g => (
         <div key={g.id} hidden={view !== g.id}>

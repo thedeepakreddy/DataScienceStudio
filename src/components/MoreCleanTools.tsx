@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
+import { ModelToolbar } from './model/theatre/Scenes';
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Plus, Trash2, Upload, X } from 'lucide-react';
 import { Dataset } from '../types';
@@ -187,16 +188,11 @@ export default function MoreCleanTools({ dataset, datasetId, activeVersionId = n
         <p className="mt-1 text-sm text-label-2">Preview a change before you apply it. Every change is saved as a new version you can undo.</p>
       </div>
 
-      <div className="overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
-        <div className="segmented w-max" role="tablist" aria-label="More cleaning tools">
-          {([
-            ['standardise', 'Standardise'], ['filter', 'Filter rows'], ['duplicates', 'Duplicates'],
-            ['rules', 'Quality rules'], ['combine', 'Combine'], ['summarise', 'Summarise'], ['workflows', 'Workflows'],
-          ] as [Tab, string][]).map(([id, label]) => (
-            <button key={id} type="button" role="tab" data-agent={`more-tab-${id}`} aria-selected={tab === id} onClick={() => { setTab(id); setError(null); }}>{label}</button>
-          ))}
-        </div>
-      </div>
+      <ModelToolbar<Tab> label="More cleaning tools" agentPrefix="more-tab" active={tab} onOpen={id => { setTab(id); setError(null); }}
+        tools={([
+          ['standardise', 'Standardise'], ['filter', 'Filter rows'], ['duplicates', 'Duplicates'],
+          ['rules', 'Quality rules'], ['combine', 'Combine'], ['summarise', 'Summarise'], ['workflows', 'Workflows'],
+        ] as [Tab, string][]).map(([id, label]) => ({ id, label, hint: '' }))} />
 
       <div className="card p-4 sm:p-5">
         {tab === 'standardise' && (

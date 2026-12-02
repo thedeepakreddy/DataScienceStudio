@@ -223,17 +223,20 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Type detection** (numbers, categories, booleans, dates, ID-like columns) and **sample datasets**.
 
 ### 2. Clean
+- **Needs attention:** a short list at the top, from the columns' real facts: columns with empty cells (with the share of rows), ID-like columns and single-value columns, each with its fix one tap away (**Fill** opens the fill tool on that column with the right method; **Remove** drops it). When nothing is left, it says so. The fill tool starts on a column that has gaps.
 - **Fixes:** fill missing values, remove or add columns and rows, calculated columns, **one-hot** and **label encoding** (one number per category, most common first or alphabetical), remove duplicates, filter rows.
 - **More tools**, each previewed before applying: tidy text, change type (understands `$1,200`, `(300)`, `1.234,5`), replace values, join or append a second file, group-and-summarise, pivot.
 - **On the full data, in the engine:** profile, data rules, outliers (IQR, isolation forest, LOF), personal-data scan and masking, and **recipes** — repeatable preparation steps (filter, derive, bin, date parts, label/one-hot encode, scale, clip, group, pivot, window, join, SQL) saved as a new dataset.
 - **Quality rules** re-checked after every change, the **quality audit** with fixes, **Undo**, **Reset to original**, and **Workflows** to replay the steps on a new file.
 
 ### 3. Explore
+- **Overview at a glance:** rows, columns, missing cells and duplicates in one strip, then every column as a row with a picture of its real values (range, median and spread for numbers; the commonest value's share for categories) and how complete it is. All Explore views sit in one tool bar.
 - Overview, distributions, categories, outliers and correlations; deep analysis on the full data with pandas.
 - **Engine analyses:** segments (k-means, GMM, HDBSCAN), maps of the data (PCA, UMAP, t-SNE), market basket rules, time series (decompose, anomalies, change points), text (overview, sentiment, entities, topics by meaning, duplicates, zero-shot labels, semantic search), correlation with p-values, normality.
 - **SQL editor** (Expert): read-only, in a fresh in-browser database; any result can become the working data.
 
 ### 4. Statistics
+- **Answers first.** Every Compare and Regression result opens with the answer in a few words (*Yes, a real difference.* / *No clear relationship.* / *Tenure moves Churn.*), then a chart drawn from the engine's numbers: the estimate with its confidence band against "no difference", each group's average with its 95 % range, how each category splits across the other (for two category columns), or each column's effect against "no effect". The test statistics, assumptions, per-group numbers and pairwise comparisons follow in tidy settings-style lists. Settings sit in one panel beside the question, and all the tools sit in one bar: Compare, Relationships, Causal effect, Experiments, Survival, Bayesian and hypotheses.
 - **Compare & relate:** the right test from the column types (Welch t-test, Welch ANOVA + Tukey, Pearson, paired t, chi-squared), with effect sizes, confidence intervals, assumption checks and the matching non-parametric test; multiple-test correction.
 - **Models:** linear and logistic regression, GLMs, mixed-effects, robust and quantile regression, ANOVA/ANCOVA, bootstrap intervals.
 - **Causal inference:** matching/weighting, difference-in-differences, instrumental variables, regression discontinuity, synthetic control, uplift.

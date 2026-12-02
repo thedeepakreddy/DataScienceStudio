@@ -19,13 +19,13 @@ import { SF, ink, sys } from './apple';
 export type SceneId = 'ask' | 'train' | 'understand';
 
 // ------------------------------------------------------------------ the tool bar: every model tool, always visible
-export function ModelToolbar<T extends string>({ tools, active, onOpen }: { tools: { id: T; label: string; hint: string }[]; active: T; onOpen: (id: T) => void }) {
+export function ModelToolbar<T extends string>({ tools, active, onOpen, label = 'Model tools', agentPrefix = 'model-tab' }: { tools: { id: T; label: string; hint: string }[]; active: T; onOpen: (id: T) => void; label?: string; agentPrefix?: string }) {
   return (
-    <nav aria-label="Model tools" className="-mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto scrollbar-none">
+    <nav aria-label={label} className="-mx-4 px-4 sm:mx-0 sm:px-0 overflow-x-auto scrollbar-none">
       <ul className="flex w-max items-center gap-1 rounded-full p-1 bg-fill" role="tablist">
         {tools.map(t => (
           <li key={t.id}>
-            <button type="button" role="tab" title={t.hint} onClick={() => onOpen(t.id)} data-agent={`model-tab-${t.id}`} aria-selected={active === t.id}
+            <button type="button" role="tab" title={t.hint} onClick={() => onOpen(t.id)} data-agent={`${agentPrefix}-${t.id}`} aria-selected={active === t.id}
               className={`h-8 px-3.5 rounded-full text-[13px] font-medium transition-colors ${active === t.id ? 'bg-raised text-label shadow-sm' : 'text-label-2 hover:text-label'}`}>{t.label}</button>
           </li>
         ))}

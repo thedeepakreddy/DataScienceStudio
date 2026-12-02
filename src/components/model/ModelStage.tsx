@@ -63,7 +63,7 @@ function Stage({ dataset, train, onUseDataset }: { dataset: Dataset; train: Reac
 
   return (
     <div className="space-y-6">
-      <ModelToolbar tools={TABS} active={tab} onOpen={t => open(t)} />
+      <ModelToolbar tools={TABS} active={tab} onOpen={t => open(t)} agentPrefix="model-tab" />
       {TABS.filter(t => visited.has(t.id)).map(t => (
         <div key={t.id} hidden={tab !== t.id}>{render(t.id)}</div>
       ))}

@@ -12,6 +12,8 @@ import { ADJUST_LABELS, AdjustMethod, adjustPValues, formatP } from '../utils/pA
 import Orb from './Orb';
 import PinButton from './pins/PinButton';
 import { snapshotPin } from './pins/SnapshotBody';
+import { Group, Row, RowSelect, Toggle } from './model/theatre/Scenes';
+import { EstimateChart, GroupMeans, ShareBars } from './stats/StatCharts';
 
 interface Assumption { name: string; passed: boolean | null; detail: string; pValue?: number }
 interface CompareResult {
@@ -115,60 +117,60 @@ export default function StatsCompare({ dataset, sessionTests, onTestRun }: {
 
   return (
     <div className="space-y-6">
-      <div className="card p-4 sm:p-5 space-y-4">
-        <div>
-          <h3 className="card-title" data-agent="area-compare">Compare or relate two columns</h3>
-          <p className="mt-1 text-sm text-label-2">
-            The right test is chosen from the column types: numbers vs groups compares averages, two number columns are correlated,
-            and two category columns are tested for a link. Every result comes with its effect size, a confidence interval and the
+      <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-6 lg:gap-10 items-start" data-agent="area-compare">
+        <div className="pt-1">
+          <h3 className="text-[26px] sm:text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-label">Is it real, or chance?</h3>
+          <p className="mt-2 text-[16px] text-label-2 max-w-lg">
+            Pick two columns. The right test is chosen from their types: numbers against groups compares averages, two number columns are
+            correlated, and two category columns are tested for a link. Every answer comes with its size, a confidence range and the
             assumptions behind it.
           </p>
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <label className="field-label" htmlFor="cmp-a">First column</label>
-            <select id="cmp-a" data-agent="cmp-a" className="input" value={a} onChange={e => setColA(e.target.value)}>
-              {names.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="cmp-b">Second column</label>
-            <select id="cmp-b" data-agent="cmp-b" className="input" value={b} onChange={e => setColB(e.target.value)}>
-              {names.map(n => <option key={n} value={n}>{n}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="cmp-alt">Direction</label>
-            <select id="cmp-alt" data-agent="cmp-alt" className="input" value={alternative} onChange={e => setAlternative(e.target.value as typeof alternative)}>
-              <option value="two-sided">Any difference (two-sided)</option>
-              <option value="greater">First is greater (one-sided)</option>
-              <option value="less">First is smaller (one-sided)</option>
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="cmp-alpha">Significance level</label>
-            <select id="cmp-alpha" data-agent="cmp-alpha" className="input" value={alpha} onChange={e => setAlpha(Number(e.target.value))}>
-              <option value={0.01}>0.01 (99% confidence)</option>
-              <option value={0.05}>0.05 (95% confidence)</option>
-              <option value={0.1}>0.10 (90% confidence)</option>
-            </select>
-          </div>
+        <div className="space-y-5">
+          <Group title="Columns">
+            <Row label="First column" htmlFor="cmp-a">
+              <RowSelect id="cmp-a" data-agent="cmp-a" value={a} onChange={e => setColA(e.target.value)}>
+                {names.map(n => <option key={n} value={n}>{n}</option>)}
+              </RowSelect>
+            </Row>
+            <Row label="Second column" htmlFor="cmp-b" last={!bothNumeric}>
+              <RowSelect id="cmp-b" data-agent="cmp-b" value={b} onChange={e => setColB(e.target.value)}>
+                {names.map(n => <option key={n} value={n}>{n}</option>)}
+              </RowSelect>
+            </Row>
+            {bothNumeric && (
+              <Row label="Compare as pairs" sub="Two measurements of the same thing on each row (before / after)" last>
+                <Toggle on={paired} onChange={setPaired} label="Compare as pairs" agent="cmp-paired" />
+              </Row>
+            )}
+          </Group>
+          <Group title="Test">
+            <Row label="Direction" htmlFor="cmp-alt">
+              <RowSelect id="cmp-alt" data-agent="cmp-alt" value={alternative} onChange={e => setAlternative(e.target.value as typeof alternative)}>
+                <option value="two-sided">Any difference (two-sided)</option>
+                <option value="greater">First is greater (one-sided)</option>
+                <option value="less">First is smaller (one-sided)</option>
+              </RowSelect>
+            </Row>
+            <Row label="Significance level" htmlFor="cmp-alpha" last>
+              <RowSelect id="cmp-alpha" data-agent="cmp-alpha" value={alpha} onChange={e => setAlpha(Number(e.target.value))}>
+                <option value={0.01}>0.01 (99% confidence)</option>
+                <option value={0.05}>0.05 (95% confidence)</option>
+                <option value={0.1}>0.10 (90% confidence)</option>
+              </RowSelect>
+            </Row>
+          </Group>
+          <button type="button" data-agent="cmp-run" onClick={run} disabled={loading || !a || !b} aria-busy={loading}
+            className="w-full h-[50px] rounded-[14px] bg-label text-canvas text-[17px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform disabled:opacity-40">
+            {loading ? <><Orb state="solving" onAccent label="Running the test" /> Running…</> : 'Run Test'}
+          </button>
+          {error && (
+            <p role="alert" className="flex items-start gap-2 rounded-xl bg-red/10 px-3 py-2.5 text-sm text-red">
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
+            </p>
+          )}
         </div>
-        {bothNumeric && (
-          <label className="flex items-center gap-2 text-sm text-label">
-            <input type="checkbox" checked={paired} onChange={e => setPaired(e.target.checked)} />
-            These are two measurements of the same thing on each row (before/after) — compare them as pairs
-          </label>
-        )}
-        <button type="button" data-agent="cmp-run" onClick={run} disabled={loading || !a || !b} aria-busy={loading} className="btn btn-primary">
-          {loading ? <><Orb state="solving" onAccent label="Running the test" /> Running…</> : 'Run Test'}
-        </button>
-        {error && (
-          <p role="alert" className="flex items-start gap-2 rounded-xl bg-red/10 px-3 py-2.5 text-sm text-red">
-            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" /> {error}
-          </p>
-        )}
-      </div>
+      </section>
 
       {result && <ResultCard r={result.r} a={result.a} b={result.b} />}
 
@@ -207,6 +209,12 @@ function AssumptionIcon({ passed }: { passed: boolean | null }) {
   return <MinusCircle className="w-4 h-4 text-label-3 shrink-0" aria-label="Not checked" />;
 }
 
+/** The answer in a few words, as a title. */
+function verdictTitle(r: CompareResult): string {
+  const kind = r.family === 'correlation' ? 'relationship' : r.family === 'categories' ? 'link' : 'difference';
+  return r.significant ? `Yes, a real ${kind}.` : `No clear ${kind}.`;
+}
+
 function ResultCard({ r, a, b }: { r: CompareResult; a: string; b: string }) {
   const df = Array.isArray(r.df) ? r.df.map(x => short(x)).join(', ') : short(r.df as number);
   const stats: [string, string][] = [
@@ -215,112 +223,102 @@ function ResultCard({ r, a, b }: { r: CompareResult; a: string; b: string }) {
     ['p-value', formatP(r.pValue)],
   ];
   if (r.effectSize) stats.push([r.effectSize.name, `${short(r.effectSize.value)}${r.effectSize.magnitude && r.effectSize.magnitude !== 'unknown' ? ` (${r.effectSize.magnitude})` : ''}`]);
+  const est = r.estimate;
+  const hasRange = est && est.value != null && est.ci[0] != null && est.ci[1] != null;
+  const unit = r.family === 'correlation' ? 'relationship' : r.family === 'categories' ? 'link' : 'difference';
   return (
-    <div className="card p-4 sm:p-5 space-y-5 animate-fade-in" role="region" aria-label="Test result">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <p className={`flex-1 min-w-[16rem] text-[17px] font-semibold ${r.significant ? 'text-green' : 'text-label'}`}>{headline(r, a, b)}</p>
-        <PinButton agent="pin-stats-compare" pin={snapshotPin('Statistics · Compare two columns', `${a} vs ${b}`, headline(r, a, b), {
-          stats: [...stats, ...(r.estimate ? [[r.estimate.name, num(r.estimate.value, 4)] as [string, string]] : [])],
-          table: r.groups?.length ? { columns: ['Group', 'Rows', 'Mean', 'Std. dev.', 'Median'], rows: r.groups.map(g => [g.name, g.n, num(g.mean, 4), num(g.sd, 4), num(g.median, 4)]) }
-            : r.contingency ? { columns: ['', ...r.contingency.columns], rows: r.contingency.rows.map((row, i) => [row, ...r.contingency!.counts[i]]) } : undefined,
-          note: `${r.rowsUsed.toLocaleString()} rows used.`,
-        })} />
-      </div>
-      <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-separator rounded-xl overflow-hidden">
-        {stats.map(([k, v]) => (
-          <div key={k} className="bg-surface px-4 py-3">
-            <dt className="text-xs text-label-2">{k}</dt>
-            <dd className="mt-0.5 text-[17px] font-semibold tabular-nums text-label">{v}</dd>
+    <div className="space-y-5 animate-fade-in" role="region" aria-label="Test result">
+      <div className="card p-5 sm:p-7 space-y-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="flex-1 min-w-[16rem]">
+            <p className={`text-[13px] font-semibold ${r.significant ? 'text-green' : 'text-label-2'}`}>{r.test} · p {formatP(r.pValue).startsWith('<') ? formatP(r.pValue) : `= ${formatP(r.pValue)}`}</p>
+            <h3 className="mt-1 text-[28px] sm:text-[34px] leading-[1.1] font-bold tracking-[-0.02em] text-label">{verdictTitle(r)}</h3>
+            <p className="mt-2 text-[16px] text-label-2 max-w-3xl">{headline(r, a, b)}</p>
           </div>
-        ))}
-      </dl>
-      {r.estimate && (
-        <p className="text-sm text-label">
-          <span className="font-medium">{r.estimate.name}:</span> {num(r.estimate.value, 4)}
-          {r.estimate.ci[0] !== null && <> — {Math.round(r.estimate.level * 100)}% confidence interval {num(r.estimate.ci[0], 4)} to {num(r.estimate.ci[1], 4)}</>}
-        </p>
-      )}
-      <p className="text-xs text-label-3">
-        {r.rowsUsed.toLocaleString()} rows used{r.rowsDropped ? `; ${r.rowsDropped.toLocaleString()} skipped because a value was missing` : ''}.
-        {r.alternative !== 'two-sided' && ` One-sided test (${r.alternative}).`}
-      </p>
+          <PinButton agent="pin-stats-compare" pin={snapshotPin('Statistics · Compare two columns', `${a} vs ${b}`, headline(r, a, b), {
+            stats: [...stats, ...(r.estimate ? [[r.estimate.name, num(r.estimate.value, 4)] as [string, string]] : [])],
+            table: r.groups?.length ? { columns: ['Group', 'Rows', 'Mean', 'Std. dev.', 'Median'], rows: r.groups.map(g => [g.name, g.n, num(g.mean, 4), num(g.sd, 4), num(g.median, 4)]) }
+              : r.contingency ? { columns: ['', ...r.contingency.columns], rows: r.contingency.rows.map((row, i) => [row, ...r.contingency!.counts[i]]) } : undefined,
+            note: `${r.rowsUsed.toLocaleString()} rows used.`,
+          })} />
+        </div>
+        {hasRange && <EstimateChart name={est!.name} value={est!.value as number} lo={est!.ci[0] as number} hi={est!.ci[1] as number} level={est!.level} significant={r.significant} unitLabel={unit} />}
+        {r.contingency && <ShareBars rows={r.contingency.rows} columns={r.contingency.columns} counts={r.contingency.counts} rowName={a} columnName={b} />}
+        {r.groups && r.groups.length > 0 && r.family !== 'correlation' && r.family !== 'paired' && <GroupMeans groups={r.groups} valueName={r.valueColumn ?? a} />}
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+        <Group title="The numbers" footer={<>{r.rowsUsed.toLocaleString()} rows used{r.rowsDropped ? `; ${r.rowsDropped.toLocaleString()} skipped because a value was missing` : ''}.{r.alternative !== 'two-sided' && ` One-sided test (${r.alternative}).`}</>}>
+          {stats.map(([k, v], i) => (
+            <Row key={k} label={k} last={i === stats.length - 1 && !est}><span className="text-[15px] text-label-2 tabular-nums text-right">{v}</span></Row>
+          ))}
+          {est && <Row label={est.name} sub={est.ci[0] !== null ? `${Math.round(est.level * 100)}% confidence interval ${num(est.ci[0], 4)} to ${num(est.ci[1], 4)}` : undefined} last><span className="text-[15px] text-label-2 tabular-nums">{num(est.value, 4)}</span></Row>}
+        </Group>
+        <Group title="Assumptions" footer={r.nonParametric && !r.nonParametric.error && r.recommendNonParametric ? 'An assumption isn’t met, so the test below, which doesn’t rely on it, is the safer one to report.' : undefined}>
+          {r.assumptions.map((x, i) => (
+            <Row key={x.name} label={<span className="flex items-center gap-2"><AssumptionIcon passed={x.passed} />{x.name}</span>} sub={x.detail} last={i === r.assumptions.length - 1 && !(r.nonParametric && !r.nonParametric.error)} />
+          ))}
+          {r.nonParametric && !r.nonParametric.error && (
+            <Row last label={<span className={r.recommendNonParametric ? 'text-orange' : ''}>{r.recommendNonParametric ? 'Use instead: ' : 'Check: '}{r.nonParametric.test}</span>}
+              sub={`${r.nonParametric.statisticName ?? 'statistic'} = ${short(r.nonParametric.statistic)}, p = ${formatP(r.nonParametric.pValue)} (${r.nonParametric.significant ? 'significant' : 'not significant'})`} />
+          )}
+        </Group>
+      </div>
 
       {r.groups && r.groups.length > 0 && (
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm tabular-nums">
-            <thead><tr className="text-left text-xs text-label-2">{['Group', 'Rows', 'Mean', 'Std. dev.', 'Median'].map(h => <th key={h} className="py-1.5 pr-4 font-medium">{h}</th>)}</tr></thead>
-            <tbody className="divide-y divide-separator">
-              {r.groups.map(g => (
-                <tr key={g.name}>
-                  <td className="py-1.5 pr-4 text-label">{g.name}</td>
-                  <td className="py-1.5 pr-4 text-label-2">{g.n.toLocaleString()}</td>
-                  <td className="py-1.5 pr-4 text-label-2">{num(g.mean, 4)}</td>
-                  <td className="py-1.5 pr-4 text-label-2">{num(g.sd, 4)}</td>
-                  <td className="py-1.5 text-label-2">{num(g.median, 4)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {r.contingency && (
-        <div className="overflow-x-auto">
-          <table className="text-sm tabular-nums">
-            <thead><tr><th />{r.contingency.columns.map(c => <th key={c} className="px-3 py-1.5 text-xs font-medium text-label-2 text-right">{c}</th>)}</tr></thead>
-            <tbody>
-              {r.contingency.rows.map((row, i) => (
-                <tr key={row}><th className="pr-3 py-1.5 text-left text-xs font-medium text-label-2">{row}</th>{r.contingency!.counts[i].map((n, j) => <td key={j} className="px-3 py-1.5 text-right text-label">{n}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <div>
-        <h4 className="text-sm font-semibold text-label">Assumptions</h4>
-        <ul className="mt-2 space-y-1.5">
-          {r.assumptions.map(x => (
-            <li key={x.name} className="flex items-start gap-2 text-sm">
-              <AssumptionIcon passed={x.passed} />
-              <span><span className="text-label">{x.name}.</span> <span className="text-label-2">{x.detail}</span></span>
-            </li>
-          ))}
-        </ul>
-      </div>
-
-      {r.nonParametric && !r.nonParametric.error && (
-        <div className={`rounded-xl px-4 py-3 text-sm ${r.recommendNonParametric ? 'bg-orange/10' : 'bg-well'}`}>
-          <p className="text-label">
-            <span className="font-medium">{r.recommendNonParametric ? 'Use this instead — ' : 'Check: '}{r.nonParametric.test}</span>
-            {' '}gives {r.nonParametric.statisticName ?? 'statistic'} = {short(r.nonParametric.statistic)}, p = {formatP(r.nonParametric.pValue)}
-            {' '}({r.nonParametric.significant ? 'significant' : 'not significant'}).
-          </p>
-          {r.recommendNonParametric && (
-            <p className="mt-1 text-xs text-label-2">An assumption above isn’t met, so this test, which doesn’t rely on it, is the safer one to report.</p>
-          )}
-        </div>
-      )}
-
-      {r.postHoc && r.postHoc.comparisons.length > 0 && (
-        <div>
-          <h4 className="text-sm font-semibold text-label">Which groups differ ({r.postHoc.test})</h4>
-          <div className="mt-2 overflow-x-auto">
-            <table className="w-full text-sm tabular-nums">
-              <thead><tr className="text-left text-xs text-label-2">{['Groups', 'Difference', 'Confidence interval', 'Adjusted p'].map(h => <th key={h} className="py-1.5 pr-4 font-medium">{h}</th>)}</tr></thead>
+        <Group title="Per group">
+          <div className="overflow-x-auto px-4 py-2">
+            <table className="w-full text-[15px] tabular-nums">
+              <thead><tr className="text-left text-[13px] text-label-2">{['Group', 'Rows', 'Mean', 'Std. dev.', 'Median'].map(h => <th key={h} className="py-1.5 pr-4 font-normal">{h}</th>)}</tr></thead>
               <tbody className="divide-y divide-separator">
-                {r.postHoc.comparisons.map(c => (
-                  <tr key={c.groups.join('|')}>
-                    <td className="py-1.5 pr-4 text-label">{c.groups[0]} − {c.groups[1]}</td>
-                    <td className="py-1.5 pr-4 text-label-2">{num(c.difference, 4)}</td>
-                    <td className="py-1.5 pr-4 text-label-2">{num(c.ci[0], 4)} to {num(c.ci[1], 4)}</td>
-                    <td className={`py-1.5 ${c.significant ? 'text-green font-medium' : 'text-label-2'}`}>{formatP(c.pValue)}</td>
+                {r.groups.map(g => (
+                  <tr key={g.name}>
+                    <td className="py-2 pr-4 text-label">{g.name}</td>
+                    <td className="py-2 pr-4 text-label-2">{g.n.toLocaleString()}</td>
+                    <td className="py-2 pr-4 text-label-2">{num(g.mean, 4)}</td>
+                    <td className="py-2 pr-4 text-label-2">{num(g.sd, 4)}</td>
+                    <td className="py-2 text-label-2">{num(g.median, 4)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Group>
+      )}
+
+      {r.contingency && (
+        <Group title="Counts">
+          <div className="overflow-x-auto px-4 py-2">
+            <table className="text-[15px] tabular-nums">
+              <thead><tr><th />{r.contingency.columns.map(c => <th key={c} className="px-3 py-1.5 text-[13px] font-normal text-label-2 text-right">{c}</th>)}</tr></thead>
+              <tbody>
+                {r.contingency.rows.map((row, i) => (
+                  <tr key={row}><th className="pr-3 py-1.5 text-left text-[13px] font-normal text-label-2">{row}</th>{r.contingency!.counts[i].map((n, j) => <td key={j} className="px-3 py-1.5 text-right text-label">{n}</td>)}</tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Group>
+      )}
+
+      {r.postHoc && r.postHoc.comparisons.length > 0 && (
+        <Group title={`Which groups differ (${r.postHoc.test})`}>
+          <div className="overflow-x-auto px-4 py-2">
+            <table className="w-full text-[15px] tabular-nums">
+              <thead><tr className="text-left text-[13px] text-label-2">{['Groups', 'Difference', 'Confidence interval', 'Adjusted p'].map(h => <th key={h} className="py-1.5 pr-4 font-normal">{h}</th>)}</tr></thead>
+              <tbody className="divide-y divide-separator">
+                {r.postHoc.comparisons.map(c => (
+                  <tr key={c.groups.join('|')}>
+                    <td className="py-2 pr-4 text-label">{c.groups[0]} − {c.groups[1]}</td>
+                    <td className="py-2 pr-4 text-label-2">{num(c.difference, 4)}</td>
+                    <td className="py-2 pr-4 text-label-2">{num(c.ci[0], 4)} to {num(c.ci[1], 4)}</td>
+                    <td className={`py-2 ${c.significant ? 'text-green font-medium' : 'text-label-2'}`}>{formatP(c.pValue)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Group>
       )}
     </div>
   );
