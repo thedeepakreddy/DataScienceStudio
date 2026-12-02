@@ -55,7 +55,6 @@ import ExperimentsPanel from './components/ExperimentsPanel';
 import ModelStage from './components/model/ModelStage';
 import StageKeep, { stageDirection } from './components/StageKeep';
 import AboutYouPanel from './components/auth/AboutYouPanel';
-import PinnedResults from './components/pins/PinnedResults';
 import { PinTargetContext } from './components/pins/PinButton';
 import { StudioDataContext } from './components/engine/UseEngineDataset';
 import DeployPanel from './components/DeployPanel';
@@ -1191,7 +1190,6 @@ export default function App() {
 
             {activeDataset && (
             <StageKeep tab="dashboard" active={activeTab} visited={visitedTabs}>
-              <PinnedResults dataset={activeDataset} datasetId={datasetId} versionId={activeVersionId} />
               <StakeholderDashboard
                 dataset={activeDataset}
                 strategicSlicer={aiAnalysis?.strategicSlicer}

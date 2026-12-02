@@ -4,6 +4,8 @@ import { Microscope, AlertTriangle, Download, Code, ShieldCheck, RotateCw } from
 import { usePipelineContext } from '../contexts/PipelineContext';
 import { buildQualityFixes } from '../utils/qualityAuditFixes';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 
 interface DeepQualityAuditProps {
   dataset: Dataset;
@@ -172,6 +174,9 @@ export default function DeepQualityAudit({ dataset }: DeepQualityAuditProps) {
 
         {issues && !loading && (
           <div className="animate-fade-in">
+            <div className="flex justify-end mb-3"><PinButton agent="pin-quality-audit" pin={snapshotPin('Clean · Quality audit', 'Data quality audit',
+              issues.length ? `${issues.length} issue${issues.length === 1 ? '' : 's'} found.` : 'No issues found.',
+              { table: issues.length ? { columns: ['Issue', 'Severity', 'What it means'], rows: issues.map(i => [i.issueName, i.severity, i.description]) } : undefined })} /></div>
             {issues.length === 0 ? (
               <div className="text-center py-8">
                 <ShieldCheck className="w-12 h-12 text-green mx-auto" />

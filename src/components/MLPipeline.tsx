@@ -51,6 +51,8 @@ import ModelExplainer from './ModelExplainer';
 import AgentAnalysis from './AgentAnalysis';
 import { usePipelineContext } from '../contexts/PipelineContext';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 import { getModelFile } from '../utils/workspaceStore';
 import AiPanel from './AiPanel';
 
@@ -808,6 +810,19 @@ export default function MLPipeline({
                 )}
                 {downloadingModel ? 'Downloading…' : 'Download Model (.joblib)'}
               </button>
+              <div className="mt-3 flex justify-center">
+                <PinButton agent="pin-quick-model" pin={(() => {
+                  const m = mlResult.metrics || ({} as any), isClass = m.accuracy !== undefined;
+                  const pct = (v?: number) => (v == null ? '—' : `${(v * 100).toFixed(1)} %`);
+                  return snapshotPin('Model · Train', `${mlResult.modelAlgorithm || 'Model'} predicting ${mlResult.target ?? 'the target'}`,
+                    isClass ? `Right ${pct(m.accuracy)} of the time on rows it never saw.` : `Explains ${((m.r2Score ?? 0) * 100).toFixed(1)} % of the variation (R²) on rows it never saw.`, {
+                    stats: isClass ? [['Accuracy', pct(m.accuracy)], ['F1', pct(m.f1Score)], ['Precision', (m.precision ?? 0).toFixed(3)], ['Recall', (m.recall ?? 0).toFixed(3)]]
+                      : [['R²', (m.r2Score ?? 0).toFixed(3)], ['MAE', (m.mae ?? 0).toFixed(2)], ['RMSE', (m.rmse ?? 0).toFixed(2)]],
+                    bars: importanceData.slice(0, 10).map(f => ({ label: f.feature, value: f.score })),
+                    note: importanceLabel,
+                  });
+                })()} />
+              </div>
             </div>
           </div>
 

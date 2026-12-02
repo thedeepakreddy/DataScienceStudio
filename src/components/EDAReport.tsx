@@ -38,6 +38,8 @@ import { usePipelineContext } from '../contexts/PipelineContext';
 import { apiFetch } from '../utils/api';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 import AiPanel from './AiPanel';
 
 interface EDAReportProps {
@@ -225,6 +227,8 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
             {aiAnalysis.source === 'rules' && <span className="tag">Computed from column statistics — AI unavailable</span>}
           </div>
           <p className="mt-3 text-base text-label leading-relaxed max-w-4xl">{aiAnalysis.overviewSummary}</p>
+          <div className="mt-3"><PinButton agent="pin-eda-insights" pin={snapshotPin('Explore · Insights', aiAnalysis.source === 'rules' ? 'Summary of the data' : 'Insights on the data', aiAnalysis.overviewSummary,
+            { text: [...(aiAnalysis.insights ?? [])].slice(0, 8) })} /></div>
 
           <dl className="mt-5 grid grid-cols-1 md:grid-cols-3 gap-4">
             <div className="rounded-xl bg-well p-4">

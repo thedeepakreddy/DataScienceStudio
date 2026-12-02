@@ -22,6 +22,8 @@ import DashboardToolbar from './DashboardToolbar';
 import DashGrid, { type GridItem } from './dashboard/DashGrid';
 import { designDashboard } from '../swarm/dashboardDesign';
 import AiPanel from './AiPanel';
+import { PinTargetContext } from './pins/PinButton';
+import PinnedResults, { PinsHint, pinGridItems, usePins } from './pins/PinnedResults';
 
 const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
@@ -69,6 +71,10 @@ const PROBLEM_TYPES = [
 ];
 
 export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId = null }: any) {
+  const pinTarget = React.useContext(PinTargetContext);
+  const { pins, heads: pinHeads } = usePins(datasetId ?? pinTarget.datasetId);
+  // While the dashboard is being built (or couldn't be), pins still show, as a list.
+  const pinFallback = <PinnedResults dataset={dataset} datasetId={datasetId ?? pinTarget.datasetId} versionId={pinTarget.versionId} />;
   const { expertMode } = usePipelineContext();
   const { 
     filteredData, setFilteredData, 
@@ -341,6 +347,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
         <h3 className="text-sm font-semibold text-label">Building your dashboard</h3>
         <p className="text-xs text-label-3 mt-2">Choosing charts for your {dataset.columns.length} columns…</p>
       </div>
+      <div className="mt-6">{pinFallback}</div>
       </div>
     );
   }
@@ -358,6 +365,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
           Retry
         </button>
       </div>
+      <div className="mt-6">{pinFallback}</div>
       </div>
     );
   }
@@ -378,10 +386,14 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
     };
   });
 
+  // Pinned results (Statistics, Model, notebooks) are cards of the same grid: move and resize them like the rest.
+  const allItems = [...gridItems, ...(pins ? pinGridItems(pins, dataset, pinTarget.versionId, pinHeads) : [])];
+
   const gridClass = layout === '2-col' ? 'grid-cols-1 lg:grid-cols-2' : layout === '3-col' ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1';
 
   return (
  <div className="flex flex-col mb-4 animate-fade-in relative">{toolbar}
+      {pins && !pins.length && <PinsHint />}
       
       {/* Insight Banner */}
       {shownInsights && (
@@ -419,7 +431,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
         {/* Dynamic Charts Area */}
         <div className={`flex-1 transition-all ${(expertMode && sidebarOpen) ? 'w-[70%]' : 'w-full'}`}>
           <DashGrid storageKey={`dash-grid:${datasetId ?? dataset.filename}`} perRow={layout === 'full' ? 1 : layout === '3-col' ? 3 : 2}
-            items={gridItems} />
+            items={allItems} />
         </div>
 
         {/* Sidebar Trigger */}

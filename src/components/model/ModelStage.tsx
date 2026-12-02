@@ -7,7 +7,8 @@ import React, { useMemo, useState } from 'react';
 import type { Dataset } from '../../types';
 import MethodPanel, { type BuiltinMethod } from '../stats/MethodPanel';
 import ForecastPanel from '../ForecastPanel';
-import AutoMLPanel from './AutoMLPanel';
+import TrainFlow from './TrainFlow';
+import { ModelToolbar } from './theatre/Scenes';
 import ExplainPanel from './ExplainPanel';
 import MonitorPanel from './MonitorPanel';
 import PredictPanel from './PredictPanel';
@@ -16,12 +17,11 @@ import ScenariosPanel from './ScenariosPanel';
 import AutomatePanel from './AutomatePanel';
 import { ModelsProvider, useModels } from './models';
 
-export type ModelTab = 'train' | 'automl' | 'registry' | 'explain' | 'predict' | 'monitor' | 'checks' | 'forecast' | 'decide' | 'automate';
+export type ModelTab = 'train' | 'registry' | 'explain' | 'predict' | 'monitor' | 'checks' | 'forecast' | 'decide' | 'automate';
 
-// "train" keeps the existing quick-model workflow (the agent team drives it via model-tab-train).
+// "train" holds both ways to train: compare every algorithm (AutoML) or one algorithm you choose.
 const TABS: { id: ModelTab; label: string; hint: string }[] = [
-  { id: 'train', label: 'Quick model', hint: 'Train one model you choose, in seconds, and keep its versions.' },
-  { id: 'automl', label: 'AutoML', hint: 'Let the engine try every model family and pick the best, with honest error bars.' },
+  { id: 'train', label: 'Train', hint: 'Choose what to predict; the engine tries every algorithm and shows the best, on rows it never saw.' },
   { id: 'registry', label: 'Models', hint: 'Your saved models: versions, stages, approvals and model cards.' },
   { id: 'explain', label: 'Explain', hint: 'Why a model predicts what it does.' },
   { id: 'predict', label: 'Predict', hint: 'Score one case or the whole dataset with a saved model.' },
@@ -47,11 +47,9 @@ function Stage({ dataset, train, onUseDataset }: { dataset: Dataset; train: Reac
     scenarios: { title: 'What-if with a model', answers: '', render: () => <ScenariosPanel dataset={dataset} /> },
   }), [dataset]);
 
-  const current = TABS.find(t => t.id === tab)!;
   const render = (t: ModelTab) => {
     switch (t) {
-      case 'train': return train;
-      case 'automl': return <AutoMLPanel dataset={dataset} onOpen={open} />;
+      case 'train': return <TrainFlow dataset={dataset} onOpen={open} oneAlgorithm={train} />;
       case 'registry': return <RegistryPanel onOpen={open} />;
       case 'explain': return <ExplainPanel dataset={dataset} />;
       case 'predict': return <PredictPanel dataset={dataset} onUseDataset={onUseDataset} />;
@@ -65,18 +63,7 @@ function Stage({ dataset, train, onUseDataset }: { dataset: Dataset; train: Reac
 
   return (
     <div className="space-y-6">
-      <div className="space-y-2">
-        <div className="overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0">
-          <div className="segmented w-max" role="tablist" aria-label="Model tools">
-            {TABS.map(t => (
-              <button key={t.id} type="button" role="tab" data-agent={`model-tab-${t.id}`} aria-selected={tab === t.id} onClick={() => open(t.id)}>
-                {t.label}
-              </button>
-            ))}
-          </div>
-        </div>
-        <p className="text-sm text-label-2">{current.hint}</p>
-      </div>
+      <ModelToolbar tools={TABS} active={tab} onOpen={t => open(t)} />
       {TABS.filter(t => visited.has(t.id)).map(t => (
         <div key={t.id} hidden={tab !== t.id}>{render(t.id)}</div>
       ))}

@@ -10,6 +10,8 @@ import { apiFetch } from '../utils/api';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import { ADJUST_LABELS, AdjustMethod, adjustPValues, formatP } from '../utils/pAdjust';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 
 interface Assumption { name: string; passed: boolean | null; detail: string; pValue?: number }
 interface CompareResult {
@@ -215,7 +217,15 @@ function ResultCard({ r, a, b }: { r: CompareResult; a: string; b: string }) {
   if (r.effectSize) stats.push([r.effectSize.name, `${short(r.effectSize.value)}${r.effectSize.magnitude && r.effectSize.magnitude !== 'unknown' ? ` (${r.effectSize.magnitude})` : ''}`]);
   return (
     <div className="card p-4 sm:p-5 space-y-5 animate-fade-in" role="region" aria-label="Test result">
-      <p className={`text-[17px] font-semibold ${r.significant ? 'text-green' : 'text-label'}`}>{headline(r, a, b)}</p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <p className={`flex-1 min-w-[16rem] text-[17px] font-semibold ${r.significant ? 'text-green' : 'text-label'}`}>{headline(r, a, b)}</p>
+        <PinButton agent="pin-stats-compare" pin={snapshotPin('Statistics · Compare two columns', `${a} vs ${b}`, headline(r, a, b), {
+          stats: [...stats, ...(r.estimate ? [[r.estimate.name, num(r.estimate.value, 4)] as [string, string]] : [])],
+          table: r.groups?.length ? { columns: ['Group', 'Rows', 'Mean', 'Std. dev.', 'Median'], rows: r.groups.map(g => [g.name, g.n, num(g.mean, 4), num(g.sd, 4), num(g.median, 4)]) }
+            : r.contingency ? { columns: ['', ...r.contingency.columns], rows: r.contingency.rows.map((row, i) => [row, ...r.contingency!.counts[i]]) } : undefined,
+          note: `${r.rowsUsed.toLocaleString()} rows used.`,
+        })} />
+      </div>
       <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-separator rounded-xl overflow-hidden">
         {stats.map(([k, v]) => (
           <div key={k} className="bg-surface px-4 py-3">

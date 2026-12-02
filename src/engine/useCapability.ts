@@ -17,6 +17,8 @@ export interface CapabilityRun<T> {
   /** 0–1 while the engine reports progress, otherwise null. */
   progress: number | null;
   message: string;
+  /** The job's live events so far (e.g. AutoML's fold scores); kept after it finishes, for replays. */
+  live: Record<string, unknown>[];
   run: (params: CapabilityParams[CapabilityName] | Record<string, unknown>, options?: { experiment?: string; withDataset?: boolean }) => Promise<void>;
   cancel: () => void;
   reset: () => void;
@@ -43,6 +45,7 @@ export function useCapability<T = Record<string, any>>(name: CapabilityName, dat
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
   const [message, setMessage] = useState('');
+  const [live, setLive] = useState<Record<string, unknown>[]>([]);
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => () => controller.current?.abort(), []);
@@ -53,6 +56,7 @@ export function useCapability<T = Record<string, any>>(name: CapabilityName, dat
     controller.current = ctl;
     setError(null);
     setProgress(null);
+    setLive([]);
     try {
       let datasetId: string | null = null;
       // Some capabilities take a dataset optionally (or summary numbers instead): send it when the form uses columns.
@@ -67,6 +71,7 @@ export function useCapability<T = Record<string, any>>(name: CapabilityName, dat
       const res = await engine.runAndWait(name, params as never, {
         datasetId, signal: ctl.signal, experiment: options.experiment,
         onProgress: (p, m) => { setProgress(p); setMessage(m); },
+        onLive: events => { if (!ctl.signal.aborted) setLive(prev => (events.length === prev.length ? prev : events)); },
       });
       if (ctl.signal.aborted) return;
       setResult(res as CapabilityRun<T>['result']);
@@ -82,7 +87,7 @@ export function useCapability<T = Record<string, any>>(name: CapabilityName, dat
   }, [name, dataset, result]);
 
   const cancel = useCallback(() => controller.current?.abort(), []);
-  const reset = useCallback(() => { controller.current?.abort(); setResult(null); setError(null); setPhase('idle'); }, []);
+  const reset = useCallback(() => { controller.current?.abort(); setResult(null); setError(null); setLive([]); setPhase('idle'); }, []);
 
-  return { phase, result, error, progress, message, run, cancel, reset };
+  return { phase, result, error, progress, message, live, run, cancel, reset };
 }

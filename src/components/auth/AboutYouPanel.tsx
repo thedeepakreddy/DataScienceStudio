@@ -13,14 +13,12 @@ import { engine, type PersonProfile } from '../../engine/client';
 import { ArtPanel, MorphButton } from './SignInScreen';
 import type { Mood } from './AuthCharacters';
 import { useDark } from '../import/studioGlass';
+import { COUNTRY_CODES } from './countryCodes';
+import { createPortal } from 'react-dom';
 
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
-/** Common country codes; the person's own region (from the browser) comes first. */
-const COUNTRIES: [string, string][] = [
-  ['IN', '+91'], ['US', '+1'], ['GB', '+44'], ['CA', '+1'], ['AU', '+61'], ['DE', '+49'], ['FR', '+33'], ['ES', '+34'], ['IT', '+39'], ['NL', '+31'],
-  ['IE', '+353'], ['SE', '+46'], ['CH', '+41'], ['PL', '+48'], ['TR', '+90'], ['AE', '+971'], ['SA', '+966'], ['SG', '+65'], ['JP', '+81'], ['KR', '+82'],
-  ['CN', '+86'], ['ID', '+62'], ['PH', '+63'], ['PK', '+92'], ['BD', '+880'], ['NZ', '+64'], ['BR', '+55'], ['MX', '+52'], ['ZA', '+27'], ['NG', '+234'],
-];
+/** Every country code; the person's own region (from the browser) comes first. */
+const COUNTRIES = COUNTRY_CODES;
 const flag = (cc: string) => String.fromCodePoint(...[...cc].map(c => 0x1f1a5 + c.charCodeAt(0)));
 const myRegion = () => { try { return new Intl.Locale(navigator.language).maximize().region ?? 'US'; } catch { return 'US'; } };
 
@@ -149,7 +147,8 @@ export default function AboutYouPanel({ profile, onDone, onClose, onSignOut }: {
     if (saved) onDone(saved); else onClose?.();
   };
 
-  return (
+  // On the page's top layer: inside the Account sheet (which slides in), it would be cut to the sheet's size.
+  return createPortal(
     <div className="fixed inset-0 z-[10060] flex items-end sm:items-center justify-center sm:p-6" style={{ colorScheme: dark ? 'dark' : 'light' }}
       onKeyDown={e => { if (e.key === 'Escape' && !blocked) void skip(); }}>
       <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="absolute inset-0" style={{ background: 'rgba(0,0,0,0.55)', backdropFilter: 'blur(8px)', WebkitBackdropFilter: 'blur(8px)' }} />
@@ -255,6 +254,7 @@ export default function AboutYouPanel({ profile, onDone, onClose, onSignOut }: {
           </AnimatePresence>
         </div>
       </motion.div>
-    </div>
+    </div>,
+    document.body,
   );
 }

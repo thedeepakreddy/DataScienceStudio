@@ -3,6 +3,8 @@ import { Dataset } from '../types';
 import { Lightbulb, FlaskConical, Play, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import AiPanel from './AiPanel';
 
@@ -258,8 +260,13 @@ export default function HypothesisLab({ dataset }: HypothesisLabProps) {
                        <span className="text-xs text-label-2 tabular-nums">Statistic: <strong>{testResults[idx].testStatistic}</strong></span>
                        <span className="text-xs text-label-2 tabular-nums">n = <strong>{testResults[idx].sampleSize}</strong></span>
                     </div>
-                    {interpretations[idx] ? (
+                    {interpretations[idx] ? (<>
                        <p className="text-sm text-label leading-relaxed">{interpretations[idx]}</p>
+                       <div className="mt-3"><PinButton agent={`pin-hypothesis-${idx}`} pin={snapshotPin('Statistics · AI hypotheses', h.statement,
+                         `${testResults[idx].rejectNull ? 'Supported' : 'Not supported'} (p = ${testResults[idx].pValue.toFixed(4)}, ${testResults[idx].testName}).`, {
+                         stats: [['Test', String(testResults[idx].testName)], ['p-value', testResults[idx].pValue.toFixed(4)], ['Statistic', String(testResults[idx].testStatistic)], ['Rows', String(testResults[idx].sampleSize)]],
+                         text: [interpretations[idx]] })} /></div>
+                    </>
                     ) : (
                        <div className="flex items-center gap-2 text-label-2 text-xs">
                          <Orb state="composing" label="Writing an interpretation" /> Writing an interpretation…
