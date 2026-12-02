@@ -193,7 +193,8 @@ export function pinGridItems(pins: PinRecord[], dataset: Dataset, versionId: str
   return pins.map((p, i) => ({
     id: `pin:${p.id}`,
     // Notebook outputs, AutoML boards and tables need room; the rest start chart-sized.
-    kind: (p.view.kind === 'notebook' || p.view.kind === 'automl' || p.view.kind === 'scenarios' || p.view.kind === 'predict' ? 'wide' : 'chart') as GridItem['kind'],
+    kind: (p.view.kind === 'notebook' || p.view.kind === 'automl' || p.view.kind === 'scenarios' || p.view.kind === 'predict'
+      || (p.view.kind === 'snapshot' && !!((p.result as SnapshotResult)?.table || (p.result as SnapshotResult)?.line)) ? 'wide' : 'chart') as GridItem['kind'],
     title: p.title, agent: `dash-pin-${p.id}`,
     node: <PinCard pin={p} first={i === 0} last={i === pins.length - 1} dataset={dataset} versionId={versionId} heads={heads} inGrid />,
   }));

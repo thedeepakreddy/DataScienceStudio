@@ -7,7 +7,7 @@
 import React from 'react';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { SnapshotResult } from '../../utils/workspaceStore';
-import { DataTable, StatGrid } from '../stats/methodKit';
+import { DataTable } from '../stats/methodKit';
 import { Bars } from '../model/charts';
 
 const SERIES = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
@@ -16,7 +16,17 @@ export default function SnapshotBody({ result }: { result: SnapshotResult }) {
   const r = result ?? {};
   return (
     <div className="space-y-4">
-      {r.stats && r.stats.length > 0 && <StatGrid items={r.stats} />}
+      {r.stats && r.stats.length > 0 && (
+        // Fits any card width: as many columns as there is room for.
+        <dl className="grid gap-px bg-separator rounded-xl overflow-hidden" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(130px, 1fr))' }}>
+          {r.stats.map(([k, v]) => (
+            <div key={k} className="bg-surface px-3.5 py-2.5 min-w-0">
+              <dt className="text-xs text-label-2 truncate" title={k}>{k}</dt>
+              <dd className="mt-0.5 text-[17px] font-semibold tabular-nums text-label truncate" title={v}>{v}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {r.bars && r.bars.length > 0 && <Bars rows={r.bars} format={r.barsFormat === 'percent' ? v => `${(v * 100).toFixed(1)} %` : undefined} />}
       {r.line && r.line.x.length > 1 && (
         <div className="h-[220px]">
