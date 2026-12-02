@@ -10,6 +10,8 @@ import type { ReportFindings } from '../utils/reportFindings';
 import { describeRun } from '../utils/provenance';
 import { checkFormula, evaluateFormula, formatKpi } from '../utils/kpiFormula';
 import { pandasScript } from './pandasCode';
+import { describeCard, describeFilters } from '../components/dashboard/cards';
+import { PALETTES } from '../components/dashboard/palettes';
 
 // The report as data: sections of blocks, assembled from everything done in the
 // studio for this dataset. The page renders it; Markdown and HTML exports read
@@ -268,7 +270,20 @@ export function buildReport(x: ReportInputs): ReportDoc {
     id: 'dashboard', title: 'Dashboard and KPIs', intro: 'The indicators being tracked and the analyses pinned to the dashboard.',
     blocks: [
       ...(kpiRows.length ? [{ id: 'dash-kpis', kind: 'table' as const, caption: `KPIs (dashboard “${dash!.name}”, on the current data)`, columns: [{ key: 'name', label: 'KPI' }, { key: 'value', label: 'Value', align: 'right' as const }, { key: 'formula', label: 'Formula' }], rows: kpiRows }] : []),
-      ...(dash?.activeComponents?.length ? [{ id: 'dash-components', kind: 'bullets' as const, title: `Dashboard “${dash.name}” shows`, items: dash.activeComponents.map(c => c.replace('#', ' #')) }] : []),
+      ...(dash?.activeComponents?.length ? (() => {
+        // Each card in words (what it shows and how it summarises), the filters in effect and the colours.
+        const cfg = (dash.config ?? {}) as { recommendedComponents?: { id?: string; type: string; title?: string; columnsToUse?: string[]; aggregation?: any }[]; palette?: { id: string } };
+        const cards = dash.activeComponents.filter(c => !/^(Filters|Slicers) Panel/.test(c)).map(c => {
+          const rec = cfg.recommendedComponents?.find(r => (r.id ?? r.type) === c);
+          return describeCard(c, rec?.columnsToUse ?? [], rec?.aggregation, rec?.title);
+        });
+        const filters = describeFilters(dash.categoryFilters, dash.numericSlicers as any);
+        const palette = cfg.palette && cfg.palette.id !== 'system' ? (cfg.palette.id === 'custom' ? 'your own colours' : `the ${PALETTES.find(p => p.id === cfg.palette!.id)?.name ?? cfg.palette.id} colours`) : null;
+        return [
+          { id: 'dash-components', kind: 'bullets' as const, title: `Dashboard “${dash.name}” shows`, items: cards },
+          ...(filters.length || palette ? [{ id: 'dash-view', kind: 'bullets' as const, title: 'As saved', items: [...(filters.length ? [`Filtered to rows where ${filters.join('; ')}.`] : ['All rows, no filters.']), ...(palette ? [`Drawn in ${palette}.`] : [])] }] : []),
+        ];
+      })() : []),
       ...x.pins.flatMap(p => {
         const nb = p.view.kind === 'notebook' ? p.result as { code?: string; language?: string; reads?: Record<string, number>; notebookName?: string; cellNo?: number | null } : null;
         const lines = nb ? [

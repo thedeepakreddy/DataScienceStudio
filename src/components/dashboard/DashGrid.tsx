@@ -4,11 +4,46 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { motion } from 'motion/react';
-import { LayoutGrid, RotateCcw, Undo2 } from 'lucide-react';
+import { LayoutGrid, MoreHorizontal, RotateCcw, Undo2 } from 'lucide-react';
 import { COLS, Cell, GAP_PX, Kind, ROW_PX, appendCells, bottomOf, clampCell, cleanUp, colStep, defaultSize, resizeFromBottomLeft, resolve, rowStep } from './dashGrid';
 
-export interface GridItem { id: string; kind: Kind; title: string; agent: string; node: React.ReactNode }
+export interface CardAction { label: string; onSelect: () => void; danger?: boolean; agent?: string }
+export interface GridItem { id: string; kind: Kind; title: string; agent: string; node: React.ReactNode; /** The card's ⋯ menu (edit, duplicate, remove…). */ menu?: CardAction[] }
+
+/** A card's ⋯ menu, drawn above the page so no card clips it. */
+function CardMenu({ title, actions, agent }: { title: string; actions: CardAction[]; agent: string }) {
+  const [at, setAt] = useState<DOMRect | null>(null);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!at) return;
+    const away = (e: Event) => { if (!ref.current?.contains(e.target as Node)) setAt(null); };
+    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') setAt(null); };
+    setTimeout(() => document.addEventListener('pointerdown', away));
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('pointerdown', away); document.removeEventListener('keydown', esc); };
+  }, [at]);
+  const W = 220;
+  return (
+    <>
+      <button type="button" className="dash-menu" aria-haspopup="menu" aria-expanded={!!at} aria-label={`More for ${title}`} data-agent={`card-menu-${agent}`}
+        onClick={e => setAt(at ? null : (e.currentTarget as HTMLElement).getBoundingClientRect())}>
+        <MoreHorizontal className="w-4 h-4" />
+      </button>
+      {at && createPortal(
+        <div ref={ref} role="menu" aria-label={title} className="fixed z-[95] rounded-[14px] p-1.5 bg-raised/95 backdrop-blur-xl animate-fade-in"
+          style={{ width: W, left: Math.max(8, Math.min(at.right - W, window.innerWidth - W - 8)), ...(window.innerHeight - at.bottom > 200 ? { top: at.bottom + 6 } : { bottom: window.innerHeight - at.top + 6 }), boxShadow: '0 12px 40px rgba(0,0,0,0.22), 0 0 0 0.5px rgba(0,0,0,0.12)' }}>
+          {actions.map(a => (
+            <button key={a.label} type="button" role="menuitem" data-agent={a.agent} onClick={() => { setAt(null); a.onSelect(); }}
+              className={`w-full text-left px-3 py-2 rounded-[8px] text-[14px] hover:bg-blue hover:text-white ${a.danger ? 'text-red' : 'text-label'}`}>{a.label}</button>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </>
+  );
+}
 
 const load = (key: string): Cell[] | null => {
   try { const v = JSON.parse(localStorage.getItem(key) || 'null'); return Array.isArray(v) ? v : null; } catch { return null; }
@@ -142,6 +177,7 @@ export default function DashGrid({ items, storageKey, perRow }: { items: GridIte
                 onPointerDown={e => startDrag(e, it.id, 'move')} onKeyDown={e => onKey(e, it.id, 'move')}>
                 <span /><span /><span />
               </button>
+              {it.menu && it.menu.length > 0 && <CardMenu title={it.title} actions={it.menu} agent={it.agent} />}
               {/* Resize: the curved bottom-left corner. */}
               <button type="button" className="dash-corner" aria-label={`Resize ${it.title} (${c.w} by ${c.h})`} title="Drag to resize"
                 onPointerDown={e => startDrag(e, it.id, 'resize')} onKeyDown={e => onKey(e, it.id, 'resize')}>

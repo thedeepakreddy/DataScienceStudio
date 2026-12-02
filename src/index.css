@@ -1100,3 +1100,16 @@ body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe 
 .clean-inspector .sm\:grid-cols-2,
 .clean-inspector .lg\:grid-cols-2,
 .clean-inspector .lg\:grid-cols-4 { grid-template-columns: minmax(0, 1fr); }
+
+/* A dashboard card's ⋯ menu: bottom-right, mirroring the resize corner. Always there on touch screens. */
+.dash-menu {
+  position: absolute; right: 8px; bottom: 8px; z-index: 11; width: 30px; height: 30px; border-radius: 999px;
+  display: flex; align-items: center; justify-content: center; color: var(--color-label-2, #6e6e73);
+  background: rgb(127 127 127 / 0.12); backdrop-filter: blur(10px); opacity: 0; transition: opacity .18s ease, background-color .18s ease;
+}
+.dash-menu:hover, .dash-menu[aria-expanded="true"] { background: rgb(127 127 127 / 0.22); }
+.dash-panel:hover .dash-menu, .dash-panel:focus-within .dash-menu, .dash-menu[aria-expanded="true"] { opacity: 1; }
+@media (hover: none) { .dash-menu { opacity: .85; } }
+@media (max-width: 767px) { .dash-menu { opacity: .9; } }
+/* Tables keep their page buttons clear of the card's ⋯ menu. */
+.dash-panel[data-kind="table"] > .card { padding-bottom: 46px; }

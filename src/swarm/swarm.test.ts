@@ -8,6 +8,17 @@ import { csv, fakePort, make, runToEnd } from './testkit';
 describe('rule planner', () => {
   const ds = parseCSV(csv, 'c.csv');
 
+  it('plans dashboard charts, colours and number ranges from plain words', () => {
+    const one = (q: string) => rulePlan(q, ds).tasks.map(t => ({ c: t.capability, p: t.params }));
+    expect(one('add a bar chart of total MonthlyCharges by Contract to the dashboard')).toEqual([{ c: 'dashboard.add_chart', p: { type: 'bar', columns: ['Contract', 'MonthlyCharges'], aggregation: 'sum' } }]);
+    expect(one('make a pie chart of Contract')).toEqual([{ c: 'dashboard.add_chart', p: { type: 'donut', columns: ['Contract'] } }]);
+    expect(one('colour the dashboard sunset')).toEqual([{ c: 'dashboard.colors', p: { palette: 'sunset' } }]);
+    expect(one('show MonthlyCharges between 30 and 60 on the dashboard')).toEqual([{ c: 'dashboard.filter', p: { column: 'MonthlyCharges', min: 30, max: 60 } }]);
+    for (const q of ['add a bar chart of total MonthlyCharges by Contract to the dashboard', 'colour the dashboard sunset', 'show MonthlyCharges between 30 and 60 on the dashboard']) {
+      expect(validatePlan(rulePlan(q, ds).tasks, ds)).toEqual([]);
+    }
+  });
+
   it('finds mentioned columns, longest names first', () => {
     expect(mentionedColumns('does monthly charges relate to churn?', ds)).toEqual(['MonthlyCharges', 'Churn']);
   });
