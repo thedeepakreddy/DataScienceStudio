@@ -12,6 +12,8 @@ import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
 import { github, type GitHubStatus } from '../github/client';
 import SignInOptions from './SignInOptions';
+import AboutYouPanel from './auth/AboutYouPanel';
+import { type PersonProfile } from '../engine/client';
 import { ConnectGitHub } from './github/GitHubDialog';
 
 /** What /api/auth/me says about this browser's session. */
@@ -164,6 +166,7 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
         </div>
 
         <AvatarPicker />
+        {session?.signedIn && <AboutYouRow onSignedOut={signOut} />}
 
         {gh?.configured && (
           <div className="mt-4 space-y-2" data-agent="account-github">
@@ -334,6 +337,24 @@ function AvatarPicker() {
           </motion.div>
         )}
       </AnimatePresence>
+    </div>
+  );
+}
+
+/** About you: the age check and phone the person gave (or didn't), with Edit. */
+function AboutYouRow({ onSignedOut }: { onSignedOut: () => void }) {
+  const [p, setP] = useState<PersonProfile | null>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => { engine.workspace.profile().then(setP).catch(() => setP(null)); }, []);
+  const age = p?.ageConfirmed ? `Age checked (born ${p.birthYear})` : 'Date of birth not added';
+  return (
+    <div className="mt-3 rounded-2xl bg-well p-3 flex items-center gap-3" data-agent="account-about-you">
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-medium text-label">About you</p>
+        <p className="text-xs text-label-2 truncate">{p ? `${age} · ${p.phone ?? 'no phone'}` : 'Loading…'}</p>
+      </div>
+      <button type="button" className="btn btn-sm btn-secondary" onClick={() => setOpen(true)} disabled={!p} data-agent="account-about-you-edit">Edit</button>
+      <AnimatePresence>{open && p && <AboutYouPanel profile={p} onClose={() => setOpen(false)} onDone={np => { setP(np); setOpen(false); }} onSignOut={onSignedOut} />}</AnimatePresence>
     </div>
   );
 }

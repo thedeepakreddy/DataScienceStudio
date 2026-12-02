@@ -53,7 +53,7 @@ function Tile({ icon: Icon, className, delay, dark, depth, sx, sy, mood }: {
   );
 }
 
-function ArtPanel({ mood, mode, progress }: { mood: Mood; mode: Mode; progress: number }) {
+export function ArtPanel({ mood, mode, progress, title, sub }: { mood: Mood; mode: Mode; progress: number; /** Headline and line under it (default: the sign-in ones). */ title?: string; sub?: string }) {
   const dark = useDark();
   const reduce = useReducedMotion();
   const { x, y, sx, sy } = usePointer();
@@ -82,13 +82,13 @@ function ArtPanel({ mood, mode, progress }: { mood: Mood; mode: Mode; progress: 
       <div className="relative px-6 pt-6">
         <p className="text-[11px] font-semibold tracking-[0.18em] uppercase" style={{ color: dark ? '#A5B4FC' : '#6D5BEA' }}>Data Science Studio</p>
         <AnimatePresence mode="wait" initial={false}>
-          <motion.h2 key={mode} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}
+          <motion.h2 key={title ?? mode} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -8 }} transition={{ duration: 0.3 }}
             className="mt-3 text-[24px] sm:text-[30px] leading-[1.02] font-semibold tracking-[-0.03em] max-w-[13ch]" style={{ color: dark ? '#F5F3FF' : '#1B1442' }}>
-            {mode === 'signup' ? 'Meet your data team.' : 'Your team kept your work.'}
+            {title ?? (mode === 'signup' ? 'Meet your data team.' : 'Your team kept your work.')}
           </motion.h2>
         </AnimatePresence>
         <p className="mt-2 text-[13px] leading-relaxed max-w-[34ch] hidden sm:block" style={{ color: dark ? 'rgba(237,233,254,0.72)' : 'rgba(27,20,66,0.66)' }}>
-          AI specialists that clean, test, model and report on your data, on your page. Every number comes from a real engine.
+          {sub ?? 'AI specialists that clean, test, model and report on your data, on your page. Every number comes from a real engine.'}
         </p>
       </div>
 
@@ -135,7 +135,7 @@ function EmailField({ value, onChange, onFocus, onBlur, error, disabled }: {
 }
 
 /** The submit button: turns into a progress circle while sending, then a check. */
-function MorphButton({ state, label }: { state: 'idle' | 'sending' | 'sent'; label: string }) {
+export function MorphButton({ state, label }: { state: 'idle' | 'sending' | 'sent'; label: string }) {
   const round = state !== 'idle';
   return (
     <div className="flex justify-center">

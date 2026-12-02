@@ -54,6 +54,7 @@ import JobsButton from './components/JobsButton';
 import ExperimentsPanel from './components/ExperimentsPanel';
 import ModelStage from './components/model/ModelStage';
 import StageKeep, { stageDirection } from './components/StageKeep';
+import AboutYouPanel from './components/auth/AboutYouPanel';
 import PinnedResults from './components/pins/PinnedResults';
 import { PinTargetContext } from './components/pins/PinButton';
 import { StudioDataContext } from './components/engine/UseEngineDataset';
@@ -68,7 +69,7 @@ import { OPEN_NOTEBOOK_EVENT, type OpenNotebookRequest } from './notebook/naviga
 import { notebookRunEntry } from './notebook/notebookRuns';
 import { startProjectSync } from './engine/projectSync';
 import { onCatalogEvents } from './engine/live';
-import { engine } from './engine/client';
+import { engine, type PersonProfile } from './engine/client';
 import { runSandboxedDatasetJs } from './utils/sandbox';
 import { datasetFromRecords } from './utils/csvParser';
 import type { RuntimePort } from './swarm/runtime';
@@ -246,6 +247,14 @@ export default function App() {
   // Who this browser is signed in as, and its private workspace (see AccountSheet).
   const [session, setSession] = useState<SessionInfo | null>(null);
   const [sessionLoaded, setSessionLoaded] = useState(false);
+  // The person's profile, shown as "A little about you" until answered (or always, when under the minimum age).
+  const [aboutYou, setAboutYou] = useState<PersonProfile | null>(null);
+  useEffect(() => {
+    if (!session?.signedIn) { setAboutYou(null); return; }
+    let live = true;
+    engine.workspace.profile().then(p => { if (live && (p.answeredAt == null || p.ageConfirmed === false)) setAboutYou(p); }).catch(() => {});
+    return () => { live = false; };
+  }, [session?.signedIn, session?.user?.email]);
   const [accountOpen, setAccountOpen] = useState(false);
   const avatar = useAvatar();
   // The notebooks (switches beside the step bar) open in place of the step content; the
@@ -1281,6 +1290,14 @@ export default function App() {
       <AnimatePresence>
         {aiKeySheetOpen && (
           <AiKeySheet onClose={() => setAiKeySheetOpen(false)} onChanged={() => refreshAiStatus()} models={aiStatus?.models} />
+        )}
+      </AnimatePresence>
+
+      {/* After the first sign-in: "A little about you" (date of birth for the age check, phone), once. */}
+      <AnimatePresence>
+        {aboutYou && session?.signedIn && (
+          <AboutYouPanel profile={aboutYou} onDone={p => setAboutYou(p.ageConfirmed === false ? p : null)}
+            onSignOut={() => { void fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => null).then(() => fetchSession().then(setSession)); setAboutYou(null); }} />
         )}
       </AnimatePresence>
 

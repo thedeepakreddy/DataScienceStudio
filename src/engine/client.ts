@@ -291,6 +291,16 @@ export interface StoredNotebookMeta {
   cells: number;
 }
 
+/** What the person told the studio about themselves (see engine `GET /v2/tenant/profile`). */
+export interface PersonProfile {
+  ageConfirmed: boolean | null;
+  birthYear: number | null;
+  phone: string | null;
+  answeredAt: number | null;
+  skipped: boolean;
+  minAge: number;
+}
+
 /** The caller's own engine workspace: what it holds and its storage quota. */
 export interface WorkspaceInfo {
   tenant: string | null;
@@ -458,6 +468,8 @@ export const CLIENT_ROUTES = {
   'notebooks.remove': 'DELETE /v2/notebooks/{nb_id}',
   'workspace.get': 'GET /v2/tenant',
   'workspace.erase': 'DELETE /v2/tenant',
+  'workspace.profile': 'GET /v2/tenant/profile',
+  'workspace.saveProfile': 'PUT /v2/tenant/profile',
 } as const satisfies Record<string, EngineRoute>;
 
 export function createEngineClient(options: EngineClientOptions = {}) {
@@ -673,6 +685,9 @@ export function createEngineClient(options: EngineClientOptions = {}) {
       get: () => call<WorkspaceInfo>('GET', '/tenant'),
       /** Erases everything this workspace stored on the engine. Cannot be undone. */
       erase: () => call<{ erased: string; files: number }>('DELETE', '/tenant'),
+      /** The person's answers: an age check (only the birth year is kept) and an optional phone number. */
+      profile: () => call<PersonProfile>('GET', '/tenant/profile'),
+      saveProfile: (body: { birth_date?: string; phone?: string; skipped?: boolean }) => call<PersonProfile>('PUT', '/tenant/profile', body),
     },
   };
 }
