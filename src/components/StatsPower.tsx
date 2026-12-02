@@ -7,6 +7,8 @@ import React, { useState } from 'react';
 import { AlertTriangle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 import { useLogRun } from '../contexts/WorkspaceContext';
 
 type PowerTest = 'two-sample-t' | 'paired-t' | 'anova' | 'correlation' | 'two-proportions';
@@ -156,6 +158,12 @@ export default function StatsPower() {
                 </p>
               </>
             )}
+            <div className="mt-3">
+              <PinButton agent="pin-stats-power" pin={snapshotPin('Statistics · Sample size & power', 'Sample size and power',
+                result.solvedFor === 'n' ? `${result.n.toLocaleString()} ${result.unit ?? ''} needed for ${Math.round(Number(power) * 100)} % power.` : `${(result.power * 100).toFixed(1)} % power with ${Number(n).toLocaleString()}.`, {
+                stats: [['Test', String(test)], ['Effect', `${meta.effect} = ${effect}`], ['Significance', String(alpha)], result.solvedFor === 'n' ? ['Needed', `${result.n.toLocaleString()} ${result.unit ?? ''}`] : ['Power', `${(result.power * 100).toFixed(1)} %`]],
+              })} />
+            </div>
           </div>
         )}
       </div>

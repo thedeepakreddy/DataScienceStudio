@@ -353,7 +353,20 @@ export type PinView =
   | { kind: 'method'; methodId: string; values: Record<string, unknown> }
   | { kind: 'automl' | 'explain' | 'monitor' | 'scenarios' | 'predict' }
   /** A notebook cell's result; it updates itself when the cell runs again. */
-  | { kind: 'notebook'; notebookId: string | null; cellId: string; language: 'python' | 'r' | 'sql' };
+  | { kind: 'notebook'; notebookId: string | null; cellId: string; language: 'python' | 'r' | 'sql' }
+  /** A result computed in the studio (in the browser, or by the engine outside a method), kept as it was: numbers, bars, a line or a table. */
+  | { kind: 'snapshot'; source: string };
+
+/** What a snapshot pin shows. Every number in it comes from the real result it was pinned from. */
+export interface SnapshotResult {
+  stats?: [string, string][];
+  bars?: { label: string; value: number }[];
+  barsFormat?: 'percent' | 'number';
+  line?: { x: string[]; series: { name: string; values: (number | null)[] }[] };
+  table?: { columns: string[]; rows: (string | number | null)[][] };
+  text?: string[];
+  note?: string;
+}
 
 export interface PinRecord {
   id: string;

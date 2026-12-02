@@ -9,7 +9,7 @@ import type { Dataset } from '../../types';
 import { CAPABILITIES, EngineApiError, engine, type CapabilityName } from '../../engine/client';
 import { syncDataset } from '../../engine/datasetSync';
 import { useLogRun } from '../../contexts/WorkspaceContext';
-import { PINS_CHANGED_EVENT, deletePin, listPins, movePin, updatePin, type PinRecord } from '../../utils/workspaceStore';
+import { PINS_CHANGED_EVENT, deletePin, listPins, movePin, updatePin, type PinRecord, type SnapshotResult } from '../../utils/workspaceStore';
 import { ENGINE_METHODS } from '../stats/methods';
 import { DataTable, StatGrid, num } from '../stats/methodKit';
 import { Bars } from '../model/charts';
@@ -19,6 +19,7 @@ import { explainHeadline } from '../model/ExplainPanel';
 import { StatusPill, monitorHeadline } from '../model/MonitorPanel';
 import Orb from '../Orb';
 import NotebookPinBody from './NotebookPinBody';
+import SnapshotBody from './SnapshotBody';
 import type { NotebookPinResult } from '../../notebook/pins';
 import { requestOpenNotebook } from '../../notebook/navigation';
 import { onCatalogEvents } from '../../engine/live';
@@ -41,7 +42,7 @@ export function pinHeadline(pin: Pick<PinRecord, 'view' | 'result' | 'headline'>
 }
 
 /** Whether the pin can be recomputed on today's data from the dashboard. */
-export const refreshable = (pin: Pick<PinRecord, 'view'>) => pin.view.kind !== 'automl' && pin.view.kind !== 'predict' && pin.view.kind !== 'notebook';
+export const refreshable = (pin: Pick<PinRecord, 'view'>) => pin.view.kind !== 'automl' && pin.view.kind !== 'predict' && pin.view.kind !== 'notebook' && pin.view.kind !== 'snapshot';
 
 /** Does running this pin's capability need the studio's data? */
 export function pinNeedsData(pin: Pick<PinRecord, 'view' | 'capability'>): boolean {
@@ -78,6 +79,8 @@ export function PinBody({ pin }: { pin: Pick<PinRecord, "view" | "result"> }) {
         </div>;
       case 'notebook':
         return <NotebookPinBody result={r as NotebookPinResult} />;
+      case 'snapshot':
+        return <SnapshotBody result={r as SnapshotResult} />;
       case 'scenarios':
         return <DataTable limit={12} rows={(r.scenarios ?? []).map((s: any) => ({ ...s.inputs, prediction: s.prediction }))}
           columns={[...Object.keys(r.scenarios?.[0]?.inputs ?? {}).map(k => ({ key: k, label: k })), { key: 'prediction', label: 'Prediction' }]} />;
@@ -135,7 +138,7 @@ export const PinCard: React.FC<{ pin: PinRecord; first: boolean; last: boolean; 
         <div className="min-w-0">
           <h3 className="card-title">{pin.title}</h3>
           <p className="mt-0.5 text-xs text-label-3">
-            {pin.view.kind === 'notebook' ? 'Ran' : 'Computed'} {new Date(pin.computedAt).toLocaleString()} {pin.view.kind === 'notebook' ? 'in a notebook' : 'by the engine'}
+            {pin.view.kind === 'notebook' ? 'Ran' : 'Computed'} {new Date(pin.computedAt).toLocaleString()} {pin.view.kind === 'notebook' ? 'in a notebook' : pin.view.kind === 'snapshot' ? `in ${pin.view.source}` : 'by the engine'}
             {stale && <span className="ml-1 text-orange">· the data has changed since</span>}
           </p>
         </div>
@@ -153,7 +156,7 @@ export const PinCard: React.FC<{ pin: PinRecord; first: boolean; last: boolean; 
       <p className="text-[17px] font-semibold text-label">{pinHeadline(pin)}</p>
       <PinBody pin={pin} />
       {pin.view.kind === 'notebook' && <NotebookPinFooter pin={pin} heads={heads} />}
-      {!refreshable(pin) && stale && pin.view.kind !== 'notebook' && <p className="text-xs text-label-3">To update this, run it again in the Model step and pin the new result.</p>}
+      {!refreshable(pin) && stale && pin.view.kind !== 'notebook' && <p className="text-xs text-label-3">To update this, run it again {pin.view.kind === 'snapshot' ? `in ${pin.view.source}` : 'in the Model step'} and pin the new result.</p>}
       {error && <p className="text-sm text-red" role="alert">{error}</p>}
     </article>
   );

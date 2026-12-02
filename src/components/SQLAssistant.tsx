@@ -13,6 +13,8 @@ import { datasetFromRecords } from '../utils/csvParser';
 import { listRuns } from '../utils/workspaceStore';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 
 interface SQLAssistantProps {
   dataset: Dataset;
@@ -197,6 +199,10 @@ export default function SQLAssistant({ dataset, onUseResult }: SQLAssistantProps
                   ? `First ${result.rows.length.toLocaleString()} of ${result.total.toLocaleString()} rows`
                   : `${result.total.toLocaleString()} row${result.total === 1 ? '' : 's'}`}
               </h3>
+              <PinButton agent="pin-sql-result" pin={snapshotPin('Explore · SQL', ranSql ? ranSql.replace(/\s+/g, ' ').slice(0, 60) : 'SQL result', `${result.total.toLocaleString()} row${result.total === 1 ? '' : 's'}${result.truncated ? ` (first ${result.rows.length} shown)` : ''}.`, {
+                table: { columns: result.columns, rows: result.rows.slice(0, 200).map(r => result.columns.map(c => (r[c] == null ? null : typeof r[c] === 'number' ? r[c] as number : String(r[c])))) },
+                note: ranSql ?? undefined,
+              })} />
               {onUseResult && result.rows.length > 0 && ranSql === sql && (
                 <button
                   type="button"

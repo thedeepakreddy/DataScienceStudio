@@ -10,6 +10,8 @@ import { Dataset } from '../types';
 import { apiFetch } from '../utils/api';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 
 interface ForecastResult {
   frequency: string; seasonLength: number; points: number; horizon: number; folds: number; aggregation: string;
@@ -142,6 +144,15 @@ export default function ForecastPanel({ dataset }: { dataset: Dataset }) {
 
       {result && (
         <div className="space-y-5 animate-fade-in" role="region" aria-label="Forecast result">
+          <div className="flex justify-end -mb-2">
+            <PinButton agent="pin-forecast-quick" pin={snapshotPin('Model · Forecast', `Forecast: ${result.forecast.length} ${result.frequency}s ahead`, `Best method: ${result.bestLabel}, chosen by backtesting over ${result.folds} past windows.`, {
+              line: { x: [...result.history.map(h => h.date), ...result.forecast.map(f => f.date)],
+                series: [{ name: 'Actual', values: [...result.history.map(h => h.value), ...result.forecast.map(() => null)] },
+                  { name: 'Forecast', values: [...result.history.map(() => null), ...result.forecast.map(f => f.value)] },
+                  { name: '95% low', values: [...result.history.map(() => null), ...result.forecast.map(f => f.lo95)] },
+                  { name: '95% high', values: [...result.history.map(() => null), ...result.forecast.map(f => f.hi95)] }] },
+            })} />
+          </div>
           <p className="text-sm text-label">
             Best method: <span className="font-semibold">{result.bestLabel}</span>, chosen by backtesting over {result.folds} past
             {result.folds === 1 ? ' window' : ' windows'} of {result.horizon} {result.frequency}s ({result.points} {result.frequency}s of data).

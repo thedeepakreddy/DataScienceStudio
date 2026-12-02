@@ -3,6 +3,8 @@ import AiIcon from './AiIcon';
 import { Copy, CheckCircle, AlertCircle } from 'lucide-react';
 import { apiFetch } from '../utils/api';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 import { useLogRun } from '../contexts/WorkspaceContext';
 import { abTest } from '../utils/abTest';
 
@@ -166,6 +168,7 @@ export default function ABTestInterpreter() {
            <div className="prose prose-invert max-w-none text-sm text-label leading-relaxed whitespace-pre-wrap">
              {memo}
            </div>
+           <div className="mt-4"><PinButton agent="pin-ab-interpreter" pin={snapshotPin('Statistics · Explain my test numbers', 'A/B test recommendation', memo.split('\n').find(l => l.trim()) ?? 'Recommendation', { text: memo.split('\n').map(l => l.trim()).filter(Boolean).slice(0, 12) })} /></div>
            <button
              onClick={copyMemo}
              className="absolute top-6 right-6 flex items-center gap-1.5 px-3 py-1.5 bg-fill hover:bg-fill-strong rounded-lg text-xs font-semibold text-label transition-colors"

@@ -13,6 +13,8 @@ import { datasetFromRecords } from '../../utils/csvParser';
 import RunBar from '../engine/RunBar';
 import Provenance from '../engine/Provenance';
 import Orb from '../Orb';
+import PinButton from '../pins/PinButton';
+import { snapshotPin } from '../pins/SnapshotBody';
 import { DataTable, num, pct } from '../stats/methodKit';
 import { Bars } from './charts';
 import { showValue } from './ExplainPanel';
@@ -120,6 +122,11 @@ function SinglePrediction({ model, dataset }: { model: ModelMeta; dataset: Datas
             </div>
           )}
           <p className="text-xs text-label-3">{modelName(model)} answered in {Math.round(res!.milliseconds)} ms. Logged for monitoring.</p>
+          <PinButton agent="pin-predict-one" pin={snapshotPin('Model · Predict', `${modelName(model)}: one prediction`,
+            model.task === 'classification' ? `Prediction: ${String(p.decision ?? p.prediction)}` : `Prediction: ${num(p.prediction as number, 5)}`, {
+            bars: probs.length ? probs.map(([c, v]) => ({ label: c, value: v as number })) : undefined, barsFormat: 'percent',
+            stats: p.lower != null ? [['Prediction', num(p.prediction as number, 5)], ['Likely from', num(p.lower, 4)], ['Likely to', num(p.upper, 4)]] : undefined,
+          })} />
         </div>
       )}
     </div>

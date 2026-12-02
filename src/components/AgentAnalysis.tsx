@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import AiIcon from './AiIcon';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 import { AlertCircle, CheckCircle2, XCircle, ShieldCheck, ArrowRight } from 'lucide-react';
 import { Dataset, AgentRunResult, AgentStep } from '../types';
 import { apiFetch } from '../utils/api';
@@ -122,6 +124,10 @@ export default function AgentAnalysis({ dataset, target, features, championModel
               <div className="text-xs text-label-2 bg-surface border border-separator rounded-lg px-3 py-2">
                 {stopReasonLabel(result.stopReason, result.maxSteps)}
               </div>
+              <PinButton agent="pin-agent-analysis" pin={snapshotPin('Model · Agent’s analysis', 'Agent’s model improvement',
+                `${primaryMetric} went from ${result.startingMetricValue.toFixed(4)} to ${result.finalPrimaryMetricValue.toFixed(4)} in ${result.steps.length} steps.`, {
+                stats: [[`Starting ${primaryMetric}`, result.startingMetricValue.toFixed(4)], [`Final ${primaryMetric}`, result.finalPrimaryMetricValue.toFixed(4)], ['Change', `${pctChange > 0 ? '+' : ''}${pctChange.toFixed(1)} %`], ['Steps', String(result.steps.length)]],
+              })} />
               <button onClick={runAgent} className="text-xs font-semibold text-blue hover:text-blue flex items-center gap-1.5 ml-auto">
                 <AiIcon className="w-3.5 h-3.5" /> Run Again
               </button>

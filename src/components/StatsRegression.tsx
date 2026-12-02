@@ -11,6 +11,8 @@ import { useLogRun } from '../contexts/WorkspaceContext';
 import { isIdentifierColumn } from '../utils/csvParser';
 import { formatP } from '../utils/pAdjust';
 import Orb from './Orb';
+import PinButton from './pins/PinButton';
+import { snapshotPin } from './pins/SnapshotBody';
 
 interface Coef {
   term: string; estimate: number | null; se: number | null; statistic: number | null; pValue: number | null;
@@ -122,6 +124,15 @@ export default function StatsRegression({ dataset }: { dataset: Dataset }) {
 
       {result && (
         <div className="card p-4 sm:p-5 space-y-5 animate-fade-in" role="region" aria-label="Regression result">
+          <div className="flex justify-end -mb-2">
+            <PinButton agent="pin-stats-regression" pin={snapshotPin('Statistics · Regression', `${result.kind === 'linear' ? 'Linear' : 'Logistic'} regression of ${result.outcome ?? 'the outcome'}`,
+              result.kind === 'linear' ? `Explains ${((result.fit.rSquared as number) * 100).toFixed(1)} % of the variation (R²), on ${result.n.toLocaleString()} rows.` : `Right ${((result.fit.accuracy as number) * 100).toFixed(1)} % of the time at 0.5, on ${result.n.toLocaleString()} rows.`, {
+              stats: result.kind === 'linear'
+                ? [['R²', fmt(result.fit.rSquared as number)], ['Adjusted R²', fmt(result.fit.adjRSquared as number)], ['Model p-value', formatP(result.fit.fPValue as number)], ['Rows', result.n.toLocaleString()]]
+                : [['Pseudo R²', fmt(result.fit.pseudoRSquared as number)], ['Model p-value', formatP(result.fit.lrPValue as number)], ['Accuracy at 0.5', `${((result.fit.accuracy as number) * 100).toFixed(1)}%`], ['Rows', result.n.toLocaleString()]],
+              table: { columns: ['Term', 'Estimate', 'CI low', 'CI high', 'p-value'], rows: result.coefficients.map(c => [c.term, fmt(c.estimate), fmt(c.ci[0]), fmt(c.ci[1]), formatP(c.pValue)]) },
+            })} />
+          </div>
           <dl className="grid grid-cols-2 lg:grid-cols-4 gap-px bg-separator rounded-xl overflow-hidden">
             {(result.kind === 'linear'
               ? [['R²', fmt(result.fit.rSquared as number)], ['Adjusted R²', fmt(result.fit.adjRSquared as number)], ['Model p-value (F test)', formatP(result.fit.fPValue as number)], ['Rows', result.n.toLocaleString()]]
