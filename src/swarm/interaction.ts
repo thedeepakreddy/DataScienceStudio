@@ -76,7 +76,9 @@ export function findTarget(target: string): HTMLElement | null {
   const safe = target.replace(/["\\]/g, '\\$&');
   // Steps you've left stay on the page (hidden): prefer the control you can see.
   const all = [...document.querySelectorAll<HTMLElement>(`[data-agent="${safe}"]`)];
-  return all.find(el => !el.closest('[hidden]')) ?? all[0] ?? null;
+  // and of those, one that is laid out (a phone-only or desktop-only copy may be display: none).
+  const open = all.filter(el => !el.closest('[hidden]'));
+  return open.find(el => el.getClientRects().length > 0) ?? open[0] ?? all[0] ?? null;
 }
 
 const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, reject) => {

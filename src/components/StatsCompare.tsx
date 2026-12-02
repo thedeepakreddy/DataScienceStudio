@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, MinusCircle, XCircle } from 'lucide-react';
 import { Dataset } from '../types';
 import { apiFetch } from '../utils/api';
@@ -57,8 +57,10 @@ function headline(r: CompareResult, a: string, b: string): string {
 
 export interface SessionTest { id: string; label: string; pValue: number }
 
-export default function StatsCompare({ dataset, sessionTests, onTestRun }: {
+export default function StatsCompare({ dataset, sessionTests, onTestRun, preset }: {
   dataset: Dataset;
+  /** A question to ask straight away (a new `n` asks it again). */
+  preset?: { a: string; b: string; n: number };
   sessionTests: SessionTest[];
   onTestRun: (t: SessionTest) => void;
 }) {
@@ -79,8 +81,23 @@ export default function StatsCompare({ dataset, sessionTests, onTestRun }: {
   const a = valid(colA);
   const b = valid(colB);
   const bothNumeric = numeric.includes(a) && numeric.includes(b);
+  const aSel = a, bSel = b, pairedSel = paired && bothNumeric;
+  // A question asked from the Statistics home: bring its answer into view when it arrives.
+  const revealNext = useRef(false);
+  useEffect(() => {
+    if (!result || !revealNext.current) return;
+    revealNext.current = false;
+    requestAnimationFrame(() => document.querySelector('[role="region"][aria-label="Test result"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }, [result]);
+  useEffect(() => {
+    if (!preset) return;
+    revealNext.current = true;
+    setColA(preset.a); setColB(preset.b); setPaired(false);
+    void run(preset.a, preset.b, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [preset]);
 
-  const run = async () => {
+  const run = async (a = aSel, b = bSel, paired = pairedSel) => {
     setLoading(true);
     setError(null);
     try {
@@ -88,7 +105,7 @@ export default function StatsCompare({ dataset, sessionTests, onTestRun }: {
         method: 'POST',
         body: JSON.stringify({
           data: dataset.rows.map(r => ({ [a]: r[a], [b]: r[b] })),
-          columnA: a, columnB: b, paired: paired && bothNumeric, alpha, alternative,
+          columnA: a, columnB: b, paired, alpha, alternative,
         }),
       });
       const body = await res.json().catch(() => null);
@@ -117,10 +134,11 @@ export default function StatsCompare({ dataset, sessionTests, onTestRun }: {
 
   return (
     <div className="space-y-6">
-      <section className="grid grid-cols-1 lg:grid-cols-[1fr_1.1fr] gap-6 lg:gap-10 items-start" data-agent="area-compare">
-        <div className="pt-1">
-          <h3 className="text-[26px] sm:text-[30px] leading-[1.1] font-bold tracking-[-0.02em] text-label">Is it real, or chance?</h3>
-          <p className="mt-2 text-[16px] text-label-2 max-w-lg">
+      <section className="space-y-5" data-agent="area-compare">
+        <div>
+          <p className="text-[13px] font-semibold text-blue">Compare two columns</p>
+          <h3 className="mt-1 text-[24px] sm:text-[28px] leading-[1.15] font-bold tracking-[-0.02em] text-label">Is it real, or chance?</h3>
+          <p className="mt-2 text-[15px] text-label-2 max-w-2xl">
             Pick two columns. The right test is chosen from their types: numbers against groups compares averages, two number columns are
             correlated, and two category columns are tested for a link. Every answer comes with its size, a confidence range and the
             assumptions behind it.
@@ -160,7 +178,7 @@ export default function StatsCompare({ dataset, sessionTests, onTestRun }: {
               </RowSelect>
             </Row>
           </Group>
-          <button type="button" data-agent="cmp-run" onClick={run} disabled={loading || !a || !b} aria-busy={loading}
+          <button type="button" data-agent="cmp-run" onClick={() => run()} disabled={loading || !a || !b} aria-busy={loading}
             className="w-full h-[50px] rounded-[14px] bg-label text-canvas text-[17px] font-semibold flex items-center justify-center gap-2 active:scale-[0.99] transition-transform disabled:opacity-40">
             {loading ? <><Orb state="solving" onAccent label="Running the test" /> Running…</> : 'Run Test'}
           </button>
