@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: BUSL-1.1
  */
 
-// A small glass chart on each sample card's colour tile, hinting at what the dataset is about:
+// A small chart on each sample card's colour tile, hinting at what the dataset is about:
 // churn draws a retention curve with customers leaving, SaaS grows revenue bars under a rising
 // trend, maintenance runs a live sensor line that spikes over its warning level. Shapes only, no
 // numbers: they are pictures of the idea, not results. Draws again when the card is pointed at.
@@ -11,10 +11,6 @@ import React from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 
 const W = 160, H = 84;
-const glass: React.CSSProperties = {
-  background: 'rgba(255,255,255,0.16)', backdropFilter: 'blur(10px)', WebkitBackdropFilter: 'blur(10px)',
-  boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.55), 0 12px 30px -14px rgba(0,0,0,0.45)',
-};
 const draw = (reduce: boolean | null, delay = 0) => reduce ? {} : {
   initial: { pathLength: 0, opacity: 0 }, animate: { pathLength: 1, opacity: 1 },
   transition: { pathLength: { duration: 1.4, delay, ease: [0.22, 1, 0.36, 1] as [number, number, number, number] }, opacity: { duration: 0.3, delay } },
@@ -84,7 +80,7 @@ export default function SampleGraph({ id, replay }: { id: string; /** Changes to
   const reduce = useReducedMotion();
   const Chart = id === 'saas' ? Saas : id === 'hardware' ? Hardware : Churn;
   return (
-    <span aria-hidden="true" className="absolute right-3 bottom-3 w-[60%] max-w-[200px] rounded-2xl p-1.5" style={glass}>
+    <span aria-hidden="true" className="absolute right-4 bottom-3 w-[58%] max-w-[200px]" style={{ filter: 'drop-shadow(0 2px 6px rgba(0,0,0,0.28))' }}>
       <svg key={replay} viewBox={`0 0 ${W} ${H}`} className="block w-full h-auto">
         <Chart reduce={reduce} />
       </svg>
