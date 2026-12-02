@@ -2,7 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import AiIcon from './AiIcon';
 import { useDashboardContext } from './DashboardContext';
 import { usePipelineContext } from '../contexts/PipelineContext';
-import { LayoutGrid, Server, PanelRightClose, PanelRightOpen, RefreshCw, Copy, Check } from 'lucide-react';
+import { RefreshCw, Copy, Check, Plus, SlidersHorizontal, Maximize2 } from 'lucide-react';
 import KPICard from './KPICard';
 import SmartLineChart from './SmartLineChart';
 import SmartBarChart from './SmartBarChart';
@@ -20,6 +20,11 @@ import { apiFetch } from '../utils/api';
 import Orb from './Orb';
 import DashboardToolbar from './DashboardToolbar';
 import DashGrid, { type GridItem } from './dashboard/DashGrid';
+import ChartBuilder, { type ChartSpec } from './dashboard/ChartBuilder';
+import FilterBar from './dashboard/FilterBar';
+import Sheet from './dashboard/Sheet';
+import { PALETTES, paletteColors, paletteStyle, type PaletteChoice } from './dashboard/palettes';
+import { Group, Row, RowSelect, Seg } from './model/theatre/Scenes';
 import { designDashboard } from '../swarm/dashboardDesign';
 import AiPanel from './AiPanel';
 import { PinTargetContext } from './pins/PinButton';
@@ -58,11 +63,12 @@ function buildLocalInsights(rows: any[], metrics: { name: string; average: numbe
   return insights;
 }
 
+// The cards the dashboard can draw (the chart builder adds as many of each as you like).
 const COMPONENT_LIST = [
-  'KPI Cards', 'Line Chart', 'Bar Chart', 'Pie Chart', 'Scatter Plot', 
-  'Histogram', 'Heatmap Correlation Matrix', 'Geographic Map', 'Treemap', 
-  'Funnel Chart', 'Box Plot', 'Area Chart', 'Data Table', 'Filters Panel', 'Slicers Panel'
+  'KPI Cards', 'Bar Chart', 'Line Chart', 'Area Chart', 'Pie Chart', 'Scatter Plot',
+  'Histogram', 'Box Plot', 'Heatmap Correlation Matrix', 'Data Table',
 ];
+const CARD_NAME: Record<string, string> = { 'KPI Cards': 'Key numbers', 'Heatmap Correlation Matrix': 'Correlation', 'Pie Chart': 'Donut' };
 
 const PROBLEM_TYPES = [
   'Customer Churn Analysis', 'Sales Performance', 'Delivery and Logistics', 
@@ -93,7 +99,26 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
   // How many rows the insights were written for, so stale AI text is flagged.
   const [insightsRowCount, setInsightsRowCount] = useState<number | null>(null);
   const [customProblem, setCustomProblem] = useState('');
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [customizeOpen, setCustomizeOpen] = useState(false);
+  // Colours: kept with the dashboard (saved dashboards keep theirs) and remembered for this dataset.
+  const paletteKey = `dash-palette:${datasetId ?? dataset.filename}`;
+  function storedPalette(): PaletteChoice | undefined { try { const v = JSON.parse(localStorage.getItem(paletteKey) || 'null'); return v?.id ? v : undefined; } catch { return undefined; } }
+  const palette: PaletteChoice = config?.palette ?? storedPalette() ?? { id: 'system' };
+  const setPalette = (choice: PaletteChoice) => {
+    setConfig({ ...(config ?? {}), palette: choice });
+    try { localStorage.setItem(paletteKey, JSON.stringify(choice)); } catch { /* private window */ }
+  };
+  const colours = paletteStyle(palette);
+  const custom = palette.id === 'custom' ? (palette.colors ?? []) : (paletteColors(palette).length ? paletteColors(palette) : ['#007AFF', '#34C759', '#FF9500', '#AF52DE', '#FF2D55', '#30B0C7']).slice(0, 6);
+  const [builder, setBuilder] = useState<{ open: boolean; spec: ChartSpec | null }>({ open: false, spec: null });
+  const presentRef = React.useRef<HTMLDivElement>(null);
+  const [presenting, setPresenting] = useState(false);
+  useEffect(() => {
+    const on = () => setPresenting(document.fullscreenElement === presentRef.current);
+    document.addEventListener('fullscreenchange', on);
+    return () => document.removeEventListener('fullscreenchange', on);
+  }, []);
+  const present = () => { const el = presentRef.current; if (!el) return; if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); else el.requestFullscreen?.().catch(() => {}); };
 
   // Derive dataset profile 
   const datasetProfile = useMemo(() => {
@@ -118,7 +143,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
     try {
       const design = designDashboard(dataset, { focus: problemOverride || customProblem || undefined }, mlResult ?? null);
       const comps = withIds(design.recommendedComponents);
-      setConfig({ ...design, recommendedComponents: comps, designedBy: 'rules' });
+      setConfig({ ...design, recommendedComponents: comps, designedBy: 'rules', palette: config?.palette ?? storedPalette() });
       setActiveComponents(comps.map((c: any) => c.id));
       if (design.layout) setLayout(design.layout as any);
     } catch (e: any) {
@@ -149,7 +174,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
     if (design?.recommendedComponents) {
       const comps = withIds(design.recommendedComponents);
       agentDesignedAt.current = Date.now();
-      setConfig({ ...design, recommendedComponents: comps });
+      setConfig({ ...design, recommendedComponents: comps, palette: design.palette ?? config?.palette });
       setActiveComponents(comps.map((c: any) => c.id));
       if (design.layout) setLayout(design.layout);
     }
@@ -212,7 +237,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       _data = _data.filter((r: any) => {
         const val = Number(r[col]);
         if (isNaN(val)) return true; // skip non-numbers
-        return val <= slicer.currentMax;
+        return val >= (slicer.currentMin ?? -Infinity) && val <= (slicer.currentMax ?? Infinity);
       });
     }
 
@@ -250,8 +275,15 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
   };
 
   const renderComponentWrapper = (id: string, key: any) => {
-    const cols = getColsForComp(id);
-    const type = baseType(id);
+    const rec = config?.recommendedComponents?.find((c: any) => (c.id ?? c.type) === id);
+    return renderSpec({ type: baseType(id) as any, title: rec?.title ?? baseType(id), columnsToUse: getColsForComp(id), aggregation: rec?.aggregation }, key);
+  };
+
+  /** Draws a chart from its settings (the dashboard's cards and the chart builder's preview). */
+  const renderSpec = (spec: ChartSpec, key: any = spec.id ?? spec.type) => {
+    const cols = spec.columnsToUse;
+    const type = spec.type as string;
+    const agg = spec.aggregation;
 
     switch (type) {
       case 'KPI Cards': {
@@ -266,9 +298,9 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
         );
       }
       // @ts-ignore
-      case 'Line Chart': return <SmartLineChart key={key} xAxisColumn={cols[0]} yAxisColumns={cols.slice(1)} />;
+      case 'Line Chart': return <SmartLineChart key={key} xAxisColumn={cols[0]} yAxisColumns={cols.slice(1)} aggregation={agg} />;
       // @ts-ignore
-      case 'Bar Chart': return <SmartBarChart key={key} categoryColumn={cols[0]} valueColumn={cols[1]} />;
+      case 'Bar Chart': return <SmartBarChart key={key} categoryColumn={cols[0]} valueColumn={cols[1] ?? ''} aggregation={agg} />;
       // @ts-ignore
       case 'Pie Chart': return <SmartPieChart key={key} categoryColumn={cols[0]} />;
       // @ts-ignore
@@ -280,7 +312,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       // @ts-ignore
       case 'Box Plot': return <SmartBoxPlot key={key} column={cols[0]} groupColumn={cols[1]} />;
       // @ts-ignore
-      case 'Area Chart': return <SmartAreaChart key={key} xAxisColumn={cols[0]} yAxisColumns={cols.slice(1)} />;
+      case 'Area Chart': return <SmartAreaChart key={key} xAxisColumn={cols[0]} yAxisColumns={cols.slice(1)} aggregation={agg} />;
       // @ts-ignore
       case 'Data Table': return <SmartDataTable key={key} columns={cols.length > 0 ? cols : dataset.columns.map((c:any)=>c.name).slice(0, 8)} />;
       default: return null;
@@ -370,19 +402,58 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
     );
   }
 
+  // ---- adding, editing, duplicating and removing cards
+  const recs: any[] = config?.recommendedComponents ?? [];
+  const nextId = (type: string) => { const used = new Set([...activeComponents, ...recs.map((r: any) => r.id ?? r.type)]); if (!used.has(type)) return type; let n = 2; while (used.has(`${type}#${n}`)) n++; return `${type}#${n}`; };
+  const saveSpec = (spec: ChartSpec) => {
+    const id = spec.id ?? nextId(spec.type);
+    const rec = { type: spec.type, id, title: spec.title, columnsToUse: spec.columnsToUse, aggregation: spec.aggregation, questionAnswered: spec.questionAnswered };
+    const exists = recs.some((r: any) => (r.id ?? r.type) === id);
+    setConfig({ ...(config ?? {}), designedBy: config?.designedBy ?? 'you', recommendedComponents: exists ? recs.map((r: any) => ((r.id ?? r.type) === id ? { ...r, ...rec } : r)) : [...recs, rec] });
+    if (!activeComponents.includes(id)) setActiveComponents([...activeComponents, id]);
+  };
+  const specOf = (id: string): ChartSpec => {
+    const rec = recs.find((r: any) => (r.id ?? r.type) === id);
+    return { id, type: baseType(id) as any, title: rec?.title ?? baseType(id), columnsToUse: getColsForComp(id), aggregation: rec?.aggregation, questionAnswered: rec?.questionAnswered };
+  };
+  // A card's name in lists: its own title, or what it shows ("MonthlyCharges by Target_Churn").
+  const cardLabel = (id: string) => {
+    const rec = recs.find((r: any) => (r.id ?? r.type) === id), t = baseType(id), c = getColsForComp(id);
+    if (rec?.title && rec.title !== t) return rec.title;
+    if (t === 'KPI Cards') return 'Key numbers';
+    if (t === 'Bar Chart') return `${c[1] ?? 'Rows'} by ${c[0]}`;
+    if (t === 'Line Chart' || t === 'Area Chart') return `${c.slice(1).join(' & ')} over ${c[0]}`;
+    if (t === 'Pie Chart') return `Share by ${c[0]}`;
+    if (t === 'Scatter Plot') return `${c[1]} vs ${c[0]}`;
+    if (t === 'Histogram') return `Distribution of ${c[0]}`;
+    if (t === 'Box Plot') return `Spread of ${c[0]}${c[1] ? ` by ${c[1]}` : ''}`;
+    if (t === 'Heatmap Correlation Matrix') return 'How the numbers relate';
+    return 'Data table';
+  };
+  const removeCard = (id: string) => setActiveComponents(activeComponents.filter(c => c !== id));
+  const duplicateCard = (id: string) => { const s0 = specOf(id); saveSpec({ ...s0, id: undefined, title: `${s0.title} (copy)` }); };
+  const addStandard = (type: string) => { const id = nextId(type); setActiveComponents([...activeComponents, id]); };
+
   // Every panel on the dashboard, in the order the design gave them.
   const HIDDEN = ['Filters Panel', 'Slicers Panel'];
   const gridItems: GridItem[] = activeComponents.filter(c => !HIDDEN.includes(baseType(c))).map(comp => {
     const type = baseType(comp);
-    const rec = config?.designedBy ? config.recommendedComponents?.find((c: any) => c.id === comp) : null;
+    const rec = config?.recommendedComponents?.find((c: any) => (c.id ?? c.type) === comp) ?? null;
     const kind = type === 'KPI Cards' ? 'kpi' : type === 'Data Table' ? 'table' : type === 'Heatmap Correlation Matrix' ? 'wide' : 'chart';
     const agent = type === 'KPI Cards' ? 'dash-chart-kpi-cards' : type === 'Data Table' ? 'dash-chart-data-table' : type === 'Heatmap Correlation Matrix' ? 'dash-chart-heatmap-correlation-matrix' : `dash-chart-${slug(comp)}`;
     return {
-      id: comp, kind, agent, title: rec?.title || type,
+      id: comp, kind, agent, title: rec?.title || cardLabel(comp),
       node: <>
         {rec?.questionAnswered && kind === 'chart' && <p className="text-xs text-label-2 mb-1.5 px-1 truncate" title={rec.questionAnswered}>{rec.questionAnswered}</p>}
         {renderComponentWrapper(comp, comp)}
       </>,
+      menu: type === 'KPI Cards'
+        ? [{ label: 'Remove', danger: true, onSelect: () => removeCard(comp), agent: `dash-remove-${slug(comp)}` }]
+        : [
+          { label: 'Edit chart…', onSelect: () => setBuilder({ open: true, spec: specOf(comp) }), agent: `dash-edit-${slug(comp)}` },
+          { label: 'Duplicate', onSelect: () => duplicateCard(comp), agent: `dash-duplicate-${slug(comp)}` },
+          { label: 'Remove', danger: true, onSelect: () => removeCard(comp), agent: `dash-remove-${slug(comp)}` },
+        ],
     };
   });
 
@@ -391,10 +462,28 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
 
   const gridClass = layout === '2-col' ? 'grid-cols-1 lg:grid-cols-2' : layout === '3-col' ? 'grid-cols-1 lg:grid-cols-3' : 'grid-cols-1';
 
+  const perRow = layout === 'full' ? 1 : layout === '3-col' ? 3 : 2;
+  const actionBtn = 'h-9 px-3.5 rounded-full text-[14px] inline-flex items-center gap-1.5 transition-colors';
   return (
  <div className="flex flex-col mb-4 animate-fade-in relative">{toolbar}
+      {/* The dashboard's actions: add a chart, customise, present; and the filters every chart follows. */}
+      <div className="mb-5 space-y-3">
+        <div className="flex flex-wrap items-center gap-2" data-agent="dash-actions">
+          <button type="button" className={`${actionBtn} bg-blue text-white font-semibold`} onClick={() => setBuilder({ open: true, spec: null })} data-agent="dash-add-chart"><Plus className="w-4 h-4" /> Add chart</button>
+          <button type="button" className={`${actionBtn} bg-fill text-label hover:bg-fill-strong`} onClick={() => setCustomizeOpen(true)} data-agent="dash-customize"><SlidersHorizontal className="w-4 h-4" /> Customize</button>
+          <button type="button" className={`${actionBtn} bg-fill text-label hover:bg-fill-strong`} onClick={present} data-agent="dash-present"><Maximize2 className="w-4 h-4" /> Present</button>
+        </div>
+        <FilterBar dataset={dataset} />
+      </div>
       {pins && !pins.length && <PinsHint />}
-      
+
+      <div ref={presentRef} style={colours} data-agent="dash-canvas" className={presenting ? 'dash-presenting bg-canvas overflow-y-auto p-6 sm:p-10' : ''}>
+      {presenting && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-[28px] font-bold tracking-[-0.02em] text-label font-sans">{config?.detectedProblem || 'Dashboard'}</h2>
+          <div className="flex items-center gap-3"><FilterBar dataset={dataset} /><button type="button" onClick={present} className="h-9 px-4 rounded-full bg-fill text-[14px] text-label">Exit</button></div>
+        </div>
+      )}
       {/* Insight Banner */}
       {shownInsights && (
         <AiPanel as="div" design="sunset" label={insightsAreAi ? 'AI insights' : 'Summary'} className="mb-6 group">
@@ -426,112 +515,82 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
         </AiPanel>
       )}
 
-      {/* Main Layout Area */}
-      <div className="flex gap-7 items-start w-full transition-all">
-        {/* Dynamic Charts Area */}
-        <div className={`flex-1 transition-all ${(expertMode && sidebarOpen) ? 'w-[70%]' : 'w-full'}`}>
-          <DashGrid storageKey={`dash-grid:${datasetId ?? dataset.filename}`} perRow={layout === 'full' ? 1 : layout === '3-col' ? 3 : 2}
-            items={allItems} />
-        </div>
-
-        {/* Sidebar Trigger */}
-        {expertMode && !sidebarOpen && (
-           <div className="absolute right-0 top-0 mt-2 mr-2 z-50">
-             <button onClick={() => setSidebarOpen(true)} className="bg-fill hover:bg-fill-strong p-2 rounded-l py-4 border border-r-0 border-separator-strong shadow-sm transition-all">
-               <PanelRightOpen className="w-4 h-4 text-label" />
-             </button>
-           </div>
-        )}
-
-        {/* User Customisation Panel */}
-        {expertMode && sidebarOpen && (
-          <div className="w-80 shrink-0 bg-surface border border-separator rounded-xl shadow-xl flex flex-col sticky top-4 max-h-[90vh]">
-            <div className="p-4 border-b border-separator flex justify-between items-center bg-fill rounded-t-xl z-20">
-              <h3 className="text-xs font-medium text-label flex items-center gap-2">
-                <Server className="w-4 h-4" /> Customize
-              </h3>
-              <button onClick={() => setSidebarOpen(false)} className="text-label-3 hover:text-label">
-                <PanelRightClose className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-6">
-              
-              {/* Business Problem Selector */}
-              <div>
-                <label className="text-[11px] font-medium text-label-3 block mb-2">Business Problem Selection</label>
-                <select 
-                  value={customProblem || config?.detectedProblem || PROBLEM_TYPES[0]}
-                  onChange={(e) => runAutoConfig(e.target.value)}
-                  className="w-full bg-well border border-separator rounded p-2 text-xs text-label mb-2 focus:ring-1 focus:ring-blue focus:outline-none"
-                >
-                  <option value="" disabled>Detected: {config?.detectedProblem}</option>
-                  {PROBLEM_TYPES.map(p => <option key={p} value={p}>{p}</option>)}
-                </select>
-                <div className="flex gap-2">
-                  <input type="text" placeholder="Or type custom problem..." value={customProblem} onChange={(e)=>setCustomProblem(e.target.value)} className="w-full bg-well border border-separator rounded p-2 text-xs text-label focus:ring-1 focus:ring-blue focus:outline-none" />
-                  <button onClick={() => runAutoConfig()} className="bg-label hover:opacity-90 text-canvas px-3 rounded text-xs transition-colors">Apply</button>
-                </div>
-              </div>
-
-              {/* Layout Control */}
-              <div className="border-t border-separator pt-4">
-                <label className="text-[11px] font-medium text-label-3 block mb-2">Dashboard Layout</label>
-                <div className="flex bg-well rounded-lg p-1 border border-separator">
-                  <button onClick={() => setLayout('2-col')} className={`flex-1 flex items-center justify-center py-1.5 rounded text-xs transition-colors ${layout === '2-col' ? 'bg-fill text-label shadow-sm' : 'text-label-3 hover:text-label'}`}>
-                    <LayoutGrid className="w-3.5 h-3.5 mr-1" /> 2 Columns
-                  </button>
-                  <button onClick={() => setLayout('3-col')} className={`flex-1 flex items-center justify-center py-1.5 rounded text-xs transition-colors ${layout === '3-col' ? 'bg-fill text-label shadow-sm' : 'text-label-3 hover:text-label'}`}>
-                    <LayoutGrid className="w-3.5 h-3.5 mr-1" /> 3 Columns
-                  </button>
-                </div>
-              </div>
-
-              {/* Add Components Checklist */}
-              <div className="border-t border-separator pt-4">
-                <label className="text-[11px] font-medium text-label-3 block mb-3">Visible Components</label>
-                <div className="space-y-2">
-                  {COMPONENT_LIST.map(comp => {
-                    const isRecommended = !!config?.recommendedComponents?.find((c: any) => c.type === comp);
-                    const isActive = activeComponents.includes(comp);
-                    return (
-                      <div key={comp} className="flex items-center justify-between group">
-                        <label className="flex items-center gap-2 cursor-pointer flex-1">
-                          <input 
-                            type="checkbox" 
-                            checked={isActive}
-                            onChange={(e) => {
-                              if (e.target.checked) setActiveComponents([...activeComponents, comp]);
-                              else setActiveComponents(activeComponents.filter(c => c !== comp));
-                            }}
-                            className="bg-surface border-separator-strong text-blue rounded focus:ring-0 w-3.5 h-3.5"
-                          />
-                          <span className={`text-[11px] ${isActive ? 'text-label' : 'text-label-3'}`}>{comp}</span>
-                          {isRecommended && <span className="text-[11px] bg-blue/20 text-blue px-1 rounded block ml-auto mr-1">AI Pick</span>}
-                        </label>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-               {/* Dedicated Panels rendered inline inside sidebar */}
-               {activeComponents.includes('Filters Panel') && (
-                 <div className="border-t border-separator pt-4">
-                   <FiltersPanel dataset={dataset} />
-                 </div>
-               )}
-               {activeComponents.includes('Slicers Panel') && (
-                 <div className="border-t border-separator pt-4">
-                   <SlicersPanel dataset={dataset} />
-                 </div>
-               )}
-
-            </div>
-          </div>
-        )}
+      <DashGrid storageKey={`dash-grid:${datasetId ?? dataset.filename}`} perRow={perRow} items={allItems} />
       </div>
 
+      <ChartBuilder open={builder.open} initial={builder.spec} dataset={dataset} onClose={() => setBuilder({ open: false, spec: null })} render={spec => renderSpec(spec, 'preview')} onSave={saveSpec} previewStyle={colours} />
+
+      {/* Customise: a sheet that fits any screen (a drawer on wide screens, from the bottom on phones). */}
+      <Sheet open={customizeOpen} onClose={() => setCustomizeOpen(false)} title="Customize" subtitle="Design for a question, lay out the cards, and choose what’s on the dashboard." agent="dash-customize-sheet">
+        <div className="space-y-6">
+          <Group title="Design it for" footer="The studio picks the charts for this question from your columns. Your own charts stay.">
+            <Row label="Question" htmlFor="dash-problem" last={false}>
+              <RowSelect id="dash-problem" value={customProblem || config?.detectedProblem || PROBLEM_TYPES[0]} onChange={e => { setCustomProblem(e.target.value); runAutoConfig(e.target.value); }} data-agent="dash-problem">
+                {config?.detectedProblem && !PROBLEM_TYPES.includes(config.detectedProblem) && <option value={config.detectedProblem}>{config.detectedProblem}</option>}
+                {PROBLEM_TYPES.map(p => <option key={p} value={p}>{p}</option>)}
+              </RowSelect>
+            </Row>
+            <form className="flex items-center gap-2 pl-4 pr-3 py-2" onSubmit={e => { e.preventDefault(); runAutoConfig(); }}>
+              <input type="text" placeholder="Or describe your own…" value={customProblem} onChange={e => setCustomProblem(e.target.value)} aria-label="Your own question"
+                className="flex-1 min-w-0 bg-transparent text-[15px] text-label outline-none placeholder:text-label-3" data-agent="dash-problem-text" />
+              <button type="submit" className="h-8 px-3.5 rounded-full bg-blue text-white text-[13px] font-semibold">Design</button>
+            </form>
+          </Group>
+          <Group title="Layout">
+            <Row label="Charts per row" last>
+              <Seg<'full' | '2-col' | '3-col'> value={layout} onChange={v => setLayout(v)} agent="dash-layout" options={[{ value: 'full', label: '1' }, { value: '2-col', label: '2', agent: 'dash-layout-2' }, { value: '3-col', label: '3', agent: 'dash-layout-3' }]} />
+            </Row>
+          </Group>
+          <Group title="Colours" footer="Every chart on this dashboard uses these colours, in order. They are saved with the dashboard.">
+            {PALETTES.map(pl => {
+              const on = palette.id === pl.id;
+              const sw = pl.colors.length ? pl.colors.slice(0, 6) : [1, 2, 3, 4, 5, 6].map(i => `var(--chart-${i})`);
+              return (
+                <button key={pl.id} type="button" role="radio" aria-checked={on} onClick={() => setPalette({ id: pl.id })} data-agent={`dash-palette-${pl.id}`}
+                  className="w-full flex items-center gap-3 pl-4 pr-4 min-h-[46px] text-left hover:bg-fill/40" style={{ boxShadow: 'inset 0 -0.5px 0 var(--separator, rgba(60,60,67,0.18))' }}>
+                  <span className="flex -space-x-1.5">{sw.map((c, i) => <i key={i} className="w-5 h-5 rounded-full ring-2 ring-raised" style={{ background: c }} />)}</span>
+                  <span className="flex-1 text-[15px] text-label">{pl.name}</span>
+                  {on && <Check className="w-4 h-4 text-blue" />}
+                </button>
+              );
+            })}
+            <div className="pl-4 pr-4 py-3 space-y-2">
+              <span className="flex items-center justify-between text-[15px] text-label">Your own colours {palette.id === 'custom' && <Check className="w-4 h-4 text-blue" />}</span>
+              <div className="flex flex-wrap gap-2">
+                {custom.map((c, i) => (
+                  <label key={i} className="relative w-9 h-9 rounded-full overflow-hidden ring-1 ring-label/15 cursor-pointer" style={{ background: c }} title={`Colour ${i + 1}`}>
+                    <input type="color" value={/^#[0-9a-f]{6}$/i.test(c) ? c : '#007aff'} aria-label={`Colour ${i + 1}`} data-agent={`dash-colour-${i + 1}`}
+                      onChange={e => { const next = [...custom]; next[i] = e.target.value; setPalette({ id: 'custom', colors: next }); }}
+                      className="absolute inset-0 opacity-0 cursor-pointer" />
+                  </label>
+                ))}
+              </div>
+            </div>
+          </Group>
+          <Group title="On the dashboard" footer="Switch a card off to remove it. Edit or duplicate a card from its ⋯ menu.">
+            {activeComponents.filter(c => !['Filters Panel', 'Slicers Panel'].includes(baseType(c))).map((c, i, arr) => (
+              <Row key={c} label={cardLabel(c)} sub={CARD_NAME[baseType(c)] ?? baseType(c)} last={i === arr.length - 1}>
+                <button type="button" role="switch" aria-checked="true" aria-label={`Remove ${c}`} onClick={() => removeCard(c)} data-agent={`dash-toggle-${slug(c)}`}
+                  className="relative inline-flex w-[46px] h-[28px] shrink-0 rounded-full bg-green"><span className="absolute top-[2px] w-6 h-6 rounded-full bg-white shadow translate-x-[20px]" /></button>
+              </Row>
+            ))}
+          </Group>
+          <Group title="Add a standard card">
+            <div className="flex flex-wrap gap-2 p-3">
+              {COMPONENT_LIST.map(t => (
+                <button key={t} type="button" onClick={() => addStandard(t)} data-agent={`dash-add-${slug(t)}`} className="h-8 px-3 rounded-full bg-fill text-[13.5px] text-label hover:bg-fill-strong inline-flex items-center gap-1">
+                  <Plus className="w-3.5 h-3.5" /> {CARD_NAME[t] ?? t.replace(' Chart', '').replace(' Plot', '')}
+                </button>
+              ))}
+            </div>
+          </Group>
+          <div className="space-y-3">
+            <p className="px-4 text-[13px] uppercase tracking-[0.02em] text-label-2">Quick filters</p>
+            <FiltersPanel dataset={dataset} />
+            <SlicersPanel dataset={dataset} />
+          </div>
+        </div>
+      </Sheet>
     </div>
   );
 }

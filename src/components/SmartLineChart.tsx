@@ -1,16 +1,19 @@
 import { CHART_COLORS } from '../utils/chartTheme';
 import React from 'react';
 import { useDashboardContext } from './DashboardContext';
+import { AGG_LABEL, alongAxis, type Agg } from './dashboard/aggregate';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
 
 interface SmartLineChartProps {
   xAxisColumn: string;
   yAxisColumns: string[];
+  /** How rows sharing an x value are combined (average by default). */
+  aggregation?: Agg;
 }
 
 const COLORS = CHART_COLORS;
 
-export default function SmartLineChart({ xAxisColumn, yAxisColumns }: SmartLineChartProps) {
+export default function SmartLineChart({ xAxisColumn, yAxisColumns, aggregation = 'avg' }: SmartLineChartProps) {
   const { filteredData } = useDashboardContext();
 
   if (!filteredData || filteredData.length === 0) {
@@ -22,19 +25,13 @@ export default function SmartLineChart({ xAxisColumn, yAxisColumns }: SmartLineC
     );
   }
 
-  // Process data for recharts
-  const chartData = filteredData.map(row => {
-    const dataPoint: any = { x: row[xAxisColumn] };
-    yAxisColumns.forEach(col => {
-      dataPoint[col] = Number(row[col]);
-    });
-    return dataPoint;
-  });
+  // Rows sharing an x are combined, and x is put in order, so the line reads left to right.
+  const chartData = alongAxis(filteredData, xAxisColumn, yAxisColumns, aggregation);
 
   return (
     <div className="card p-4 sm:p-4 min-h-[300px] flex flex-col">
       <h3 className="text-sm font-semibold tracking-tight text-label mb-4">
-        {yAxisColumns.join(' & ')} over {xAxisColumn}
+        {AGG_LABEL[aggregation]} {yAxisColumns.join(' & ')} over {xAxisColumn}
       </h3>
       <div className="w-full h-[280px]">
         <ResponsiveContainer width="100%" height="100%">

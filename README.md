@@ -264,6 +264,16 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Forecast** (with backtesting and intervals, hierarchical), **decide** (optimisation, Monte Carlo, what-if scenarios), **checks** (fairness, feature selection) and **automate** (re-run past analyses as pipelines or on schedules).
 
 ### 6. Dashboard
+- **Add chart** (like Tableau's Show Me): tap the fields you want to see and the studio picks the chart that shows them best. Choose from Bar, Line, Area, Donut, Scatter, Histogram, Box, Correlation and Table, and change every role (group by, value, along, colour by). Pick how to summarise (average, total, count, median, smallest, largest), set a title, and the live preview is the real chart on the current rows. Every card's **⋯** menu offers **Edit chart**, **Duplicate** and **Remove**. Line and area charts combine rows that share an x value and put dates in order.
+- **Filter bar** (like Power BI's): *Showing 22 of 60 rows*, a chip for every active filter (× drops it), and **+ Filter** for any column: tick values of a category, or keep a number between two values. Clicking a bar or a slice filters too, and every chart follows.
+- **Customize** opens as a sheet that fits any screen (a drawer on wide screens, from the bottom on phones). It holds:
+  - the business question to design for;
+  - charts per row (1, 2 or 3);
+  - **Colours**: System, Ocean, Sunset, Forest, Vivid, Calm or Mono, or your own six colours. They are saved with the dashboard and remembered for the dataset;
+  - the cards on the dashboard (switch one off to remove it);
+  - standard cards to add;
+  - quick filters.
+- **Present** shows the dashboard full screen, with its filters.
 - Designed by the studio's chart rules from your columns (no AI call), the same designer the agents use. Click a bar or slice to filter every chart.
 - **Arrange it like a desktop:** every panel sits on a 12-column grid. Drag a panel's **curved bottom-left corner** to resize it (its right edge stays put), or the **three dots** on top to move it; the other panels slide out of the way and close up gaps. **Clean up** lines everything into tidy rows (KPIs, then charts, then wide panels and tables), **Keep arranged** tidies after every change, with **Undo** and **Reset**. The layout is saved per dataset; on phones panels stack.
 - **Pinned results are cards on the grid:** every outcome has **Pin to Dashboard**, including Statistics (compare, regression, power, A/B, hypotheses), Explore (EDA insights, quality audit, SQL, quick forecast), Model (AutoML, quick model, single predictions), agent analyses and both notebooks' cells. Each pin becomes a dashboard card you move and resize like any other panel. Engine results can be refreshed when the data changes; snapshots keep the numbers as they were. **KPI formulas** (e.g. `SUM(revenue) / COUNT()`), saved dashboards per dataset.

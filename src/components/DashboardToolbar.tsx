@@ -165,25 +165,7 @@ export default function DashboardToolbar({ dataset, datasetId, onInitialLoad }: 
         {message && <span role="status" data-agent="dash-message" className="text-sm text-green">{message}</span>}
       </div>
 
-      {filterChips.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2" aria-label="Filters in effect">
-          <span className="text-xs text-label-2">
-            Showing {filteredData.length.toLocaleString()} of {dataset.rows.length.toLocaleString()} rows ·
-          </span>
-          {filterChips.map(c => (
-            <span key={c.key} className="tag bg-blue/12 text-blue">
-              {c.label}
-              <button type="button" onClick={c.clear} className="-mr-1 rounded-full hover:bg-blue/20 p-0.5" aria-label={`Remove filter ${c.label}`}>
-                <X className="w-3 h-3" />
-              </button>
-            </span>
-          ))}
-          <button type="button" onClick={() => { setCategoryFilters({}); setNumericSlicers({}); }} className="btn btn-plain btn-sm">Clear Filters</button>
-        </div>
-      )}
-      {filterChips.length === 0 && (
-        <p className="text-xs text-label-3">Tip: click a bar or a pie slice to filter every chart by it.</p>
-      )}
+      {/* Filters in effect are shown in the dashboard's filter bar (dashboard/FilterBar). */}
 
       {kpiOpen && <KpiBuilder dataset={dataset} onAdd={k => { setKpis([...kpis, k]); setKpiOpen(false); }} onCancel={() => setKpiOpen(false)} />}
 

@@ -3,20 +3,24 @@ import React, { useState } from 'react';
 import { useDashboardContext } from './DashboardContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
 import { SlidersHorizontal } from 'lucide-react';
+import { AGG_LABEL, byGroup, type Agg } from './dashboard/aggregate';
 
 interface SmartBarChartProps {
   categoryColumn: string;
   valueColumn: string;
+  /** How each bar summarises its rows (average by default). */
+  aggregation?: Agg;
 }
 
 const COLORS = CHART_COLORS;
 
-export default function SmartBarChart({ categoryColumn, valueColumn }: SmartBarChartProps) {
+export default function SmartBarChart({ categoryColumn, valueColumn, aggregation: initialAgg = 'avg' }: SmartBarChartProps) {
   const { filteredData, categoryFilters, toggleCategoryFilter } = useDashboardContext();
   const selected = categoryFilters[categoryColumn] ?? [];
   const [layout, setLayout] = useState<'horizontal' | 'vertical'>('horizontal');
   // Average is the safer default: summing age, tenure, price or a rating is rarely meaningful.
-  const [aggregation, setAggregation] = useState<'avg' | 'sum'>('avg');
+  const [aggregation, setAggregation] = useState<Agg>(initialAgg);
+  React.useEffect(() => setAggregation(initialAgg), [initialAgg]);
 
   if (!filteredData || filteredData.length === 0) {
     return (
@@ -27,23 +31,9 @@ export default function SmartBarChart({ categoryColumn, valueColumn }: SmartBarC
     );
   }
 
-  // Aggregate data by category
-  const totals: Record<string, { sum: number; count: number }> = {};
-  filteredData.forEach(row => {
-    let cat = row[categoryColumn];
-    if (cat === undefined || cat === null || cat === '') cat = 'Unknown';
-    const val = Number(row[valueColumn]);
-    if (isNaN(val)) return; // a missing value should not drag an average toward zero
-    const entry = totals[cat] || (totals[cat] = { sum: 0, count: 0 });
-    entry.sum += val;
-    entry.count += 1;
-  });
-
-  const chartData = Object.entries(totals)
-    .map(([name, { sum, count }]) => ({
-      name,
-      value: aggregation === 'avg' ? Math.round((sum / count) * 100) / 100 : Math.round(sum * 100) / 100,
-    }))
+  // Summarise each category (missing values never pull an average toward zero).
+  const chartData = byGroup(filteredData, categoryColumn, aggregation === 'count' ? undefined : valueColumn, aggregation)
+    .map(g => ({ name: g.name, value: Math.round(g.value * 100) / 100 }))
     .sort((a, b) => b.value - a.value)
     .slice(0, 15); // limit to top 15
 
@@ -55,16 +45,13 @@ export default function SmartBarChart({ categoryColumn, valueColumn }: SmartBarC
     <div className="card p-4 sm:p-4 min-h-[300px] flex flex-col relative">
       <div className="flex justify-between items-start mb-4">
         <h3 className="text-sm font-semibold tracking-tight text-label overflow-hidden text-ellipsis whitespace-nowrap pr-2">
-          {aggregation === 'avg' ? 'Average ' : 'Total '}{valueColumn} by {categoryColumn}
+          {aggregation === 'count' ? `Rows by ${categoryColumn}` : `${AGG_LABEL[aggregation]} ${valueColumn} by ${categoryColumn}`}
         </h3>
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            onClick={() => setAggregation(prev => prev === 'avg' ? 'sum' : 'avg')}
-            className="px-2 py-1 bg-fill hover:bg-fill-strong rounded text-[11px] font-medium text-label-2 transition-colors"
-            title="Switch between average and total"
-          >
-            {aggregation === 'avg' ? 'Avg' : 'Sum'}
-          </button>
+          <select value={aggregation} onChange={e => setAggregation(e.target.value as Agg)} aria-label="How to summarise"
+            className="px-1.5 py-1 bg-fill hover:bg-fill-strong rounded text-[11px] font-medium text-label-2 outline-none cursor-pointer">
+            {(Object.keys(AGG_LABEL) as Agg[]).map(a => <option key={a} value={a}>{AGG_LABEL[a]}</option>)}
+          </select>
           <button onClick={toggleLayout} className="p-1.5 bg-fill hover:bg-fill-strong rounded text-label-2 transition-colors" title="Toggle Layout">
             <SlidersHorizontal className="w-3.5 h-3.5" />
           </button>
