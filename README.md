@@ -229,6 +229,7 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Quality rules** re-checked after every change, the **quality audit** with fixes, **Undo**, **Reset to original**, and **Workflows** to replay the steps on a new file.
 
 ### 3. Explore
+- **Overview at a glance:** rows, columns, missing cells and duplicates in one strip, then every column as a row with a picture of its real values (range, median and spread for numbers; the commonest value's share for categories) and how complete it is. All Explore views sit in one tool bar.
 - Overview, distributions, categories, outliers and correlations; deep analysis on the full data with pandas.
 - **Engine analyses:** segments (k-means, GMM, HDBSCAN), maps of the data (PCA, UMAP, t-SNE), market basket rules, time series (decompose, anomalies, change points), text (overview, sentiment, entities, topics by meaning, duplicates, zero-shot labels, semantic search), correlation with p-values, normality.
 - **SQL editor** (Expert): read-only, in a fresh in-browser database; any result can become the working data.

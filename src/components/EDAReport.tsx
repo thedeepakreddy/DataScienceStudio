@@ -41,6 +41,8 @@ import Orb from './Orb';
 import PinButton from './pins/PinButton';
 import { snapshotPin } from './pins/SnapshotBody';
 import AiPanel from './AiPanel';
+import { ColumnGlance, DatasetGlance } from './explore/ColumnGlance';
+import { ModelToolbar } from './model/theatre/Scenes';
 
 interface EDAReportProps {
   dataset: Dataset;
@@ -266,9 +268,9 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
       )}
 
       {/* Views */}
-      <div className="overflow-x-auto scrollbar-none -mx-4 px-4 sm:mx-0 sm:px-0" id="eda_tabs_nav">
-        <div className="segmented w-max" role="tablist" aria-label="Exploration views">
-          {[
+      <div id="eda_tabs_nav">
+        <ModelToolbar label="Exploration views" agentPrefix="eda-tab" active={activeSubTab as string} onOpen={(id: string) => setActiveSubTab(id as any)}
+          tools={([
             { id: 'overview', label: 'Overview' },
             { id: 'summaries', label: 'Statistics' },
             { id: 'integrity', label: 'Data Quality' },
@@ -284,19 +286,7 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
               { id: 'distributions', label: 'Distributions' },
               { id: 'categorical', label: 'Categories' }
             ] : [])
-          ].map(tab => (
-            <button
-              key={tab.id}
-              type="button"
-              role="tab"
-              data-agent={`eda-tab-${tab.id}`}
-              aria-selected={activeSubTab === tab.id}
-              onClick={() => setActiveSubTab(tab.id as any)}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+          ]).map(t => ({ ...t, hint: '' }))} />
       </div>
 
       {/* 🚀 WORKSPACE CONTENT DECIDER */}
@@ -305,83 +295,8 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
         {/* 1. DATA STRUCTURE OVERVIEW SUBTAB */}
         {activeSubTab === 'overview' && (
           <div className="space-y-6 animate-fade-in">
-            {/* Summary tiles */}
-            <dl className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="card p-4">
-                <dt className="text-xs text-label-2">Rows</dt>
-                <dd className="mt-1 text-[30px] leading-none font-numeral tabular-nums text-label">{dataset.rowCount.toLocaleString()}</dd>
-              </div>
-              <div className="card p-4">
-                <dt className="text-xs text-label-2">Columns</dt>
-                <dd className="mt-1 text-[30px] leading-none font-numeral tabular-nums text-label">{dataset.columns.length}</dd>
-              </div>
-              <div className="card p-4">
-                <dt className="text-xs text-label-2">Missing values</dt>
-                <dd className={`mt-1 text-[30px] leading-none font-numeral tabular-nums ${totalMissingCells > 0 ? 'text-orange' : 'text-label'}`}>{overallMissingnessPercent}%</dd>
-                <dd className="mt-1.5 text-xs text-label-3">{totalMissingCells.toLocaleString()} empty {totalMissingCells === 1 ? 'cell' : 'cells'}</dd>
-              </div>
-              <div className="card p-4">
-                <dt className="text-xs text-label-2">Duplicate rows</dt>
-                <dd className={`mt-1 text-[30px] leading-none font-numeral tabular-nums ${duplicates.length > 0 ? 'text-red' : 'text-label'}`}>{duplicates.length}</dd>
-                <dd className="mt-1.5 text-xs text-label-3">{duplicates.length === 0 ? 'Every row is unique' : duplicates.length === 1 ? 'group of identical rows' : 'groups of identical rows'}</dd>
-              </div>
-            </dl>
-
-            {/* Column Schema Details Table */}
-            <div className="bg-surface rounded-xl border border-separator p-5 overflow-hidden shadow-sm">
-              <h4 className="text-label text-sm font-semibold flex items-center gap-2 mb-4">
-                Columns
-              </h4>
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs border-collapse">
-                  <thead>
-                    <tr className="border-b border-separator text-label-2 tabular-nums text-[11px]">
-                      <th className="py-2 px-3">#</th>
-                      <th className="py-2 px-3">Name</th>
-                      <th className="py-2 px-3">Type</th>
-                      <th className="py-2 px-3">Distinct</th>
-                      <th className="py-2 px-3">Missing</th>
-                      <th className="py-2 px-3 text-right">Complete</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-separator">
-                    {dataset.columns.map((col, idx) => {
-                      const missingPercent = parseFloat(((col.missingCount / dataset.rowCount) * 100).toFixed(1));
-                      const completenessPercent = 100 - missingPercent;
-                      return (
-                        <tr key={idx} className="hover:bg-fill text-label">
-                          <td className="py-3 px-3 tabular-nums text-label-3">{idx + 1}</td>
-                          <td className="py-3 px-3 tabular-nums font-semibold text-label max-w-[200px] truncate">{col.name}</td>
-                          <td className="py-3 px-3">
-                            <span className={`px-2 py-0.5 rounded text-[11px] tabular-nums font-semibold ${
-                              col.type === 'numeric' ? 'bg-blue/10 text-blue border border-blue/20' :
-                              col.type === 'categorical' ? 'bg-purple/10 text-purple border border-purple/20' :
-                              col.type === 'boolean' ? 'bg-teal/10 text-teal border border-teal/20' :
-                              'bg-orange/10 text-orange border border-orange/20'
-                            }`}>
-                              {col.type}
-                            </span>
-                          </td>
-                          <td className="py-3 px-3 tabular-nums">{col.distinctCount.toLocaleString()}</td>
-                          <td className="py-3 px-3 tabular-nums text-label-2">{col.missingCount.toLocaleString()} <span className="text-[11px] text-label-3">({missingPercent}%)</span></td>
-                          <td className="py-3 px-3 text-right">
-                            <div className="flex items-center justify-end gap-2.5 tabular-nums">
-                              <span className="text-label">{completenessPercent.toFixed(1)}%</span>
-                              <div className="w-16 h-1.5 bg-fill rounded-full overflow-hidden inline-block border border-separator-strong">
-                                <div 
-                                  className={`h-full rounded-full ${completenessPercent === 100 ? 'bg-green' : completenessPercent > 80 ? 'bg-blue' : 'bg-orange'}`}
-                                  style={{ width: `${completenessPercent}%` }}
-                                />
-                              </div>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <DatasetGlance rows={dataset.rowCount} columns={dataset.columns.length} missingPct={String(overallMissingnessPercent)} missingCells={totalMissingCells} duplicates={duplicates.length} />
+            <ColumnGlance dataset={dataset} />
           </div>
         )}
 
