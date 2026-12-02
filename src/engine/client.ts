@@ -69,6 +69,8 @@ export interface EngineJob {
   startedAt: string | null;
   finishedAt: string | null;
   error: { message: string; code: string } | null;
+  /** Real intermediate results a job sends while it runs (e.g. AutoML's fold scores), in order. */
+  live?: Record<string, unknown>[];
   cacheKey?: string | null;
 }
 
@@ -370,6 +372,10 @@ export interface WaitOptions extends RunOptions {
   pollMs?: number;
   /** Give up after this long (the job keeps running on the engine). */
   timeoutMs?: number;
+  /** Called with the job's live events so far, each time it is checked (polled about every 0.7 s while set). */
+  onLive?: (events: Record<string, unknown>[], job: EngineJob) => void;
+  /** Called once the job exists, with its id (to stop it). */
+  onJob?: (jobId: string) => void;
 }
 
 // ------------------------------------------------------------------ errors
@@ -543,6 +549,7 @@ export function createEngineClient(options: EngineClientOptions = {}) {
     if (first.status === 'done') return { ...(first.result as CapabilityResult<T>), runId: first.runId };
     const started = Date.now();
     let job = first.job;
+    opts.onJob?.(job.id);
     let delay = opts.pollMs ?? 500;
     while (job.status === 'queued' || job.status === 'running') {
       if (opts.signal?.aborted) {
@@ -551,9 +558,10 @@ export function createEngineClient(options: EngineClientOptions = {}) {
       }
       if (opts.timeoutMs && Date.now() - started > opts.timeoutMs) throw new EngineApiError(504, 'timeout', 'The analysis is taking too long; it is still running on the engine.');
       await sleep(delay, opts.signal).catch(async (err) => { await jobs.cancel(job.id).catch(() => undefined); throw err; });
-      delay = Math.min(delay * 1.5, 3000);
+      delay = opts.onLive ? 700 : Math.min(delay * 1.5, 3000);
       job = await jobs.get(job.id);
       opts.onProgress?.(job.progress, job.message);
+      if (opts.onLive) opts.onLive(job.live ?? [], job);
     }
     if (job.status !== 'done') throw new EngineApiError(job.status === 'cancelled' ? 499 : 500, job.error?.code ?? job.status, job.error?.message ?? `The analysis ${job.status}.`);
     return { ...(await jobs.result<T>(job.id)), runId: first.runId };

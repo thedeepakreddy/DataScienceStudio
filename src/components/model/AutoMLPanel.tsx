@@ -4,26 +4,23 @@
  */
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, ChevronDown, Lightbulb, Send, Trophy } from 'lucide-react';
+import { AlertTriangle, Lightbulb, Send, Trophy } from 'lucide-react';
 import type { Dataset } from '../../types';
-import { useCapability } from '../../engine/useCapability';
-import { useLogRun } from '../../contexts/WorkspaceContext';
-import RunBar from '../engine/RunBar';
 import Provenance from '../engine/Provenance';
 import { ResultFooter } from '../pins/PinButton';
 import { DataTable, Note, Section, StatGrid, num, pValue, pct } from '../stats/methodKit';
 import { textColumns } from '../explore/TextAnalysis';
 import { Bars, CalibrationChart, ConfusionMatrix, LiftChart, PrChart, ResidualChart, RocChart } from './charts';
-import { metricLabel, metricValue, useModels } from './models';
+import { metricLabel, metricValue } from './models';
 
-const BUDGETS = [{ s: 30, label: 'Quick (about 30 s)' }, { s: 120, label: 'Balanced (about 2 min)' }, { s: 600, label: 'Thorough (about 10 min)' }];
-const METRICS: Record<'classification' | 'regression', { value: string; label: string }[]> = {
+export const BUDGETS = [{ s: 30, label: 'Quick (about 30 s)' }, { s: 120, label: 'Balanced (about 2 min)' }, { s: 600, label: 'Thorough (about 10 min)' }];
+export const METRICS: Record<'classification' | 'regression', { value: string; label: string }[]> = {
   classification: [{ value: 'auto', label: 'Automatic' }, { value: 'roc_auc', label: 'ROC AUC' }, { value: 'f1_macro', label: 'F1 (macro)' }, { value: 'balanced_accuracy', label: 'Balanced accuracy' }, { value: 'accuracy', label: 'Accuracy' }, { value: 'average_precision', label: 'Average precision' }, { value: 'neg_log_loss', label: 'Log loss' }],
   regression: [{ value: 'auto', label: 'Automatic (R²)' }, { value: 'r2', label: 'R²' }, { value: 'neg_root_mean_squared_error', label: 'RMSE' }, { value: 'neg_mean_absolute_error', label: 'MAE' }],
 };
 const TEST_KEYS = { classification: ['rocAuc', 'accuracy', 'balancedAccuracy', 'f1', 'f1Macro', 'precision', 'recall', 'prAuc', 'logLoss', 'brier'], regression: ['r2', 'rmse', 'mae', 'mape'] };
 
-const Chips: React.FC<{ id: string; label: string; options: string[]; value: string[]; onChange: (v: string[]) => void; empty?: string }> = ({ id, label, options, value, onChange, empty }) => (
+export const Chips: React.FC<{ id: string; label: string; options: string[]; value: string[]; onChange: (v: string[]) => void; empty?: string }> = ({ id, label, options, value, onChange, empty }) => (
   <div className="space-y-1.5">
     <span className="field-label" id={id}>{label}</span>
     <div className="flex flex-wrap gap-1.5" role="group" aria-labelledby={id}>
@@ -38,26 +35,22 @@ const Chips: React.FC<{ id: string; label: string; options: string[]; value: str
   </div>
 );
 
-const SPLITS = [
+export const SPLITS = [
   { value: '80-0-20', label: 'Train 80% · test 20% (most accurate)' },
   { value: '70-15-15', label: 'Train 70% · validation 15% · test 15%' },
   { value: '60-20-20', label: 'Train 60% · validation 20% · test 20%' },
   { value: '90-0-10', label: 'Train 90% · test 10% (small data)' },
 ];
 
-export default function AutoMLPanel({ dataset, onOpen }: { dataset: Dataset; onOpen: (tab: 'explain' | 'predict' | 'registry', modelId: string) => void }) {
-  const run = useCapability('ml.automl', dataset);
-  const logRun = useLogRun();
-  const { refresh, select } = useModels();
+/** Every AutoML setting, with the parameters they make and what still needs choosing. */
+export function useAutoMLForm(dataset: Dataset) {
   const cols = dataset.columns.map(c => c.name);
   const texts = useMemo(() => textColumns(dataset), [dataset]);
-
-  const [target, setTarget] = useState(() => cols[cols.length - 1] ?? '');
+  const [target, setTargetRaw] = useState(() => cols[cols.length - 1] ?? '');
   const [features, setFeatures] = useState<string[]>([]);
   const [budget, setBudget] = useState(120);
   const [metric, setMetric] = useState('auto');
   const [name, setName] = useState('');
-  const [advanced, setAdvanced] = useState(false);
   const [split, setSplit] = useState<'auto' | 'random' | 'time' | 'group'>('auto');
   const [splitCol, setSplitCol] = useState('');
   const [sensitive, setSensitive] = useState<string[]>([]);
@@ -68,15 +61,22 @@ export default function AutoMLPanel({ dataset, onOpen }: { dataset: Dataset; onO
   const [interactions, setInteractions] = useState(false);
   const [calibrate, setCalibrate] = useState<'none' | 'sigmoid' | 'isotonic'>('none');
   const [holdout, setHoldout] = useState('80-0-20');
+  // A new dataset: the last column is the usual target; forget columns that no longer exist.
+  useEffect(() => {
+    setTargetRaw(t => (cols.includes(t) ? t : cols[cols.length - 1] ?? ''));
+    setFeatures(f => f.filter(c => cols.includes(c)));
+    setSensitive(f => f.filter(c => cols.includes(c)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cols.join('|')]);
+  const setTarget = (t: string) => { setTargetRaw(t); setFeatures(f => f.filter(x => x !== t)); setSensitive(f => f.filter(x => x !== t)); };
 
   const tcol = dataset.columns.find(c => c.name === target);
   const task: 'classification' | 'regression' = tcol && tcol.type === 'numeric' && tcol.distinctCount > 12 ? 'regression' : 'classification';
   const binary = task === 'classification' && tcol?.distinctCount === 2;
   useEffect(() => { setMetric('auto'); }, [task]);
-
   const others = cols.filter(c => c !== target);
-  const r = run.result as any;
-  const [ranParams, setRanParams] = useState<Record<string, unknown>>({});
+  /** The score the engine will judge models by (as it chooses it for "auto"). */
+  const scoring = metric !== 'auto' ? metric : task === 'regression' ? 'r2' : binary ? 'roc_auc' : 'f1_macro';
 
   const params = () => {
     const p: Record<string, unknown> = { target, time_budget_s: budget, metric, split, text_encoder: encoder, nested_cv: nested, interactions, calibrate };
@@ -95,123 +95,14 @@ export default function AutoMLPanel({ dataset, onOpen }: { dataset: Dataset; onO
     : (split === 'time' || split === 'group') && !splitCol ? `Choose the ${split === 'time' ? 'date' : 'group'} column for the split.`
       : binary && (costFp !== '') !== (costFn !== '') ? 'Enter both costs, or neither.' : null;
 
-  // Log the run once it finishes, refresh the registry, and work with the new model from here on.
-  useEffect(() => {
-    if (!r) return;
-    const champ = r.champion?.label ?? 'a model';
-    const primary = r.task === 'classification' ? (r.test?.rocAuc != null ? `ROC AUC ${num(r.test.rocAuc)}` : `accuracy ${num(r.test?.accuracy)}`) : `R² ${num(r.test?.r2)}`;
-    logRun({ kind: 'engine', title: `AutoML: predict ${r.target}`, summary: `${champ} won (${primary} on held-out test data)${r.model?.name ? `, saved as ${r.model.name} v${r.model.version}` : ''}.`, status: 'succeeded', params: { capability: 'ml.automl', params: ranParams, runId: r.runId, view: { kind: 'automl' } }, result: r });
-    if (r.model?.id) { select(r.model.id); refresh(); }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [r]);
-
-  return (
-    <div className="space-y-6">
-      <div className="card p-4 sm:p-5 space-y-4" data-agent="area-automl">
-        <div>
-          <h3 className="card-title">AutoML</h3>
-          <p className="mt-1 text-sm text-label-2">Tries every suitable model family, tunes each with cross-validation, and picks the best — with confidence intervals, a fair baseline, a held-out test, and checks for leakage and fairness. The winner is saved so you can explain it, score new data and monitor it.</p>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <div>
-            <label className="field-label" htmlFor="automl-target">Predict</label>
-            <select id="automl-target" className="input" value={target} data-agent="automl-target" onChange={e => { setTarget(e.target.value); setFeatures(f => f.filter(x => x !== e.target.value)); }}>
-              {cols.map(c => <option key={c} value={c}>{c}</option>)}
-            </select>
-            <p className="mt-1 text-xs text-label-3">{task === 'regression' ? 'An amount (regression)' : binary ? 'Yes / no (binary classification)' : 'A category (classification)'}</p>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="automl-budget">Search time</label>
-            <select id="automl-budget" data-agent="automl-budget" className="input" value={budget} onChange={e => setBudget(Number(e.target.value))}>
-              {BUDGETS.map(b => <option key={b.s} value={b.s}>{b.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="automl-metric">Judge models by</label>
-            <select id="automl-metric" className="input" value={metric} onChange={e => setMetric(e.target.value)}>
-              {METRICS[task].map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
-            </select>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="automl-holdout">Split the rows</label>
-            <select id="automl-holdout" data-agent="automl-holdout" className="input" value={holdout} onChange={e => setHoldout(e.target.value)}>
-              {SPLITS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-            <p className="mt-1 text-xs text-label-3">{holdout === '80-0-20' ? 'Cross-validation on the training rows picks the model; the test rows judge it.' : 'Validation rows give a second, independent check before the final test.'}</p>
-          </div>
-          <div>
-            <label className="field-label" htmlFor="automl-name">Save as (name)</label>
-            <input id="automl-name" data-agent="automl-name" className="input" value={name} placeholder={`e.g. ${target.toLowerCase().replace(/\W+/g, '-')}-model`} onChange={e => setName(e.target.value)} />
-          </div>
-          <div className="sm:col-span-2 lg:col-span-4">
-            <Chips id="automl-features" label={`Use these columns (all others when none are chosen)`} options={others} value={features} onChange={setFeatures} />
-          </div>
-        </div>
-
-        <button type="button" className="btn btn-plain -ml-2 text-sm" aria-expanded={advanced} onClick={() => setAdvanced(a => !a)}>
-          <ChevronDown className={`w-4 h-4 transition-transform ${advanced ? 'rotate-180' : ''}`} /> More options
-        </button>
-        {advanced && (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in">
-            <div>
-              <label className="field-label" htmlFor="automl-split">How to hold out test rows</label>
-              <select id="automl-split" className="input" value={split} onChange={e => { setSplit(e.target.value as any); setSplitCol(''); }}>
-                <option value="auto">Automatic</option><option value="random">Random rows</option><option value="time">Latest rows (by date)</option><option value="group">Whole groups (e.g. customers)</option>
-              </select>
-            </div>
-            {(split === 'time' || split === 'group') && (
-              <div>
-                <label className="field-label" htmlFor="automl-splitcol">{split === 'time' ? 'Date column' : 'Group column'}</label>
-                <select id="automl-splitcol" className="input" value={splitCol} onChange={e => setSplitCol(e.target.value)}>
-                  <option value="">Choose…</option>
-                  {others.map(c => <option key={c} value={c}>{c}</option>)}
-                </select>
-              </div>
-            )}
-            {task === 'classification' && (
-              <div>
-                <label className="field-label" htmlFor="automl-calibrate">Calibrate probabilities</label>
-                <select id="automl-calibrate" className="input" value={calibrate} onChange={e => setCalibrate(e.target.value as any)}>
-                  <option value="none">No</option><option value="sigmoid">Yes — Platt (small data)</option><option value="isotonic">Yes — isotonic (large data)</option>
-                </select>
-              </div>
-            )}
-            {texts.length > 0 && (
-              <div>
-                <label className="field-label" htmlFor="automl-encoder">Free-text columns ({texts.join(', ')})</label>
-                <select id="automl-encoder" className="input" value={encoder} onChange={e => setEncoder(e.target.value as any)}>
-                  <option value="tfidf">Word statistics (TF-IDF, fast)</option><option value="minilm-en">Meaning — English embeddings</option><option value="minilm-multilingual">Meaning — 50+ languages</option>
-                </select>
-              </div>
-            )}
-            {binary && (
-              <>
-                <div>
-                  <label className="field-label" htmlFor="automl-fp">Cost of a false alarm</label>
-                  <input id="automl-fp" className="input" type="number" inputMode="decimal" min={0} step="any" placeholder="Optional" value={costFp} onChange={e => setCostFp(e.target.value)} />
-                </div>
-                <div>
-                  <label className="field-label" htmlFor="automl-fn">Cost of a miss</label>
-                  <input id="automl-fn" className="input" type="number" inputMode="decimal" min={0} step="any" placeholder="Optional" value={costFn} onChange={e => setCostFn(e.target.value)} />
-                </div>
-              </>
-            )}
-            <label className="flex items-center gap-2 text-sm text-label self-end pb-2"><input type="checkbox" checked={nested} onChange={e => setNested(e.target.checked)} /> Nested cross-validation (unbiased, slower)</label>
-            <label className="flex items-center gap-2 text-sm text-label self-end pb-2"><input type="checkbox" checked={interactions} onChange={e => setInteractions(e.target.checked)} /> Add interaction features</label>
-            <div className="sm:col-span-2 lg:col-span-4">
-              <Chips id="automl-sensitive" label="Check fairness across (e.g. gender, age band)" options={others.filter(c => (dataset.columns.find(x => x.name === c)?.distinctCount ?? 99) <= 20)} value={sensitive} onChange={setSensitive} empty="No columns with few enough groups." />
-            </div>
-          </div>
-        )}
-
-        <RunBar run={run} label="Find the best model" agent="automl-run" disabled={!!issue} onRun={() => { const p = params(); setRanParams(p); run.run(p); }} />
-        {issue && run.phase === 'idle' && <p className="text-xs text-label-3">{issue}</p>}
-      </div>
-
-      {r && <AutoMLResult r={r} params={ranParams} onOpen={onOpen} />}
-    </div>
-  );
+  return {
+    cols, texts, others, task, binary, scoring, params, issue,
+    target, setTarget, features, setFeatures, budget, setBudget, metric, setMetric, name, setName, split, setSplit, splitCol, setSplitCol,
+    sensitive, setSensitive, costFp, setCostFp, costFn, setCostFn, encoder, setEncoder, nested, setNested, interactions, setInteractions,
+    calibrate, setCalibrate, holdout, setHoldout,
+  };
 }
+export type AutoMLForm = ReturnType<typeof useAutoMLForm>;
 
 /** The one-sentence summary of an AutoML result (also used by pinned results). */
 export function automlHeadline(r: any): string {
@@ -221,7 +112,7 @@ export function automlHeadline(r: any): string {
   return `${r.champion?.label} predicts ${r.target} best: ${metricLabel(key)} ${num(test[key])} on rows it never saw${base != null ? ` (a no-skill baseline scores ${num(base)})` : ''}.`;
 }
 
-function AutoMLResult({ r, params, onOpen }: { r: any; params: Record<string, unknown>; onOpen: (tab: 'explain' | 'predict' | 'registry', id: string) => void }) {
+export function AutoMLResult({ r, params, onOpen }: { r: any; params: Record<string, unknown>; onOpen: (tab: 'explain' | 'predict' | 'registry', id: string) => void }) {
   const cls = r.task === 'classification';
   const test = r.test ?? {};
   const scoring: string = r.scoring;

@@ -44,7 +44,9 @@ export default function TreeFlow({ tree, positive = 'left', dark = true, height 
     const y0 = a.y + off, y1 = p.y;
     return `M${x0},${y0 - p.h / 2} C${mx},${y0 - p.h / 2} ${mx},${y1 - p.h / 2} ${x1},${y1 - p.h / 2} L${x1},${y1 + p.h / 2} C${mx},${y1 + p.h / 2} ${mx},${y0 + p.h / 2} ${x0},${y0 + p.h / 2} Z`;
   };
-  const share = (n: TreeNode) => (n.n ? (n.pos ?? 0) / n.n : 0);
+  const share = (n: TreeNode) => (n.n && n.pos != null ? n.pos / n.n : 0);
+  const numberOutcome = tree.pos == null && tree.mean != null;
+  const fmtMean = (v?: number) => (v == null ? '—' : Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2));
   // Leaf labels, nudged apart so none overlap.
   const leaves = nodes.filter(p => p.node.leaf).sort((a, b) => a.y - b.y);
   const labelY: Record<string, number> = {};
@@ -62,7 +64,7 @@ export default function TreeFlow({ tree, positive = 'left', dark = true, height 
         <motion.g key={p.id} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.5 + 0.1 * p.depth }}>
           <rect x={p.x - 3} y={p.y - p.h / 2} width={3} height={Math.max(2, p.h)} rx={1.5} fill={share(p.node) >= 0.5 ? pink : c.gray} />
           <path d={`M${p.x + 3},${p.y} C${p.x + 14},${p.y} ${p.x + 10},${labelY[p.id]} ${p.x + 22},${labelY[p.id]}`} fill="none" stroke={c.grid} />
-          <text x={p.x + 28} y={labelY[p.id] - 1} fontSize={13} fontWeight={600} fill={share(p.node) >= 0.5 ? pink : c.label} style={{ fontFamily: SF_ROUNDED, fontVariantNumeric: 'tabular-nums' }}>{Math.round(share(p.node) * 100)} % {positive}</text>
+          <text x={p.x + 28} y={labelY[p.id] - 1} fontSize={13} fontWeight={600} fill={share(p.node) >= 0.5 ? pink : c.label} style={{ fontFamily: SF_ROUNDED, fontVariantNumeric: 'tabular-nums' }}>{numberOutcome ? `average ${fmtMean(p.node.mean)}` : `${Math.round(share(p.node) * 100)} % ${positive}`}</text>
           <text x={p.x + 28} y={labelY[p.id] + 13} fontSize={11.5} fill={c.secondary} style={{ fontVariantNumeric: 'tabular-nums' }}>{p.node.n} rows</text>
         </motion.g>
       ) : (

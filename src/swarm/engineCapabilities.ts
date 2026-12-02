@@ -215,8 +215,11 @@ const MODEL_CAPS: Capability[] = [
     ui: async (p, d, _port, signal) => {
       if (p.features?.length || p.metric) throw new UiError('Chosen features and metrics are set directly.');
       await d.navigate('ml', 'Opening Model');
-      await d.click('model-tab-automl', 'AutoML');
+      await d.click('model-tab-train', 'Train');
+      await d.click('train-mode-all', 'Compare all algorithms');
       await d.claim('area-automl', `Predicting “${p.target}”`);
+      // After a run the page shows its result; “Change settings” brings the settings back.
+      if (findTarget('automl-change')) await d.click('automl-change', 'Change settings');
       await d.select('automl-target', p.target, `Predict: ${p.target}`);
       if (p.time_budget_s) await d.select('automl-budget', String(p.time_budget_s), 'Search time');
       if (p.name) await d.type('automl-name', p.name, `Save as ${p.name}`);
