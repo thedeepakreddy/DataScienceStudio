@@ -1,8 +1,72 @@
-#  Data Science Studio
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/media/header-dark.svg">
+    <img src="docs/media/header-light.svg" alt="Data Science Studio: import, clean, explore, test, model, dashboard and report on the same data" width="100%">
+  </picture>
+</p>
 
-[![CI](https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml/badge.svg)](https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml)
+<p align="center">
+  <a href="https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml"><img src="https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
 
 > **The whole data science workflow in one place.** Query with SQL, clean, explore, test, train models, build dashboards and write the report, in order, on the same data, instead of moving between a SQL client, a Python notebook and a BI tool. Do every step yourself, or let a team of AI agents do it on your page. Every number comes from a real engine, never from an AI's imagination.
+
+
+<p align="center">
+  <img src="docs/media/tour.webp" alt="A real run through the studio: importing the churn sample, fixing its gaps, exploring it, asking what drives churn, training and comparing 12 models live, and building a dashboard" width="100%">
+</p>
+<p align="center"><sub>A real run on the churn sample, sped up. <a href="docs/media/tour.mp4">Watch the full tour (1 minute, MP4)</a>.</sub></p>
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/clean-dark.webp">
+  <img src="docs/media/clean-light.webp" alt="Clean: the live table with the cells just filled lit up in green, and the tools beside it" width="100%">
+</picture>
+      <p><b>Clean.</b> The table is the workspace: every change lights up the cells it touched.</p>
+    </td>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/explore-dark.webp">
+  <img src="docs/media/explore-light.webp" alt="Explore: what stands out, found by checking every column and pair" width="100%">
+</picture>
+      <p><b>Explore.</b> What stands out, found in the rows, each with a chart of the real data.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/statistics-dark.webp">
+  <img src="docs/media/statistics-light.webp" alt="Statistics: questions suggested from your columns" width="100%">
+</picture>
+      <p><b>Statistics.</b> Ask in plain words; every answer comes from a real test.</p>
+    </td>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/model-train-dark.webp">
+  <img src="docs/media/model-train-light.webp" alt="Model: twelve algorithms racing live, fold by fold" width="100%">
+</picture>
+      <p><b>Model.</b> Watch every algorithm's real scores arrive, fold by fold.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/dashboard-dark.webp">
+  <img src="docs/media/dashboard-light.webp" alt="Dashboard: cards you can move, resize, edit and recolour" width="100%">
+</picture>
+      <p><b>Dashboard.</b> Charts you move, resize, edit and recolour, with filters every chart follows.</p>
+    </td>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/dashboard-builder-dark.webp">
+  <img src="docs/media/dashboard-builder-light.webp" alt="Dashboard: the chart builder with a live preview" width="100%">
+</picture>
+      <p><b>Add chart.</b> Tap the fields; the studio picks the chart and shows the real result.</p>
+    </td>
+  </tr>
+</table>
 
 ---
 
@@ -214,6 +278,12 @@ The app opens on a dark front page (there is no separate loading screen or welco
 Switching steps animates: the new page slides in from the side it comes from (forward from the right, back from the left), and the highlight in the step bar slides to the new step. People who ask their system for reduced motion get a simple fade.
 
 ### 1. Import
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/import-dark.webp">
+  <img src="docs/media/import-light.webp" alt="Import: the churn sample loaded" width="100%">
+</picture>
+
 The page puts the most-used actions first: add a file, try a sample, set a goal, then other sources.
 - **Every way to bring data in, in one row of tabs at the top:** Upload a file, Large file, Web address, API, Database, BigQuery, Cloud Storage, Tableau / Power BI and In the engine. Upload shows the drop area with the **Large file** panel (with its own artwork) under it; the other tabs show their form in the same place. **What do you want to find out?** comes before the samples.
 - **Remove dataset:** a red button opposite the page title (when data is loaded) removes the dataset from this workspace with its saved versions and analyses, after you confirm (the same as *Clear Saved Work* in History).
@@ -223,6 +293,17 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Type detection** (numbers, categories, booleans, dates, ID-like columns) and **sample datasets**.
 
 ### 2. Clean
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/clean-health-dark.webp">
+  <img src="docs/media/clean-health-light.webp" alt="Clean: data health with one-tap fixes" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/clean-dark.webp">
+  <img src="docs/media/clean-light.webp" alt="Clean: the live table" width="100%">
+</picture>
+
 - **Your data, live:** the table sits at the centre of Clean. Click a column's name for its actions: sort, fill the gaps (median, average, zero or most common), tidy text, replace a value, rename, change type, create a log, square-root, standardised or 0–1 column, encode categories as 1/0 columns or numbers, or remove it. Find in the table filters the rows as you type. Rows load 100 at a time, so large tables stay quick.
 - **Every change shows in the table:** after any clean-up (from the table, the tools, Fix all or an agent), the changed cells light up green, new columns are marked *New*, and a line says what changed (for example *3 cells changed in PaymentMethod* or *1 column added*). A previewed change shows in orange before you apply it. Empty cells are marked, and each column header shows how complete it is.
 - **Data health:** a ring shows the share of filled cells, with what needs fixing: columns with empty cells, repeated rows, ID-like and single-value columns, each with its fix one tap away. **Fix all** fills the gaps (median for numbers, most common value for text) and removes repeated rows in one undoable step. It never drops columns on its own.
@@ -233,6 +314,17 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Quality rules** re-checked after every change, the **quality audit** with fixes, **Undo**, **Reset to original**, and **Workflows** to replay the steps on a new file.
 
 ### 3. Explore
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/explore-column-dark.webp">
+  <img src="docs/media/explore-column-light.webp" alt="Explore: a column up close" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/explore-relate-dark.webp">
+  <img src="docs/media/explore-relate-light.webp" alt="Explore: how columns relate" width="100%">
+</picture>
+
 - **Discover** (the first view): rows, columns, missing cells and duplicates in one strip, then:
   - **What stands out:** found by checking every column and every pair of number columns. It covers the strongest relationship, the most lopsided column, the column with the most unusual values, a value that dominates a category, and the biggest gaps. Each comes with a small chart of the real rows and *Look closer*.
   - **Every column, up close:** pick a column for its full picture:
@@ -246,6 +338,12 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **SQL editor** (Expert): read-only, in a fresh in-browser database; any result can become the working data.
 
 ### 4. Statistics
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/statistics-answer-dark.webp">
+  <img src="docs/media/statistics-answer-light.webp" alt="Statistics: what drives churn, answered by a regression" width="100%">
+</picture>
+
 - **What do you want to know?** The step opens on a home page. **Suggested for this data** offers questions built from your columns' kinds (for example *Does MonthlyCharges differ by ContractType?* or *What drives Churn?*). One tap fills in the columns, runs the real test and scrolls to the answer. **Every question** lists every test as a plain-English question, grouped into Compare, Relationships, Cause and effect, Experiments, Time until an event, Probabilities and Ideas to test.
 - **One workspace for every method:** a settings-style list of the group's methods (each with its question) sits beside the chosen one. Its settings are rows like iPhone Settings, with a big Run button. The result opens with whether the finding is clear or needs care, the answer in a sentence, then tiles, forest plots, notes and tables. On phones the methods become a row of pills. The same workspace serves Model's Forecast, Decide and Checks.
 - **Answers first.** Every Compare and Regression result opens with the answer in a few words (*Yes, a real difference.* / *No clear relationship.* / *Tenure moves Churn.*), then a chart drawn from the engine's numbers: the estimate with its confidence band against "no difference", each group's average with its 95 % range, how each category splits across the other (for two category columns), or each column's effect against "no effect". The test statistics, assumptions, per-group numbers and pairwise comparisons follow in tidy settings-style lists. Settings sit in one panel beside the question, and all the tools sit in one bar: Compare, Relationships, Causal effect, Experiments, Survival, Bayesian and hypotheses.
@@ -255,6 +353,17 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Experiments:** A/B tests, sample size and power, sequential boundaries, bandits, sample-ratio-mismatch checks; **Bayesian** A/B tests, t-tests and regression; **survival** curves and Cox/AFT models.
 
 ### 5. Model
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/model-ask-dark.webp">
+  <img src="docs/media/model-ask-light.webp" alt="Model: what to predict, with every setting" width="100%">
+</picture>
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/model-result-dark.webp">
+  <img src="docs/media/model-result-light.webp" alt="Model: the verdict and the race, on rows the model never saw" width="100%">
+</picture>
+
 - **Train in three scenes.** *Ask:* choose what to predict from your columns (each shows real facts: yes/no or categories with the commonest share, or a number range, and missing values; ID and date columns are left out), with every setting in one settings panel: search time, the metric to judge by, the columns to use, how to split and hold out rows, the model's name, and under **More options** calibration, text encoding, nested cross-validation, interactions, error costs and fairness groups. *Train:* a live stage. The race moves as each fold's real cross-validation score arrives from the engine, then each algorithm's best tuning try replaces its first. The standings show who moved up or down, and **Stop** cancels the run. Near the end, the best model's own **learning curve** (boosted trees and forests), a **probability map** on its two most important number columns (yes/no outcomes), and a **small tree that copies it**, with how often it agrees, appear. *Understand:* the verdict in plain words, the key numbers on rows it never saw, a warning when it never predicts the outcome you care about, where it is right and wrong, what it relies on, **Replay the training**, and **Every detail of this run**: all models tried, ROC and precision, lift, calibration, cut-offs, fairness, prediction ranges and leakage checks. From there you can go to Explain, Predict, Models, Monitor or Pin to Dashboard.
 - **Compare all algorithms or One algorithm:** one switch on the Train tab. *One algorithm* is the quick single-model trainer with all its options.
 - **AutoML in the engine:** every suitable family (linear, random forest, extra trees, gradient boosting, XGBoost, LightGBM, CatBoost and more) tuned with Optuna under cross-validation, a stacked ensemble, a fair baseline, corrected confidence intervals and a significance test against the runner-up, leakage and fairness checks, calibration, cost-based thresholds and conformal prediction intervals.
@@ -264,6 +373,12 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Forecast** (with backtesting and intervals, hierarchical), **decide** (optimisation, Monte Carlo, what-if scenarios), **checks** (fairness, feature selection) and **automate** (re-run past analyses as pipelines or on schedules).
 
 ### 6. Dashboard
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/dashboard-dark.webp">
+  <img src="docs/media/dashboard-light.webp" alt="Dashboard: the grid of cards" width="100%">
+</picture>
+
 - **Add chart** (like Tableau's Show Me): tap the fields you want to see and the studio picks the chart that shows them best. Choose from Bar, Line, Area, Donut, Scatter, Histogram, Box, Correlation and Table, and change every role (group by, value, along, colour by). Pick how to summarise (average, total, count, median, smallest, largest), set a title, and the live preview is the real chart on the current rows. Every card's **⋯** menu offers **Edit chart**, **Duplicate** and **Remove**. Line and area charts combine rows that share an x value and put dates in order.
 - **Filter bar** (like Power BI's): *Showing 22 of 60 rows*, a chip for every active filter (× drops it), and **+ Filter** for any column: tick values of a category, or keep a number between two values. Clicking a bar or a slice filters too, and every chart follows.
 - **Customize** opens as a sheet that fits any screen (a drawer on wide screens, from the bottom on phones). It holds:
@@ -668,7 +783,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── ENGINE_API.md, DEPLOY_ENGINE.md
 │   ├── ENTERPRISE.md         Workspaces, single sign-on, security settings, scaling
 │   ├── STUDIO_AUDIT.md       Feature audit (real / partial / fake) and phase log
-│   └── screenshots/
+│   └── media/                README header, screenshots (light and dark) and the tour recording
 ├── Dockerfile, docker-compose.yml
 └── .github/workflows/ci.yml
 ```
@@ -698,14 +813,6 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 - [`kernel_service/README.md`](kernel_service/README.md): the notebook kernels, the `studio` helper for Python and R, and how kernels are kept apart.
 - [`CASE_STUDY.md`](CASE_STUDY.md): what was hard to build.
 
-<details>
-<summary>Screenshots from an earlier version</summary>
-
-Real server-side EDA, multi-model AutoML comparison and SHAP explainability. The interface has been redesigned since; the engines are the same.
-
-![Demo](docs/screenshots/demo.gif)
-
-</details>
 
 ---
 
