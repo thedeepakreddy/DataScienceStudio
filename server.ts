@@ -28,6 +28,8 @@ import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
 import { acctOf, createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
 import { maskIp, openGeo, type GeoLookup } from './geo';
+import { appRoute, buildRobots, buildSitemap, sitemapFromPages } from './src/seo/site';
+import { sourcePages } from './src/seo/files';
 import {
   METER_FIELD, TIER_NAMES, baseTier, ownKeysAllowed, chargeOf, createUsageLedger, describeStop, effectiveLimits, hashId, meterView, readUsagePolicy, scaleLimits,
   usageKey, usedIn, type Charge, type Meter, type PersonRule, type Stop, type Subject, type Ticket, type Tier, type TierLimits, type Win,
@@ -3241,6 +3243,14 @@ function startKeepAwake() {
 
 async function start() {
   if (process.env.NODE_ENV !== 'production') {
+    // The build writes robots.txt and sitemap.xml into dist/ (scripts/seo_build.ts); while
+    // developing they're made from the source pages, so they can be checked here too.
+    app.get('/robots.txt', (_req, res) => { res.type('text/plain').send(buildRobots()); });
+    app.get('/sitemap.xml', (_req, res) => {
+      const { urls, problems } = sitemapFromPages(sourcePages(process.cwd()));
+      if (problems.length) console.warn(`[seo] pages left out of the sitemap:\n  ${problems.join('\n  ')}`);
+      res.type('application/xml').send(buildSitemap(urls));
+    });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -3258,9 +3268,14 @@ async function start() {
         else if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
       },
     }));
+    // Any other page loads the app. Only its own addresses are real pages: an unknown address
+    // answers 404 (the app still shows, with its front page), so search engines don't index it,
+    // and private screens such as /owner carry noindex.
     app.get('*', (req, res) => {
+      const route = appRoute(req.path);
       res.set('Cache-Control', 'no-cache');
-      res.sendFile(path.join(distPath, 'index.html'));
+      if (route.noindex) res.set('X-Robots-Tag', 'noindex, nofollow');
+      res.status(route.status).sendFile(path.join(distPath, 'index.html'));
     });
   }
 

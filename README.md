@@ -136,6 +136,7 @@
 - [Known limits](#known-limits)
 - [Further reading](#further-reading)
 - [License](#license)
+- [Search engines and sharing](#search-engines-and-sharing)
 
 ---
 
@@ -787,7 +788,7 @@ PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh                
 - turns keep-awake pings off (`KEEP_AWAKE=0`): Cloud Run starts in seconds, and pinging would keep an instance running all month;
 - adds the studio's address to the engine bucket's CORS rule, for direct uploads of large files. With your own domain, pass it as `CUSTOM_DOMAIN=www.example.com` so uploads work from there too, and map it with `gcloud beta run domain-mappings create --service askdeepakai-studio --domain www.example.com --region us-central1` (verify the domain first with `gcloud domains verify`).
 
-Rerun either script after a code change (`git pull` first). Details: [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md).
+Rerun either script after a code change (`git pull` first). After a studio deploy, `node scripts/check_seo.mjs <studio address>` checks what search engines see (see [Search engines and sharing](#search-engines-and-sharing)). Details: [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md).
 
 ### Sign-in and GitHub
 
@@ -840,6 +841,9 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 ├── security.ts               Rate limits and security headers
 ├── telemetry.ts, geo.ts      What the owner dashboard knows (users, places, uses, errors) and suspensions
 ├── public/privacy.html, terms.html   Privacy policy and terms (drafts)
+├── public/og-image.png       The sharing image (Open Graph, X/Twitter)
+├── scripts/seo_build.ts      After vite build: prerender the front page, check every page, write sitemap.xml and robots.txt
+├── scripts/check_seo.mjs     Check what search engines see on a running studio
 ├── src/
 │   ├── App.tsx               Steps, toolbar, workspace state, agent wiring
 │   ├── components/           Steps and panels (Clean, Statistics, Model, Deploy, …),
@@ -847,6 +851,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── engine/               Engine client, generated contract (66 analyses), dataset sync
 │   ├── github/               The GitHub connector's client (repos, files, commits)
 │   ├── report/               Report builder, layout editor, PDF/HTML/Markdown exporters
+│   ├── seo/                  Canonical address, page metadata rules, sitemap and robots.txt
 │   ├── swarm/                Agent team: catalog, planner, runtime, UI scripts,
 │   │                         interaction engine, review, recovery, human motion
 │   ├── operations/           Data operations registry (shared by UI and agents)
@@ -906,6 +911,25 @@ The studio is **proprietary**: © 2026 Gorisi Deepak Reddy, all rights reserved 
 - Third-party packages, fonts and images keep their own licenses.
 - Versions published before this change keep the license they were published under (MIT before 29 November 2026, then BUSL-1.1).
 
+
+## Search engines and sharing
+
+The public pages are the front page (`/`), the privacy policy (`/privacy.html`) and the terms (`/terms.html`). Everything else, from workspaces and dashboards to the owner dashboard and the API, stays out of search.
+
+- **One canonical address.** Every public page links to itself on `https://www.datasciencestudio.run.place` (`SITE_ORIGIN` in [`src/seo/site.ts`](src/seo/site.ts)), so the Cloud Run address and links with query strings count as the same page.
+- **Titles, descriptions and sharing previews.** Each page has its own title and description, plus Open Graph and X/Twitter tags that use a 1200 × 630 image ([`public/og-image.png`](public/og-image.png)).
+- **Structured data.** The front page describes the organisation, the website and the app in JSON-LD. It states only facts found elsewhere in the repository: the owner named in the license, the logo, and the Free plan's price. A test checks each against its source.
+- **Readable without JavaScript.** The build prerenders the front page into `index.html` from the same React component visitors see ([`scripts/seo_build.ts`](scripts/seo_build.ts)), so crawlers that don't run scripts read the real page. In a browser with JavaScript it stays hidden and the app draws the page as before, so nothing changes for visitors.
+- **`/sitemap.xml` and `/robots.txt`.** Both are written at build time from the built HTML pages. A new page in `public/` is listed as soon as it has a canonical link to its own address. A page that should stay out of search says `<meta name="robots" content="noindex">`. The build stops if a page is missing its title, description, canonical link or sharing tags. `robots.txt` lets crawlers in, keeps them out of `/api/` and points to the sitemap.
+- **Honest status codes.** Unknown addresses answer 404 (the app still loads), and `/owner` carries `X-Robots-Tag: noindex`.
+
+Check a running studio, local or deployed:
+
+```bash
+node scripts/check_seo.mjs https://www.datasciencestudio.run.place
+```
+
+It checks that `robots.txt` and the sitemap answer 200, that every sitemap address answers 200 with its own canonical link, the prerendered front page and JSON-LD, the noindex on `/owner` and the 404 for an unknown address. On the canonical host it also reports whether `http://` and the bare domain redirect to it.
 
 ## Loading and updates
 
