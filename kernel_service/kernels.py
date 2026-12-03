@@ -300,6 +300,9 @@ class KernelPool:
                     outputs.append({"output_type": "error", **error})
                 elif kind == "execute_input":
                     s.execution_count = content.get("execution_count") or s.execution_count
+            # Every failure shows in the outputs, including a timeout or a stopped kernel.
+            if error and not any(o.get("output_type") == "error" for o in outputs):
+                outputs.append({"output_type": "error", **error})
             reads, writes, kept = self._read_state(s)
             return {"status": status, "outputs": outputs, "error": error, "reads": reads, "kept": kept, "writes": writes,
                     "executionCount": s.execution_count, "ms": round((time.time() - started) * 1000, 1), "language": s.language}
