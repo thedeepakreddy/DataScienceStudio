@@ -674,7 +674,7 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
         const kind = route === 'my-arc' ? classifyGeminiError(err) : mostTellingFailure(attempt.kinds ?? []);
         store.visitorKeyResult = { ok: false, kind, detail: summarizeGeminiError(lastError), ...(route === 'my-arc' ? { arc: true } : {}) };
       }
-      console.log(`[studio AI] ${route} could not answer${order.indexOf(route) < order.length - 1 ? ' - trying the next one' : ''}.`);
+      console.log(`[studio AI] ${route} could not answer (${classifyGeminiError(err)}: ${summarizeGeminiError(lastError).slice(0, 300)})${order.indexOf(route) < order.length - 1 ? ' - trying the next one' : ''}.`);
     }
   }
   usageSettle(0);
