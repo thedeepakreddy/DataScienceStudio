@@ -82,7 +82,7 @@ function storedOutputs(outputs: JupyterOutput[] = []): JupyterOutput[] {
       continue;
     }
     if (o.output_type === 'error') { out.push({ ...o, traceback: o.traceback.slice(-40) }); continue; }
-    const size = Object.values(o.data).reduce((n, v) => n + String(v).length, 0);
+    const size = Object.values(o.data).reduce((n, v) => n + (typeof v === 'string' ? v.length : JSON.stringify(v).length), 0);
     if (size > budget) {
       out.push({ output_type: 'display_data', data: { 'text/plain': '(A large output was left out of the saved notebook. Run the cell to see it again.)' } });
       continue;
@@ -143,10 +143,14 @@ export function fromJupyterIpynb(nb: Record<string, any>): JupyterCell[] {
     const outputs: JupyterOutput[] = (Array.isArray(c.outputs) ? c.outputs : []).map((o: any) => {
       if (o.output_type === 'stream') return { output_type: 'stream', name: o.name === 'stderr' ? 'stderr' : 'stdout', text: textOf(o.text) };
       if (o.output_type === 'error') return { output_type: 'error', ename: String(o.ename ?? ''), evalue: String(o.evalue ?? ''), traceback: (o.traceback ?? []).map(String) };
-      const data = Object.fromEntries(Object.entries(o.data ?? {}).map(([k, v]) => [k, typeof v === 'string' || Array.isArray(v) ? textOf(v) : JSON.stringify(v)]));
+      // Structured outputs (the interactive table, "+json" types) stay as they are; the rest is text.
+      const data = Object.fromEntries(Object.entries(o.data ?? {}).map(([k, v]) => [k, /\+json$/.test(k) && v && typeof v === 'object' && !Array.isArray(v) ? v
+        : typeof v === 'string' || Array.isArray(v) ? textOf(v) : JSON.stringify(v)]));
+      // Only an image's display size is kept (a sharp image shows at half its pixels).
+      const meta = o.metadata && typeof o.metadata === 'object' && Object.keys(o.metadata).length ? { metadata: o.metadata } : {};
       return o.output_type === 'execute_result'
-        ? { output_type: 'execute_result', data, execution_count: o.execution_count ?? null }
-        : { output_type: 'display_data', data };
+        ? { output_type: 'execute_result', data, ...meta, execution_count: o.execution_count ?? null }
+        : { output_type: 'display_data', data, ...meta };
     });
     return {
       id, kind: 'code' as const, source, outputs, executionCount: c.execution_count ?? null,

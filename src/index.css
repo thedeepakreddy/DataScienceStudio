@@ -131,6 +131,14 @@
   --chart-7: #5856d6;
   --chart-8: #ffcc00;
   --chart-grid: rgba(0, 0, 0, 0.07);
+
+  /* Code (the notebook editor), in the manner of Xcode's default theme. */
+  --code-keyword: #ad3da4;
+  --code-string: #c41a16;
+  --code-number: #1c00cf;
+  --code-function: #326d74;
+  --code-type: #703daa;
+  --code-property: #3f6e74;
   --chart-axis: #86868b;
 
   --material: rgba(255, 255, 255, 0.72);
@@ -261,6 +269,13 @@
   --chart-7: #5e5ce6;
   --chart-8: #ffd60a;
   --chart-grid: rgba(255, 255, 255, 0.09);
+
+  --code-keyword: #ff7ab2;
+  --code-string: #ff8170;
+  --code-number: #d9c97c;
+  --code-function: #67b7a4;
+  --code-type: #dabaff;
+  --code-property: #78c2b3;
   --chart-axis: #8e8e93;
 
   --material: rgba(28, 28, 30, 0.72);
@@ -1113,3 +1128,258 @@ body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe 
 @media (max-width: 767px) { .dash-menu { opacity: .9; } }
 /* Tables keep their page buttons clear of the card's ⋯ menu. */
 .dash-panel[data-kind="table"] > .card { padding-bottom: 46px; }
+
+/* ---- The Jupyter notebook ------------------------------------------------
+   A side panel beside the cells on wide screens (sticky, scrolls on its own);
+   on phones it sits above the cells, shorter. */
+.nb-layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
+.nb-layout-side .nb-side { max-height: min(58vh, 460px); }
+@media (min-width: 1024px) {
+  .nb-layout-side { grid-template-columns: 272px minmax(0, 1fr); gap: 24px; }
+  .nb-layout-side .nb-side { position: sticky; top: 16px; max-height: calc(100dvh - 32px); }
+}
+@media (min-width: 1440px) { .nb-layout-side { grid-template-columns: 300px minmax(0, 1fr); } }
+.nb-cell { scroll-margin: 90px; }
+.nb-cell-selected { box-shadow: 0 0 0 2px color-mix(in srgb, var(--blue) 55%, transparent), 0 8px 30px rgba(0, 0, 0, 0.06) !important; }
+.nb-cell .code-editor .cm-editor { max-height: 70vh; }
+/* A thin bar that moves along the top of a running cell. */
+.nb-progress { position: absolute; inset: 0 0 auto 0; height: 2.5px; overflow: hidden; z-index: 2; }
+.nb-progress::after {
+  content: ""; position: absolute; inset: 0; width: 35%; border-radius: 2px; background: var(--blue);
+  animation: nb-progress 1.15s cubic-bezier(.4, 0, .2, 1) infinite;
+}
+@keyframes nb-progress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
+.nb-spinner {
+  width: 15px; height: 15px; border-radius: 9999px; border: 2px solid currentColor; border-right-color: transparent;
+  animation: nb-spin 0.7s linear infinite; display: inline-block;
+}
+@keyframes nb-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .nb-progress::after, .nb-spinner { animation-duration: 3s; } }
+.nb-select {
+  width: 100%; height: 38px; border-radius: 12px; background: var(--fill); padding: 0 12px; font-size: 14px; color: var(--label); outline: none;
+}
+.nb-select:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--blue) 30%, transparent); }
+.nb-table td, .nb-table th { font-family: var(--font-sans, system-ui); }
+
+@layer components {
+/* ---- The notebook as a story ---------------------------------------------
+   A thread runs down the left. Each step has a node on it: its run number, a
+   spinning ring while it runs, a red mark when it stops; the node is also the
+   run button. The thread darkens where steps have run, and flows while one runs.
+   A bead between steps opens into a capsule of what to add there. */
+.nb-flow { --rail: 40px; --gap: 14px; --node: 30px; --bead: 26px; position: relative; }
+@media (max-width: 639px) { .nb-flow { --rail: 26px; --gap: 8px; --node: 26px; } }
+.nb-flow::before {
+  content: ""; position: absolute; left: calc(var(--rail) / 2 - 1px); top: 0; bottom: 18px; width: 2px; border-radius: 2px;
+  background: linear-gradient(to bottom, transparent, var(--separator) 28px, var(--separator) calc(100% - 28px), transparent);
+}
+.nb-step { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); column-gap: var(--gap); position: relative; }
+.nb-step-rail { position: relative; display: flex; justify-content: center; }
+.nb-step-rail::before {
+  content: ""; position: absolute; left: calc(50% - 1px); width: 2px; top: 0; bottom: calc(var(--bead) * -1); border-radius: 2px;
+  background: transparent; transition: background-color .4s var(--ease-apple);
+}
+.nb-step-ok .nb-step-rail::before { background: color-mix(in srgb, var(--label) 30%, transparent); transform-origin: top; animation: nb-fill .7s var(--ease-apple) both; }
+@keyframes nb-fill { from { transform: scaleY(0); } }
+.nb-step-dragging .nb-step-body { opacity: .45; transition: opacity .15s; }
+.nb-node-dragging { transition: none !important; z-index: 30; cursor: grabbing; box-shadow: 0 0 0 4px var(--canvas), 0 12px 30px rgba(0, 0, 0, .25) !important; }
+.nb-insert.is-target .nb-insert-line { opacity: 1; height: 3px; border-radius: 3px; background: var(--blue); }
+.nb-insert.is-target .nb-insert-dot { background: var(--blue); box-shadow: 0 0 0 4px var(--canvas); width: 12px; height: 12px; }
+.nb-node:not(.nb-node-text) { touch-action: none; }
+.nb-node-text { cursor: grab; touch-action: none; }
+
+/* The story map: one sentence and a bar of steps. */
+.nb-map { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 16px; margin-bottom: 14px; border-radius: 20px; background: var(--surface); box-shadow: var(--elevation-1); }
+.nb-map-sentence { font-size: 15px; line-height: 1.45; color: var(--label-2); }
+.nb-map-bar { display: flex; gap: 3px; height: 10px; }
+.nb-map-seg { flex-basis: 0; min-width: 10px; border-radius: 9999px; background: var(--fill-strong); transition: transform .2s var(--ease-apple), background-color .3s; }
+.nb-map-seg:hover, .nb-map-seg:focus-visible { transform: scaleY(1.6); }
+.nb-map-ok { background: var(--label); }
+.nb-map-error { background: var(--red); }
+.nb-map-queued { background: color-mix(in srgb, var(--blue) 30%, transparent); }
+.nb-map-pending { background: color-mix(in srgb, var(--orange) 55%, transparent); }
+.nb-map-running { background: repeating-linear-gradient(-45deg, var(--blue) 0 6px, color-mix(in srgb, var(--blue) 55%, transparent) 6px 12px); background-size: 17px 17px; animation: nb-stripes .6s linear infinite; }
+@keyframes nb-stripes { to { background-position: 17px 0; } }
+.nb-step-error .nb-step-rail::before { background: linear-gradient(to bottom, color-mix(in srgb, var(--red) 60%, transparent), transparent); }
+.nb-step-running .nb-step-rail::before {
+  background: linear-gradient(to bottom, transparent, var(--blue) 50%, transparent) 0 0 / 100% 90px repeat-y;
+  animation: nb-thread 0.9s linear infinite;
+}
+@keyframes nb-thread { to { background-position: 0 90px; } }
+.nb-step-body { min-width: 0; }
+
+.nb-node {
+  position: sticky; top: 84px; z-index: 2; margin-top: 11px; width: var(--node); height: var(--node); border-radius: 9999px; flex: none;
+  display: grid; place-items: center; font: 600 12px/1 var(--font-sans); color: var(--label-3); background: var(--canvas);
+  box-shadow: inset 0 0 0 1.5px var(--separator-strong), 0 0 0 4px var(--canvas);
+  transition: background-color .2s var(--ease-apple), color .2s, box-shadow .2s, transform .2s var(--ease-apple);
+}
+.nb-node-face { position: relative; display: grid; place-items: center; width: 100%; height: 100%; border-radius: inherit; }
+.nb-node-label, .nb-node-hover { grid-area: 1 / 1; display: grid; place-items: center; transition: opacity .15s, transform .2s var(--ease-apple); }
+.nb-node-hover { opacity: 0; transform: scale(.5); }
+.nb-node:not(:disabled):hover, .nb-node:not(:disabled):focus-visible {
+  background: var(--blue); color: #fff; transform: scale(1.1);
+  box-shadow: 0 0 0 4px var(--canvas), 0 6px 18px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+.nb-node:not(:disabled):hover .nb-node-label, .nb-node:not(:disabled):focus-visible .nb-node-label { opacity: 0; transform: scale(.5); }
+.nb-node:not(:disabled):hover .nb-node-hover, .nb-node:not(:disabled):focus-visible .nb-node-hover { opacity: 1; transform: none; }
+.nb-node-ok { background: var(--label); color: var(--canvas); box-shadow: 0 0 0 4px var(--canvas); }
+.nb-node-check {
+  position: absolute; right: -3px; bottom: -3px; width: 14px; height: 14px; border-radius: 9999px; display: grid; place-items: center;
+  background: var(--green); color: #fff; box-shadow: 0 0 0 2px var(--canvas);
+  animation: nb-pop .45s var(--ease-apple) both;
+}
+.nb-node-error { background: var(--red); color: #fff; box-shadow: 0 0 0 4px var(--canvas), 0 0 0 7px color-mix(in srgb, var(--red) 16%, transparent); }
+.nb-node-running { background: color-mix(in srgb, var(--blue) 12%, var(--canvas)); color: var(--blue); box-shadow: 0 0 0 4px var(--canvas); }
+.nb-node-running:not(:disabled):hover { background: var(--red); box-shadow: 0 0 0 4px var(--canvas); }
+.nb-node-ring {
+  position: absolute; inset: -3px; border-radius: 9999px; pointer-events: none;
+  background: conic-gradient(from 0deg, transparent 0 55%, var(--blue));
+  -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  mask: radial-gradient(farthest-side, transparent calc(100% - 2.5px), #000 calc(100% - 2px));
+  animation: nb-spin .85s linear infinite;
+}
+.nb-node-pending { color: var(--orange); box-shadow: inset 0 0 0 1.5px var(--orange), 0 0 0 4px var(--canvas); }
+.nb-node-queued { color: var(--blue); }
+.nb-node-dots { display: inline-flex; gap: 2.5px; }
+.nb-node-dots i { width: 3.5px; height: 3.5px; border-radius: 9999px; background: currentColor; animation: nb-dot 1s ease-in-out infinite; }
+.nb-node-dots i:nth-child(2) { animation-delay: .15s; } .nb-node-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes nb-dot { 0%, 100% { opacity: .25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }
+@keyframes nb-pop { from { transform: scale(0); } 60% { transform: scale(1.25); } to { transform: scale(1); } }
+/* A text step: a small diamond on the thread, like a chapter mark. */
+.nb-node-text { position: static; width: 11px; height: 11px; margin-top: 22px; border-radius: 3px; transform: rotate(45deg);
+  background: var(--canvas); box-shadow: inset 0 0 0 1.5px var(--label-3), 0 0 0 4px var(--canvas); }
+
+/* The bead between steps, and the capsule it opens into. */
+.nb-insert { display: grid; grid-template-columns: var(--rail) minmax(0, 1fr); column-gap: var(--gap); height: var(--bead); align-items: center; position: relative; z-index: 3; }
+.nb-insert-line {
+  grid-column: 2; grid-row: 1; height: 1px; opacity: 0; transition: opacity .2s;
+  background: repeating-linear-gradient(to right, var(--separator-strong) 0 5px, transparent 5px 10px);
+}
+.nb-insert-dot {
+  grid-column: 1; grid-row: 1; justify-self: center; width: 9px; height: 9px; border-radius: 9999px; display: grid; place-items: center;
+  color: var(--label-2); background: var(--canvas); box-shadow: inset 0 0 0 1.5px var(--separator-strong), 0 0 0 3px var(--canvas);
+  transition: width .22s var(--ease-apple), height .22s var(--ease-apple), background-color .2s, color .2s, box-shadow .2s;
+}
+.nb-insert-dot svg { opacity: 0; transform: scale(.3) rotate(-90deg); transition: opacity .15s, transform .25s var(--ease-apple); }
+.nb-insert:hover .nb-insert-dot, .nb-insert.is-open .nb-insert-dot, .nb-insert-dot:focus-visible, .nb-insert-always .nb-insert-dot {
+  width: 26px; height: 26px; background: var(--raised);
+  box-shadow: 0 0 0 0.5px var(--separator-strong), 0 3px 10px rgba(0, 0, 0, 0.08), 0 0 0 4px var(--canvas);
+}
+.nb-insert:hover .nb-insert-dot svg, .nb-insert.is-open .nb-insert-dot svg, .nb-insert-dot:focus-visible svg, .nb-insert-always .nb-insert-dot svg { opacity: 1; transform: none; }
+.nb-insert:hover .nb-insert-line, .nb-insert.is-open .nb-insert-line { opacity: 1; }
+.nb-insert.is-open .nb-insert-dot { background: var(--label); color: var(--canvas); }
+.nb-insert.is-open .nb-insert-dot svg { transform: rotate(45deg); }
+.nb-insert-always { height: 44px; }
+.nb-insert-capsule {
+  position: absolute; left: calc(var(--rail) + var(--gap)); top: 50%; margin-top: -19px; display: flex; gap: 2px; padding: 4px; border-radius: 9999px;
+  background: var(--raised); box-shadow: 0 0 0 0.5px var(--separator-strong), 0 14px 40px rgba(0, 0, 0, 0.14), 0 2px 6px rgba(0, 0, 0, 0.05);
+  transform-origin: left center; white-space: nowrap;
+}
+.nb-insert-option {
+  display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 13px 0 11px; border-radius: 9999px;
+  font-size: 13px; font-weight: 500; color: var(--label); transition: background-color .15s;
+}
+.nb-insert-option:hover, .nb-insert-option:focus-visible { background: var(--fill); }
+@media (hover: none) {
+  .nb-insert-dot { width: 24px; height: 24px; background: var(--raised); box-shadow: 0 0 0 0.5px var(--separator-strong), 0 0 0 4px var(--canvas); }
+  .nb-insert-dot svg { opacity: 1; transform: none; }
+  .nb-insert { height: 34px; }
+}
+@media (max-width: 639px) { .nb-insert-option { padding: 0 9px 0 8px; gap: 4px; font-size: 12.5px; } }
+
+/* A code step: a title from its first comment, the code on a tinted band, the results on clean paper. */
+.nb-code-head { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 6px 8px 6px 16px; }
+.nb-code-title { font: 600 15px/1.3 var(--font-sans); color: var(--label); letter-spacing: -0.01em; }
+.nb-code-body { background: color-mix(in srgb, var(--fill) 45%, transparent); border-top: 0.5px solid var(--separator); }
+.nb-code-body:last-child { border-bottom-left-radius: inherit; border-bottom-right-radius: inherit; }
+.nb-code-peek {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 9px 16px; text-align: left;
+  background: color-mix(in srgb, var(--fill) 45%, transparent); border-top: 0.5px solid var(--separator);
+  font: 12.5px/1.4 var(--font-mono); color: var(--label-2); transition: background-color .15s;
+}
+.nb-code-peek:hover { background: var(--fill); color: var(--label); }
+.nb-code-out { padding: 14px 16px 16px; }
+.nb-code-out > * { animation: nb-rise .4s var(--ease-apple) both; }
+@keyframes nb-rise { from { opacity: 0; transform: translateY(6px); } }
+.nb-cell-actions { display: flex; opacity: .0; transition: opacity .15s; }
+.nb-cell:hover .nb-cell-actions, .nb-cell:focus-within .nb-cell-actions, .nb-cell-selected .nb-cell-actions { opacity: 1; }
+@media (hover: none) { .nb-cell-actions { opacity: 1; } }
+
+/* One output among several, with its own pin beside it. */
+.nb-out { display: flex; align-items: flex-start; gap: 8px; }
+.nb-pin-one {
+  flex: none; width: 30px; height: 30px; margin-top: 2px; border-radius: 9999px; display: grid; place-items: center;
+  color: var(--label-3); background: transparent; transition: background-color .15s, color .15s, opacity .15s; opacity: .55;
+}
+.nb-out:hover .nb-pin-one, .nb-pin-one:focus-visible { opacity: 1; }
+.nb-pin-one:hover { background: var(--fill); color: var(--label); }
+.nb-pin-one.is-pinned { opacity: 1; color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+@media (hover: none) { .nb-pin-one { opacity: 1; } }
+
+/* A chart: see-through, on a faint well so it sits on the page in either theme. */
+.nb-figure { background: color-mix(in srgb, var(--fill) 35%, transparent); box-shadow: inset 0 0 0 0.5px var(--separator); }
+
+/* A single value, large, labelled with what it was. */
+.nb-value {
+  display: inline-flex; flex-direction: column; gap: 6px; min-width: 168px; max-width: 100%; padding: 14px 20px 14px 18px; border-radius: 18px;
+  background: var(--well); position: relative; overflow: hidden;
+}
+.nb-value::before { content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 3px; border-radius: 0 3px 3px 0; background: var(--label); }
+.nb-value-label { font-size: 12px; color: var(--label-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb-value-label code { font: 500 12px var(--font-mono); }
+.nb-value-number { font: 600 40px/1.05 var(--font-display); letter-spacing: -0.02em; color: var(--label); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+
+/* Text steps read like an article. */
+.nb-prose { max-width: 70ch; padding: 8px 4px 6px; }
+.nb-prose > * + * { margin-top: 10px; }
+.nb-prose h1 { font: 600 34px/1.15 var(--font-display); letter-spacing: -0.02em; color: var(--label); }
+.nb-prose h2 { font: 600 26px/1.2 var(--font-display); letter-spacing: -0.015em; color: var(--label); margin-top: 18px; }
+.nb-prose h3 { font: 600 17px/1.3 var(--font-sans); color: var(--label); margin-top: 14px; }
+.nb-prose p, .nb-prose li { font-size: 16.5px; line-height: 1.65; color: var(--label-2); }
+.nb-prose ul { padding-left: 1.2em; list-style: disc; }
+.nb-prose h1:first-child, .nb-prose h2:first-child, .nb-prose h3:first-child { margin-top: 0; }
+@media (max-width: 639px) { .nb-prose h1 { font-size: 28px; } .nb-prose h2 { font-size: 22px; } .nb-prose p, .nb-prose li { font-size: 16px; } }
+.nb-prose-edit {
+  width: 100%; min-height: 88px; resize: vertical; padding: 12px 14px; border-radius: 16px; outline: none;
+  background: color-mix(in srgb, var(--fill) 60%, transparent); font: 16px/1.6 var(--font-sans); color: var(--label);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--blue) 45%, transparent);
+}
+
+/* The floating dock. */
+.nb-dock-wrap { position: sticky; bottom: max(14px, env(safe-area-inset-bottom)); z-index: 40; display: flex; justify-content: center; pointer-events: none; margin-top: 6px; }
+.nb-dock {
+  pointer-events: auto; display: flex; align-items: center; gap: 2px; padding: 5px; border-radius: 9999px; max-width: 100%;
+  background: color-mix(in srgb, var(--raised) 82%, transparent); -webkit-backdrop-filter: blur(24px) saturate(1.8); backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 0 0 0.5px var(--separator-strong), 0 16px 44px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.06);
+}
+.nb-dock-kernel { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 10px; font-size: 12.5px; white-space: nowrap; }
+.nb-dock-sep { width: 1px; height: 18px; background: var(--separator-strong); margin: 0 3px; flex: none; }
+.nb-dock-btn {
+  width: 34px; height: 34px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; flex: none;
+  color: var(--label-2); transition: background-color .15s, color .15s;
+}
+.nb-dock-btn:hover { background: var(--fill); color: var(--label); }
+.nb-dock-btn[aria-pressed="true"] { color: var(--blue); background: color-mix(in srgb, var(--blue) 12%, transparent); }
+.nb-dock-btn:disabled { opacity: .35; pointer-events: none; }
+.nb-dock-primary {
+  display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 16px 0 14px; border-radius: 9999px; flex: none;
+  font-size: 13.5px; font-weight: 600; color: var(--canvas); background: var(--label); transition: filter .15s, transform .15s var(--ease-apple);
+}
+.nb-dock-primary:hover { opacity: .9; }
+.nb-dock-primary:active { transform: scale(.97); }
+.nb-dock-stop { background: var(--red); color: #fff; }
+@media (max-width: 639px) { .nb-dock-btn { width: 32px; height: 32px; } .nb-dock-kernel { padding: 0 6px 0 8px; } .nb-dock-primary { padding: 0 12px 0 10px; } }
+.nb-pulse { animation: nb-pulse 1.2s ease-in-out infinite; }
+@keyframes nb-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) {
+  .nb-node-ring, .nb-step-running .nb-step-rail::before, .nb-pulse, .nb-node-dots i, .nb-map-running { animation-duration: 3s; }
+  .nb-step-ok .nb-step-rail::before { animation: none; }
+  .nb-code-out > *, .nb-node-check { animation: none; }
+}
+
+@media (max-width: 639px) {
+  .nb-cell:not(.nb-cell-selected) .nb-cell-actions [aria-label^="Move"] { display: none; }
+  .nb-cell-actions .btn-icon { width: 30px; height: 30px; }
+}
+}

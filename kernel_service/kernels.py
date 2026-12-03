@@ -28,6 +28,7 @@ from jupyter_client.kernelspec import KernelSpecManager
 log = logging.getLogger("kernels")
 HERE = Path(__file__).resolve().parent
 LIB = HERE / "studio_lib"
+TABLE_MIME = "application/vnd.dss.table+json"  # a data frame as the notebook's interactive table
 ANSI = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 
 
@@ -72,7 +73,19 @@ class Session:
 
     def public(self) -> dict[str, Any]:
         return {"id": self.id, "language": self.language, "status": "busy" if self.busy else "idle",
-                "executionCount": self.execution_count, "idleSeconds": round(time.time() - self.last_used)}
+                "executionCount": self.execution_count, "idleSeconds": round(time.time() - self.last_used),
+                "memoryMb": self.memory_mb()}
+
+    def memory_mb(self) -> float | None:
+        """The kernel's memory in use (resident), read from /proc; None where that isn't available."""
+        try:
+            pid = self.km.provisioner.process.pid  # the launcher execs into the kernel: same pid
+            for line in Path(f"/proc/{pid}/status").read_text().splitlines():
+                if line.startswith("VmRSS:"):
+                    return round(int(line.split()[1]) / 1024, 1)
+        except Exception:  # noqa: BLE001
+            return None
+        return None
 
 
 class KernelPool:
@@ -212,7 +225,9 @@ class KernelPool:
         even when an earlier cell's `import studio` hasn't run in this kernel."""
         if s.language != "python":
             return
-        msg_id = s.kc.execute("import studio", silent=True, store_history=False)
+        # Data frames show as the notebook's interactive table (their HTML is still there for .ipynb files).
+        msg_id = s.kc.execute("import studio\nimport studio._ide as _studio_ide\n_studio_ide.install()\ndel _studio_ide",
+                              silent=True, store_history=False)
         deadline = time.time() + 30
         while time.time() < deadline:
             try:
@@ -305,6 +320,61 @@ class KernelPool:
                     and msg["content"].get("execution_state") == "idle":
                 return
 
+    # ---- what the editor and side panels ask (never while a cell runs) ----
+    def _shell(self, s: Session, msg_id: str, seconds: float) -> dict[str, Any] | None:
+        deadline = time.time() + seconds
+        while time.time() < deadline:
+            try:
+                reply = s.kc.get_shell_msg(timeout=max(0.05, deadline - time.time()))
+            except Empty:
+                return None
+            if reply.get("parent_header", {}).get("msg_id") == msg_id:
+                return reply.get("content") or {}
+        return None
+
+    def _quiet(self, tenant: str, sid: str, ask) -> Any:
+        s = self.get(tenant, sid)
+        if not s.lock.acquire(blocking=False):
+            return None  # a cell is running: the editor simply gets no suggestions this time
+        try:
+            return ask(s)
+        finally:
+            s.lock.release()
+
+    def complete(self, tenant: str, sid: str, code: str, cursor: int) -> dict[str, Any]:
+        def ask(s: Session) -> dict[str, Any]:
+            c = self._shell(s, s.kc.complete(code, cursor), 5) or {}
+            types = {m.get("text"): m.get("type") for m in (c.get("metadata") or {}).get("_jupyter_types_experimental", [])}
+            return {"matches": [{"text": m, "type": types.get(m)} for m in (c.get("matches") or [])[:200]],
+                    "from": c.get("cursor_start", cursor), "to": c.get("cursor_end", cursor)}
+        return self._quiet(tenant, sid, ask) or {"matches": [], "from": cursor, "to": cursor, "busy": True}
+
+    def inspect(self, tenant: str, sid: str, code: str, cursor: int) -> dict[str, Any]:
+        def ask(s: Session) -> dict[str, Any]:
+            c = self._shell(s, s.kc.inspect(code, cursor, detail_level=0), 5) or {}
+            data = c.get("data") or {}
+            text = data.get("text/plain") or ""
+            return {"found": bool(c.get("found")), "text": ANSI.sub("", text)[:8000]}
+        return self._quiet(tenant, sid, ask) or {"found": False, "text": "", "busy": True}
+
+    def ide(self, tenant: str, sid: str, what: str, **kw: Any) -> dict[str, Any]:
+        """Runs a `studio._ide` question quietly in the kernel (no output, no history) and reads its answer."""
+        def ask(s: Session) -> dict[str, Any]:
+            if s.language != "python":
+                return {"ok": False, "error": "Only Python kernels show this yet.", "unsupported": True}
+            out = s.workdir / ".studio" / "ide.json"
+            out.unlink(missing_ok=True)
+            # Only plain values (text, numbers, yes/no) reach the kernel, written as Python literals.
+            args = "".join(f", {k}={v!r}" for k, v in kw.items() if v is None or isinstance(v, (str, int, float, bool)))
+            code = f"__import__('studio._ide', fromlist=['write']).write({str(out)!r}, {what!r}{args})"
+            self._shell(s, s.kc.execute(code, silent=True, store_history=False), 30)
+            s.last_used = time.time()
+            try:
+                return json.loads(out.read_text())
+            except (OSError, ValueError):
+                return {"ok": False, "error": "The kernel didn't answer."}
+        return self._quiet(tenant, sid, ask) or {"ok": False, "error": "A cell is running.", "busy": True}
+
     MAX_TEXT = 200_000
     MAX_IMAGE = 4_000_000
 
@@ -321,10 +391,21 @@ class KernelPool:
         for mime, value in (content.get("data") or {}).items():
             if mime in ("image/png", "image/jpeg") and isinstance(value, str) and len(value) <= self.MAX_IMAGE:
                 data[mime] = value
+            elif mime == TABLE_MIME and isinstance(value, dict):
+                data[mime] = value if len(json.dumps(value, default=str)) <= self.MAX_TEXT * 5 else None
+                if data[mime] is None:
+                    del data[mime]
             elif mime in ("text/plain", "text/html", "text/markdown", "application/json") and isinstance(value, (str, dict, list)):
                 text = value if isinstance(value, str) else json.dumps(value)
                 data[mime] = text[: self.MAX_TEXT]
-        out = {"output_type": kind, "data": data, "metadata": {}}
+        # A sharp (retina) image says the size to show it at: half its pixels.
+        meta = {}
+        for mime, m in (content.get("metadata") or {}).items():
+            if mime in ("image/png", "image/jpeg") and isinstance(m, dict):
+                size = {k: m[k] for k in ("width", "height") if isinstance(m.get(k), (int, float))}
+                if size:
+                    meta[mime] = size
+        out = {"output_type": kind, "data": data, "metadata": meta}
         if kind == "execute_result":
             out["execution_count"] = content.get("execution_count")
         return out

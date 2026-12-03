@@ -44,6 +44,8 @@ const TOPICS: [RegExp, string[]][] = [
   [/lineage|downstream|out of date|stale|derived|depend|refresh|up to date/, ['lineage.', 'notebook.run']],
   [/version|history|what changed|restore|roll ?back|open|workspace|another device|teammate/, ['catalog.']],
   [/pin/, ['notebook.pin']],
+  // Ready-made notebook analyses.
+  [/template|cohort|retention|rfm|recency|customer segment|ready.?made/, ['notebook.template', 'notebook.python']],
 ];
 
 const MAX_CAPS = 26;

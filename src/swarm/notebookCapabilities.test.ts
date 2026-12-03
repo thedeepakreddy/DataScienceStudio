@@ -38,9 +38,9 @@ vi.mock('../engine/client', async importOriginal => {
       lineage: async () => state.lineage.shift() ?? { order: [], tables: [], models: [], notebooks: [], outOfDate: [] },
       setHead: async (name: string, body: any) => { state.heads.push({ name, ...body }); return {}; },
       history: async () => ({ steps: [], undone: [] }),
-      get: async () => ({ seq: 1, datasets: [{ name: 'orders', head: 2, current: null, versions: [] }] }),
+      get: async () => ({ seq: 1, datasets: [{ name: 'orders', head: 2, current: { datasetId: 'ds_orders' }, versions: [] }] }),
     },
-    datasets: { get: async () => ({ columns: [{ name: 'region' }] }) },
+    datasets: { get: async () => ({ columns: [{ name: 'region' }, { name: 'variant' }, { name: 'converted' }] }) },
   };
   return { ...real, engine };
 });
@@ -150,8 +150,31 @@ describe('agents in the notebooks', () => {
     expect(state.pins[0]).toMatchObject({ datasetId: 'ds1', view: { kind: 'notebook', language: 'sql' }, result: { reads: { orders: 2 } } });
   });
 
+  it('pins just one output of a Python cell, found by its kind', async () => {
+    await CAPABILITIES['notebook.python'].run({ code: '# The answer\nprint(42)' }, port, signal);
+    const before = state.pins.length;
+    const r = await CAPABILITIES['notebook.pin'].run({ notebook: 'Agents’ work (Python)', output: 'text' }, port, signal);
+    expect(r.summary).toBe('Pinned “The answer · printout” to the dashboard.');
+    expect(state.pins[before]).toMatchObject({ view: { kind: 'notebook', language: 'python', output: 0 }, result: { outputs: [{ kind: 'text', text: '42\n' }] } });
+    await expect(CAPABILITIES['notebook.pin'].run({ notebook: 'Agents’ work (Python)', output: 'chart' }, port, signal)).rejects.toThrow(/no chart to pin/);
+  });
+
+  it('runs a template on a table: columns guessed from their names, every cell run in a kernel and kept with its output', async () => {
+    const cap = CAPABILITIES['notebook.template'];
+    expect(cap.validate!({ template: 'nope', table: 'orders' }, null)).toMatch(/Pick a template/);
+    expect(cap.validate!({ template: 'cohorts', table: 'orders', language: 'r' }, null)).toMatch(/written for python/);
+    expect(cap.validate!({ template: 'ab', table: 'orders' }, null)).toBeNull();
+    const r = await cap.run({ template: 'ab', table: 'orders' }, port, signal);
+    expect((r.data as any).fields).toEqual({ variant: 'variant', metric: 'converted' });
+    expect(state.executed.map(e => e.code).join('\n')).toContain('studio.run("exp.ab_test", "orders", variant="variant", metric="converted")');
+    const nb = [...state.notebooks.values()].find(n => n.name === 'Agents’ work (Python)')!;
+    expect(nb.notebook.cells[0].cell_type).toBe('markdown');
+    expect(nb.notebook.cells.filter((c: any) => c.cell_type === 'code').every((c: any) => c.outputs.length)).toBe(true);
+    expect(r.summary).toMatch(/^A\/B test on orders \(variant: variant, metric: converted\): Ran/);
+  });
+
   it('every notebook skill belongs to a specialist and is described for the planner', () => {
-    for (const id of ['notebook.sql', 'notebook.sql_save', 'notebook.python', 'notebook.r', 'notebook.run', 'lineage.check', 'lineage.update', 'catalog.history', 'catalog.restore', 'catalog.load', 'catalog.merge', 'notebook.pin']) {
+    for (const id of ['notebook.sql', 'notebook.sql_save', 'notebook.python', 'notebook.r', 'notebook.run', 'lineage.check', 'lineage.update', 'catalog.history', 'catalog.restore', 'catalog.load', 'catalog.merge', 'notebook.pin', 'notebook.template']) {
       expect(CAPABILITIES[id], id).toBeDefined();
       expect(CAPABILITIES[id].params.length).toBeGreaterThan(1);
     }

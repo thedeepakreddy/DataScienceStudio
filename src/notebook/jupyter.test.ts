@@ -85,4 +85,15 @@ describe('Jupyter notebook model', () => {
     expect(errorText(cell)).toBe('Traceback\n----> 1 1/0\nZeroDivisionError: division by zero');
     expect(errorText({ ...newJupyterCell('code'), status: 'timeout' })).toMatch(/time limit/);
   });
+
+  it('keeps the interactive table and a sharp image’s size through a save and a reload', () => {
+    const table = { columns: [{ name: 'a', dtype: 'int64', kind: 'number', missing: 0, distinct: 2 }], rows: [[1], [2]], index: null, indexName: null, total: 2, allRows: 2, offset: 0 };
+    const cell = { ...newJupyterCell('code', 'df'), outputs: [
+      { output_type: 'execute_result' as const, data: { 'application/vnd.dss.table+json': table as unknown as string, 'text/html': '<table></table>' }, execution_count: 1 },
+      { output_type: 'display_data' as const, data: { 'image/png': 'iVBOR' }, metadata: { 'image/png': { width: 576, height: 302 } } },
+    ] };
+    const back = fromJupyterIpynb(JSON.parse(JSON.stringify(toJupyterIpynb('python', [cell]))))[0];
+    expect((back.outputs![0] as any).data['application/vnd.dss.table+json']).toEqual(table);
+    expect((back.outputs![1] as any).metadata).toEqual({ 'image/png': { width: 576, height: 302 } });
+  });
 });

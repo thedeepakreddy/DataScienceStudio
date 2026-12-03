@@ -81,7 +81,9 @@ export function rateLimitMiddleware(limits = limitsFromEnv(), clock: () => numbe
     const s = req.session;
     const who = s?.kind === 'user' ? `u:${s.iss}|${s.sub}` : `ip:${req.ip}`;
     // Live signals (presence, typing in a shared cell) are small and frequent: their own bucket.
-    const checks: Array<[RateLimiter, string]> = req.path === '/api/live/publish' ? [[live, 'live updates']] : [[api, 'requests']];
+    // So is the notebook editor asking for completions and help as someone types.
+    const quick = req.path === '/api/live/publish' || /^\/api\/kernel\/sessions\/[^/]+\/(complete|inspect)$/.test(req.path);
+    const checks: Array<[RateLimiter, string]> = quick ? [[live, 'live updates']] : [[api, 'requests']];
     if (req.method !== 'GET' && AI_ROUTES.some(r => r.test(req.path))) checks.push([ai, 'AI requests']);
     if (req.method !== 'GET' && HEAVY_ROUTES.some(r => r.test(req.path))) checks.push([heavy, 'analyses']);
     for (const [limiter, what] of checks) {

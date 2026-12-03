@@ -18,7 +18,20 @@ export interface KernelSession {
   status: 'idle' | 'busy';
   executionCount: number;
   idleSeconds: number;
+  /** Memory the kernel is using, in MB (where the server can tell). */
+  memoryMb?: number | null;
 }
+
+export interface Completion { matches: Array<{ text: string; type?: string | null }>; from: number; to: number; busy?: boolean }
+export interface KernelVariable { name: string; kind: 'table' | 'number' | 'text' | 'boolean' | 'array' | 'collection' | 'model' | 'chart' | 'other'; type: string; shape?: number[]; memory?: number; preview?: string }
+export interface FrameColumn {
+  name: string; dtype: string; kind: 'number' | 'text' | 'date' | 'boolean'; missing: number; distinct: number | null;
+  min?: number | string | null; max?: number | string | null; mean?: number | null; median?: number | null; bins?: number[];
+  top?: Array<{ value: string; count: number }>;
+}
+/** A page of a data frame with every column's facts (also the interactive table output's payload). */
+export interface FramePage { columns: FrameColumn[]; rows: unknown[][]; index: unknown[] | null; indexName: string | null; total: number; allRows: number; offset: number }
+type Answer<T> = ({ ok: true } & T) | { ok: false; error: string; busy?: boolean; unsupported?: boolean };
 
 export interface ExecuteResult {
   status: 'ok' | 'error' | 'timeout';
@@ -62,5 +75,16 @@ export const kernels = {
     call<ExecuteResult>('POST', `sessions/${id}/execute`, { code, ...(where.notebook ? { notebook: where.notebook } : {}), ...(where.cell ? { cell: where.cell } : {}) }, true),
   interrupt: (id: string) => call<{ interrupted: string }>('POST', `sessions/${id}/interrupt`, {}),
   restart: (id: string) => call<KernelSession>('POST', `sessions/${id}/restart`, {}, true),
+  /** What could come next at the cursor, from the running kernel (empty while a cell runs). */
+  complete: (id: string, code: string, cursor: number) => call<Completion>('POST', `sessions/${id}/complete`, { code, cursor }),
+  /** The kernel's help for the name at the cursor. */
+  inspect: (id: string, code: string, cursor: number) => call<{ found: boolean; text: string; busy?: boolean }>('POST', `sessions/${id}/inspect`, { code, cursor }),
+  variables: (id: string) => call<Answer<{ variables: KernelVariable[] }>>('GET', `sessions/${id}/variables`),
+  frame: (id: string, name: string, o: { offset?: number; limit?: number; sort?: string | null; desc?: boolean; search?: string } = {}) => {
+    const q = new URLSearchParams({ name, offset: String(o.offset ?? 0), limit: String(o.limit ?? 100), desc: String(!!o.desc) });
+    if (o.sort) q.set('sort', o.sort);
+    if (o.search) q.set('search', o.search);
+    return call<Answer<FramePage>>('GET', `sessions/${id}/frame?${q}`);
+  },
   stop: (id: string) => call<{ stopped: string }>('DELETE', `sessions/${id}`),
 };
