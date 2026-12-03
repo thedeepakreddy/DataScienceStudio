@@ -790,6 +790,20 @@ PROJECT_ID=<your-project> bash scripts/deploy_studio_cloudrun.sh                
 
 Rerun either script after a code change (`git pull` first). After a studio deploy, `node scripts/check_seo.mjs <studio address>` checks what search engines see (see [Search engines and sharing](#search-engines-and-sharing)). Details: [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md).
 
+### One address for search engines (load balancer)
+
+`scripts/setup_lb_cloudrun.sh` puts a Google Cloud external Application Load Balancer in front of the studio. Every other address then reaches `https://www.<domain>/` in a single 301: `http://www`, `http://` on the domain without www, and `https://` on the domain without www. It costs about US$18 a month or more. It runs in three steps, with no downtime:
+
+```bash
+PROJECT_ID=<your-project> bash scripts/setup_lb_cloudrun.sh            # 1. set up; prints two CNAME records to add
+PROJECT_ID=<your-project> bash scripts/setup_lb_cloudrun.sh            # 2. rerun until the certificate is ACTIVE; prints the A records to switch
+PROJECT_ID=<your-project> bash scripts/setup_lb_cloudrun.sh --cleanup  # 3. after DNS points at the load balancer: removes the old domain mappings
+node scripts/check_seo.mjs https://www.<domain>
+```
+
+The certificate is issued through DNS authorization (the CNAME records) while the domain still points at Cloud Run, so the A records change only once it's ready. The script also sets `TRUSTED_PROXY_IPS` on the studio to the load balancer's address. The studio then still sees each visitor's own address for rate limits, usage limits and the owner dashboard, and a forged `X-Forwarded-For` can't fake one (`trustProxy` in `security.ts`).
+
+
 ### Sign-in and GitHub
 
 All optional; each is turned on by passing its id to `deploy_studio_cloudrun.sh` (kept on reruns), which asks for its secret at a hidden prompt and keeps it in Secret Manager. Deploy the studio once first: the script prints its address and the exact callback addresses to register. If people use your own domain, pass `PUBLIC_URL=https://www.example.com` and register that address instead.
@@ -844,6 +858,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 ├── public/og-image.png       The sharing image (Open Graph, X/Twitter)
 ├── scripts/seo_build.ts      After vite build: prerender the front page, check every page, write sitemap.xml and robots.txt
 ├── scripts/check_seo.mjs     Check what search engines see on a running studio
+├── scripts/setup_lb_cloudrun.sh  Load balancer: one 301 from every other address to https://www
 ├── src/
 │   ├── App.tsx               Steps, toolbar, workspace state, agent wiring
 │   ├── components/           Steps and panels (Clean, Statistics, Model, Deploy, …),
@@ -921,7 +936,7 @@ The public pages are the front page (`/`), the privacy policy (`/privacy.html`) 
 - **Structured data.** The front page describes the organisation, the website and the app in JSON-LD. It states only facts found elsewhere in the repository: the owner named in the license, the logo, and the Free plan's price. A test checks each against its source.
 - **Readable without JavaScript.** The build prerenders the front page into `index.html` from the same React component visitors see ([`scripts/seo_build.ts`](scripts/seo_build.ts)), so crawlers that don't run scripts read the real page. In a browser with JavaScript it stays hidden and the app draws the page as before, so nothing changes for visitors.
 - **`/sitemap.xml` and `/robots.txt`.** Both are written at build time from the built HTML pages. A new page in `public/` is listed as soon as it has a canonical link to its own address. A page that should stay out of search says `<meta name="robots" content="noindex">`. The build stops if a page is missing its title, description, canonical link or sharing tags. `robots.txt` lets crawlers in, keeps them out of `/api/` and points to the sitemap.
-- **One address.** The bare domain (`datasciencestudio.run.place`) answers with one permanent redirect (301; 308 for non-GET requests) to the same path on `https://www.datasciencestudio.run.place` (`REDIRECT_HOSTS` in `src/seo/site.ts`), because Cloud Run's domain mappings can't redirect between hosts. Plain `http://` is answered by Cloud Run itself, before the app, with a 302 to `https://`; it can't be changed to 301 without a load balancer in front. The site's HSTS header makes browsers use `https://` from the first visit on.
+- **One address.** Every other address reaches `https://www.datasciencestudio.run.place` in one permanent redirect (301), with the path and query kept. Cloud Run's domain mappings answer `http://` with a 302 and can't redirect between hosts, so a Google Cloud load balancer sits in front of the studio: `bash scripts/setup_lb_cloudrun.sh` sets it up (see Deploy). Until then, the app itself sends the domain without www to www (`REDIRECT_HOSTS` in `src/seo/site.ts`; 301, or 308 for non-GET requests).
 - **Honest status codes.** Unknown addresses answer 404 (the app still loads), and `/owner` carries `X-Robots-Tag: noindex`.
 
 Check a running studio, local or deployed:
