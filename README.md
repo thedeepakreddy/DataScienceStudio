@@ -96,7 +96,7 @@
 - [The seven steps](#the-seven-steps)
 - [Your work is saved, versioned and reproducible](#your-work-is-saved-versioned-and-reproducible)
 - [Beginner and Expert modes](#beginner-and-expert-modes)
-- [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
+- [AI: Claude, ARC and Gemini in the owner's order, your own keys, and working without AI](#ai-claude-arc-and-gemini-in-the-owners-order-your-own-keys-and-working-without-ai)
 - [Notebooks: Jupyter (Python and R) and SQL](#notebooks-jupyter-python-and-r-and-sql)
 - [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
 - [GitHub: your repositories in the studio](#github-your-repositories-in-the-studio)
@@ -198,7 +198,7 @@ Each agent has a written skill sheet (what it knows, how it decides, its quality
 
    **The engine's specialised analyses are planned without AI too.** A request that names a method — Bayesian, normally distributed, survival / how long until, Cox, ANOVA, mixed model, robust or quantile regression, GLM, bootstrap, A/B test, uplift, propensity, difference-in-differences, instrumental variables, regression discontinuity, seasonality, anomalies, change points, PCA/UMAP, market basket, correlation matrix, non-parametric tests, feature selection, sentiment and topics, personal data, masking — gets that analysis, with its columns taken from the part of the sentence that names it, then from the data's most suitable columns. A two-part request ("compare revenue across regions with a Bayesian test and check whether tenure is normally distributed") becomes two analyses. Causal methods only run on columns you name, and anything the rules can't fill is left to the AI planner instead of guessed.
 
-   **Small, focused AI requests.** ARC often routes to small free models, which answer short prompts best. So the AI planner is sent only the capabilities your words point to (plus a few every plan may need) instead of all 100, one line per specialist involved instead of their full playbooks, and the columns in one compact line — about 1,300 tokens instead of ~9,000. If a plan names a capability that wasn't sent, the studio asks once more with the full list. Every other AI request sends its facts as compact JSON (no empty fields, numbers to 4 significant digits, long lists and text shortened, a size cap).
+   **Small, focused AI requests.** ARC often routes to small free models, which answer short prompts best. So the AI planner is sent only the capabilities your words point to (plus a few every plan may need) instead of all 100, one line per specialist involved instead of their full playbooks, and the columns in one compact line — about 1,300 tokens instead of ~9,000. If a plan names a capability that wasn't sent, the studio asks once more with the full list. When Claude answers first, the planner sends the full catalog and skill sheets instead, as a cached system prompt (see [AI](#ai-claude-arc-and-gemini-in-the-owners-order-your-own-keys-and-working-without-ai)): it costs a tenth after the first plan of the hour and never needs the second call. Every other AI request sends its facts as compact JSON (no empty fields, numbers to 4 significant digits, long lists and text shortened, a size cap).
 
    Every plan, whatever produced it, is validated before it runs. The checks cover known capabilities, valid inputs, real columns, dependencies, no loops and size limits.
 2. **Approve, or just watch.** A switch in the chat and the Agents panel sets how:
@@ -227,7 +227,7 @@ Each agent has a written skill sheet (what it knows, how it decides, its quality
    - leakage → retrain without the leaky columns; a model that fails the validation gate → a tuned model; a dashboard that didn't render → a redesign;
    - a step that fails again gets **a different method** where one exists (AutoML → the quick model, and its explanation follows; a long forecast → a shorter one), never the same thing again;
    - work held up by a failure **carries on without it** when it doesn't need that step's result (a report, a dashboard, other analyses), and says what it ran without; work that does need it (explaining a model that was never trained) is reported to you instead;
-   - up to three rounds while progress is being made. With AI available (ARC, or Gemini as the backup), one AI call also checks that the results answer your request. Normal approvals apply.
+   - up to three rounds while progress is being made. With AI available (Claude, ARC or Gemini), one AI call also checks that the results answer your request. Normal approvals apply.
 7. **A truthful report.** At the end you get a summary in the chat:
    - what was done, and each task's check,
    - reviews, contradictions and incidents,
@@ -441,11 +441,19 @@ The agents work in both.
 
 ---
 
-## AI: ARC first, Gemini as backup, your own keys, and working without AI
+## AI: Claude, ARC and Gemini in the owner's order, your own keys, and working without AI
 
 Every panel where AI suggests something (Import's recommended approach, Explore's insights, the model recommendation, the dashboard's insights, the model explanation, agent analysis, AI hypotheses) is marked the same way: a living colour tile with the AI mark, each panel in its own design. When AI is unavailable and the text comes from built-in rules instead, the tile says *Summary*.
 
-**ARC is the default AI route; Gemini is the backup.** Every AI request goes to ARC first (the studio's `ARC_API_KEY`, or the visitor's own ARC key), and only falls back to Gemini when ARC can't answer.
+**The owner picks which AI answers, and in what order.** The studio has three routes: **Claude** (Anthropic's API, `ANTHROPIC_API_KEY`), **ARC** (`ARC_API_KEY`) and **Gemini** (`GEMINI_API_KEY`). In the owner dashboard's **AI** page the owner turns each one on or off and puts them in order; every AI request goes to the first route that is on and has a key, and moves to the next one when it can't answer. The default order is Claude, then ARC, then Gemini. Visitors who add their own keys still use them.
+
+- **Claude (`claudeClient.ts`).** Claude Haiku 5.5 by default (the owner can choose Sonnet 5.5 or Opus 5.5, and low, medium or high thinking). AI only writes words, plans and code here — every number comes from the engines — so the studio keeps each call small and cheap:
+  - **Rules first, then one call.** Agent commands that the built-in rules can plan never reach AI. Otherwise the planner makes **one** call. With Claude, that call carries the full catalog of 119 capabilities and every agent's skill sheet as a fixed system prompt that is **cached for an hour**, so later plans read it at a tenth of the price, and a plan never needs a second "full list" call.
+  - **Short, exact answers.** Plans and other JSON answers use Claude's structured output (a strict JSON schema), with low thinking and a tight token limit, so there is nothing to clean up and nothing to retry. The model agent's tool calls keep their own shape.
+  - **The same question is answered from memory** for 30 minutes (per person, never shared between people), for free.
+  - **Every call's cost is counted** from the usage Claude reports (new, cached and written prompt tokens, and output tokens, at Anthropic's prices) and shown in the owner dashboard.
+  - With about $6 of credit, Haiku 5.5 covers roughly 15,000 typical agent plans or AI answers (about $0.0003–0.0004 each once the catalog is cached); the AI page shows the real average from today's calls.
+- **Daily spending limits.** On the AI page the owner sets a limit in dollars for **everyone together** and for **each person** (and an own limit for anyone, from their page in **Users**). Days are UTC days. When a limit is reached, Claude stops for that person or for everyone until midnight UTC; the next route in the list answers (ARC and Gemini cost the studio nothing), and without one, features use their built-in versions and say so. Limits are checked on the studio server and kept in step with the engine's totals every minute, so several servers share them.
 
 - **Through ARC (optional, recommended):** with `ARC_API_KEY` set (and `ARC_BASE_URL` for your own ARC; without it the public ARC at `https://arc-ai.run.place/v1` is used, and a bare address gets `/v1` added), every AI call goes to [ARC](https://github.com/thedeepakreddy/ARC-AI_Runtime_and_connectivity) first (`arcClient.ts`). ARC holds the owner's provider keys — several per provider, across providers — and picks a healthy free model and key for each call, with its own fallback. The studio's requests (JSON schemas, the ML agent's tool calls) are translated to ARC's OpenAI-compatible API and back, so every feature works unchanged. JSON answers are cleaned first: free models often add a sentence, a Markdown fence or their reasoning (`<think>…</think>`) around the JSON, which would otherwise be lost. `ARC_MODEL` picks the model (default `auto`). If ARC can't answer, the studio falls back to `GEMINI_API_KEY`, then a visitor's own key, then its built-in versions; the AI notice says when ARC is the problem and why. Check a deployment with `ARC_BASE_URL=… ARC_API_KEY=… npx tsx scripts/arc-smoke.ts`.
 - **Server key:** the server uses `GEMINI_API_KEY` when it's set (after ARC, when ARC is configured).
@@ -575,6 +583,7 @@ The person who runs the studio gets their own dashboard at **`/owner`**: black, 
 - **Users.** Everyone, signed in or not: name, email, how they signed in, city and country, first and last visit, analyses, AI calls, errors, devices and risk. A person's sheet shows their devices and places, recent activity, other accounts on the same device, flags and a private note. **Suspend** (everything) or **Block AI only**, with a reason that only owners see; the person gets a polite message, and it takes effect within seconds.
 - **Errors & logs.** Errors from the engine, the studio server, the notebook kernels and people's browsers, grouped by cause (whatever the numbers or names in the message), with how often, how many people, the stack trace, the request and the version. Mark an issue New, Looking, Known or Resolved (a resolved one that happens again is new again). **Copy fix prompt for Claude** copies a ready task with the error, where it happens and the stack, and no one's name or email.
 - **Abuse & security.** Flags from simple rules: very heavy use, many accounts on one device, many free workspaces from one network, throwaway email domains and repeated rate-limit refusals. Review, suspend or dismiss each.
+- **AI.** Which AI answers — Claude, ARC and Gemini, each with an on/off switch, in the order they are tried (arrows move them) — and whether each has a key on the server. Claude's model and how hard it thinks. The daily AI spending limits, for everyone together and for each person. What AI cost today and per day for 14 days, calls and how many were answered from memory, how much of the prompt was read from Claude's cache, the average cost of a call (and how many calls a dollar buys at today's mix), and today's spending by person, by feature and by route. A person's page in **Users** shows their AI spending today and their own limit.
 - **Usage, Health, Settings.** What is used per day; whether the studio, engine, kernels and AI are working and how fast; an **announcement banner** for everyone; the owners; and a log of what owners did. **Sales** shows "Sales start with Stripe" until payments are added.
 
 **What is collected, and how.** The studio's server notes each person's account (or anonymous workspace), how they signed in, browser and system, a device cookie (`dss_device`), and a rough place: the city, country and a position rounded to about 10 km from the [DB-IP Lite](https://db-ip.com) city database, plus the network with its last part removed (`/24` or `/48`). The full IP address is never stored. It also counts what features are used (never data, file names, prompts or code), the errors people hit, and rate-limit refusals. Events go to the engine in batches every 20 s and are kept under `_owner/` in its storage, outside every workspace. Every number is a count of these events. *IP geolocation by DB-IP*, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the Docker image downloads the database when it is built.
@@ -674,7 +683,7 @@ cd mlops_service && pytest tests && ruff check .
 
 ## Run it locally
 
-**Requirements:** Node.js 18–22+, Python 3.11, and optionally an ARC key (`ARC_API_KEY`, the main AI route) and/or a Gemini API key (the backup).
+**Requirements:** Node.js 18–22+, Python 3.11, and optionally an AI key: Claude (`ANTHROPIC_API_KEY`), ARC (`ARC_API_KEY`) and/or Gemini (`GEMINI_API_KEY`).
 
 ```bash
 git clone https://github.com/thedeepakreddy/DataScienceStudio.git
@@ -685,6 +694,7 @@ npm install
 Create `.env` (optional, since visitors can also add their own key in the app):
 
 ```env
+ANTHROPIC_API_KEY=your_claude_api_key
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
@@ -782,6 +792,7 @@ For example: `GOOGLE_CLIENT_ID=… GITHUB_APP_CLIENT_ID=… GITHUB_APP_SLUG=… 
   - `ML_SERVICE_URL` = the ML service's URL
   - `ARC_API_KEY` = the studio's own ARC key, and `ARC_BASE_URL` = `https://<your ARC>/v1` if it isn't the public ARC (optional, recommended). `/api/ai/status` shows `"arc": {"configured": true}` once the server sees them.
   - `GEMINI_API_KEY` = your key (optional; a fallback when ARC is set)
+  - `ANTHROPIC_API_KEY` = your Claude API key (optional; Claude is first in the default order, and the owner dashboard's AI page sets the order, the model and the daily limits). `/api/ai/status` shows `"studioKeys": {"claude": true}` once the server sees it.
   - `NODE_ENV=production`
   - `SESSION_SECRET` = 32+ random characters (`openssl rand -hex 32`)
   - On the ML service: `ENGINE_REQUIRE_TENANT=1`
@@ -796,6 +807,8 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 
 ```text
 ├── server.ts                 Express server: app, API, AI gateway, ML proxy, jobs
+├── claudeClient.ts           Claude (Anthropic API): requests, caching, structured output, cost per call
+├── aiBudget.ts               The owner's AI routes and daily spending limits
 ├── auth.ts                   Sessions, sign-in (Google, single sign-on) and workspaces
 ├── github.ts                 Continue with GitHub and the GitHub connector (one GitHub App)
 ├── emailSignIn.ts            Email sign-in links (Resend)
@@ -840,7 +853,7 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 - **Database and API imports** are copies taken when you import; to refresh them, re-import (Model → Automate can re-import on a schedule for public sources).
 - **Tableau and Power BI imports rebuild the essentials, not a pixel copy:** formatting, maps, parameters, table calculations, level-of-detail expressions and complex DAX aren't carried over, and old `.tde` extracts and live connections can't be read. The conversion report says exactly what came across.
 - **Notebook kernels run on one server.** Kernels live in the kernel service's single instance (three at once by default, two per workspace), and stop when idle or when the service restarts; a cell can then be run again on a fresh kernel. Code in a kernel can reach the internet (to install a package, for example), but only its own workspace on the engine. Serving many people at once needs a kernel per container (see [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md)).
-- **AI features need an AI key:** ARC first (the owner's `ARC_API_KEY` or your own ARC key), with a Gemini key as the backup. Everything else works without one.
+- **AI features need an AI key:** Claude (`ANTHROPIC_API_KEY`), ARC or Gemini on the server, in the order the owner chooses, or your own ARC or Gemini key. Everything else works without one. When the owner's daily AI limit is reached, Claude waits until midnight UTC (ARC and Gemini still answer if they are on).
 
 ---
 

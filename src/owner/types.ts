@@ -28,6 +28,7 @@ export type UserDetail = {
   sharedDeviceWith: string[];
   activity: { t: number; kind: string; what?: string; ok?: boolean; ms?: number; service?: string; message?: string; city?: string; country?: string }[];
   suspended?: Suspension | null; note: string; flags: Flag[];
+  aiToday?: { usd: number; calls: number; limit?: number | null; defaultLimit?: number | null };
 };
 export type Issue = {
   id: string; service: string; level: string; message: string; count: number; users: number; names: string[]; first: number; last: number;
@@ -37,3 +38,17 @@ export type Issue = {
 export type LogRow = { t: number; kind: string; service?: string; level?: string; message?: string; what?: string; who?: string; ok?: boolean; ms?: number; action?: string; target?: string };
 export type Flag = { id: string; kind: string; level: 'high' | 'medium' | 'low'; who: string; detail: string; accts: string[] };
 export type Service = { name: string; id: string; status: 'up' | 'degraded' | 'down'; ms: number | null; version?: string | null; detail?: string };
+export type AiRoute = 'claude' | 'arc' | 'gemini';
+export type AiSettings = {
+  routes: AiRoute[]; model: string; effort: 'low' | 'medium' | 'high';
+  dailyUsd: number | null; userDailyUsd: number | null; users: Record<string, number>; at?: number; by?: string;
+};
+export type AiRow = { key: string; usd: number; calls: number };
+export type AiSpend = {
+  day: string;
+  today: { usd: number; calls: number; failed: number; in: number; out: number; cacheRead: number; cacheWrite: number; cacheShare: number };
+  users: { acct: string; who: string; usd: number; calls: number }[];
+  routes: AiRow[]; features: AiRow[];
+  series: { day: string; usd: number; calls: number }[];
+  settings: AiSettings;
+};

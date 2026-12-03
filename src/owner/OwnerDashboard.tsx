@@ -10,18 +10,19 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Activity, AlertTriangle, Ban, Bell, Bug, ChevronRight, CircleDollarSign, Copy, Gauge, Github, Globe2, HeartPulse, LayoutDashboard, LogOut,
-  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Users, X,
+  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Sparkles, Users, X,
 } from 'lucide-react';
+import { AiLimitRow } from './AiView';
 import Globe, { type GlobePoint } from './Globe';
 import { avatarUrl, getAvatar } from '../utils/avatar';
 import Pulse from './Pulse';
 import { Backdrop, Btn, C, FONT, Flag, Glass, Kpi, Panel, Pill, Segmented, levelTint } from './ui';
 import type { Flag as FlagT, Issue, LogRow, Overview, Service, UserDetail, UserRow } from './types';
 
-export type Section = 'overview' | 'users' | 'errors' | 'abuse' | 'sales' | 'usage' | 'health' | 'settings';
+export type Section = 'overview' | 'users' | 'errors' | 'abuse' | 'ai' | 'sales' | 'usage' | 'health' | 'settings';
 export const NAV: [Section, string, React.ComponentType<{ className?: string }>][] = [
   ['overview', 'Overview', LayoutDashboard], ['users', 'Users', Users], ['errors', 'Errors & logs', Bug], ['abuse', 'Abuse & security', ShieldAlert],
-  ['sales', 'Sales', CircleDollarSign], ['usage', 'Usage', Gauge], ['health', 'Health', HeartPulse], ['settings', 'Settings', Settings],
+  ['ai', 'AI', Sparkles], ['sales', 'Sales', CircleDollarSign], ['usage', 'Usage', Gauge], ['health', 'Health', HeartPulse], ['settings', 'Settings', Settings],
 ];
 
 const ago = (t: number) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
@@ -273,6 +274,7 @@ export function UserSheet({ u, onClose, onAction }: { u: UserDetail; onClose: ()
         {([['Analyses', u.counts.runs], ['AI calls', u.counts.ai], ['Errors hit', u.counts.errors], ['Rate-limited', u.counts.limited]] as const).map(([k, v]) => (
           <div key={k} className="rounded-[20px] p-3" style={{ background: 'rgba(255,255,255,0.06)' }}><p className="text-[12px]" style={{ color: C.text2 }}>{k}</p><p className="text-[22px] font-semibold tabular-nums">{v.toLocaleString()}</p></div>))}
       </div>
+      {u.aiToday && <AiLimitRow today={u.aiToday} onSet={v => onAction('ai-limit', { usd: v })} />}
       <section><h3 className="text-[15px] font-semibold mb-2">Devices</h3>
         <ul className="space-y-2">{u.devices.map((d, i) => (
           <li key={`${d.id}${i}`} className="flex items-center gap-3 rounded-2xl p-3" style={{ background: 'rgba(255,255,255,0.05)' }}>

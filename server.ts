@@ -18,6 +18,8 @@ import { GoogleGenAI, Type, FunctionCallingConfigMode } from '@google/genai';
 import { FALLBACK_GEMINI_MODELS, findFreeModels, rankGeminiModels, withFallback, type ListedModel, type ProbeOutcome } from './geminiModels';
 import { compactJson } from './promptUtils';
 import { arcConfigFromEnv, arcGenerateContent, arcSetup, arcUserUrl, describeArcFailure, describeVisitorArcFailure, isArcKey } from './arcClient';
+import { CLAUDE_MODELS, claudeGenerateContent, describeClaudeFailure, type CallHints } from './claudeClient';
+import { createAiBudget, describeBudgetStop, readAiSettings, type AiSettings, type BudgetStop } from './aiBudget';
 import { authConfigFromEnv, createGoogle, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
 import { rateLimitMiddleware, securityHeaders } from './security';
 import { createEmailSignIn } from './emailSignIn';
@@ -144,6 +146,11 @@ type AiKeyContext = {
   source?: 'studio' | 'mine';
   /** What happened when this request fell back to the visitor's key, if it did. */
   visitorKeyResult?: { ok: true } | { ok: false; kind: GeminiFailureKind; detail: string; arc?: boolean };
+  /** Who is asking (for the daily AI limits and the owner's spending view) and from which feature. */
+  acct?: string;
+  path?: string;
+  /** Set when a daily limit kept Claude out of this request. */
+  budgetStop?: BudgetStop;
 };
 const aiKeyContext = new AsyncLocalStorage<AiKeyContext>();
 // Classic keys (AIza…) and newer AI Studio keys, which can contain dots (AQ.…).
@@ -155,7 +162,7 @@ app.use('/api', (req, _res, next) => {
   const rawArc = req.get('X-Arc-Api-Key')?.trim();
   const userArc = rawArc && isArcKey(rawArc) ? rawArc : null;
   const source = req.get('X-AI-Source') === 'mine' ? 'mine' : 'studio';
-  aiKeyContext.run({ userKey, userArc, source }, () => next());
+  aiKeyContext.run({ userKey, userArc, source, acct: req.acct, path: req.path }, () => next());
 });
 
 const PLACEHOLDER_KEYS = new Set(['MY_GEMINI_API_KEY', 'DUMMY_KEY_FALLBACK']);
@@ -189,9 +196,19 @@ const ARC = arcConfigFromEnv();
 if (ARC) console.log(`[studio AI] Using ARC at ${new URL(ARC.baseUrl).host} (${ARC.model}) first; Gemini keys are the fallback.`);
 else console.log('[studio AI] ARC is off: set ARC_API_KEY (and ARC_BASE_URL for your own ARC) on this service to route AI through ARC.');
 
-/** True when this request can reach an AI model: through ARC or with either Gemini key. */
+// --- CLAUDE (optional) ---
+// With ANTHROPIC_API_KEY set, the studio can use Claude (claude-haiku-5-5 unless the owner chooses
+// another model). The owner picks the order of Claude, ARC and Gemini, and the daily spending
+// limits, in the owner dashboard (AI); see aiBudget.ts and claudeClient.ts.
+const CLAUDE_KEY = (process.env.ANTHROPIC_API_KEY || '').trim() || null;
+console.log(CLAUDE_KEY ? '[studio AI] Claude is available (ANTHROPIC_API_KEY is set).' : '[studio AI] Claude is off: set ANTHROPIC_API_KEY to use it.');
+const aiBudget = createAiBudget();
+const aiSettings = (): AiSettings => readAiSettings(telemetry.state.ai);
+
+/** True when this request can reach an AI model: through Claude, ARC or either Gemini key. */
 function aiKeyAvailable(): boolean {
-  return !!ARC || !!ownerGeminiKey() || !!visitorGeminiKey();
+  const on = aiSettings().routes;
+  return (!!CLAUDE_KEY && on.includes('claude')) || (!!ARC && on.includes('arc')) || (!!ownerGeminiKey() && on.includes('gemini')) || !!visitorGeminiKey();
 }
 
 // --- LONG-RUNNING REQUESTS AS BACKGROUND JOBS ---
@@ -311,7 +328,7 @@ function getGeminiClient(): GoogleGenAI {
 // is recorded here and exposed at /api/ai/status so the UI can say why.
 const geminiHealth: {
   lastOk: { at: number; model: string } | null;
-  lastFailure: { at: number; kind: GeminiFailureKind; models: string[]; detail: string; via?: 'arc' } | null;
+  lastFailure: { at: number; kind: GeminiFailureKind; models: string[]; detail: string; via?: 'arc' | 'claude' } | null;
 } = { lastOk: null, lastFailure: null };
 
 // Which models to ask, best first. It starts as the built-in list and is
@@ -465,34 +482,101 @@ async function runAcrossModels(client: GoogleGenAI, params: { contents: any; con
 const OWNER_KEY_REST_MS = 5 * 60 * 1000;
 let ownerKeyRestingUntil = 0;
 
+const CLAUDE_REST_MS = 5 * 60 * 1000;
+let claudeRestingUntil = 0;
+
+/** What the owner's spending view calls a feature: the hint, else the endpoint. */
+const featureOf = (hints: CallHints | undefined, path: string | undefined) =>
+  hints?.feature ?? ({ '/api/swarm/plan': 'plan', '/api/swarm/review': 'review', '/api/code-assistant': 'code', '/api/agent/run': 'agent', '/api/sql-assistant': 'sql' } as Record<string, string>)[path ?? '']
+    ?? (path ? path.replace(/^\/api\//, '').split('/')[0] : 'other');
+const hashAcct = (acct: string) => createHash('sha256').update(`dss:${acct}`).digest('hex').slice(0, 32);
+
+// Answers already given: the same question with the same facts gets the same answer from memory
+// for half an hour, at no cost (agents' tool conversations are never reused this way).
+const AI_MEMORY_MS = 30 * 60 * 1000;
+const aiMemory = new Map<string, { at: number; response: any }>();
+function memoryKey(params: { contents: any; config?: any; hints?: CallHints }): string | null {
+  if (params.hints?.fresh || params.config?.tools) return null;
+  const { contents, config } = params;
+  return createHash('sha256').update(JSON.stringify({ contents, config })).digest('hex');
+}
+
 async function generateContentWithRetry(_client: GoogleGenAI, params: {
   contents: any;
   config?: any;
+  /** Read only by the studio's router (Claude); never sent to Gemini or ARC. */
+  hints?: CallHints;
 }) {
-  // The routes this request can use, in the order the visitor chose: the studio's AI
-  // (ARC, then GEMINI_API_KEY — both saved on the server) or their own keys (their ARC
-  // key, then their Gemini key). Each side falls back to the other.
-  type Route = 'studio-arc' | 'studio-gemini' | 'my-arc' | 'my-gemini';
+  // The routes this request can use, in the order the visitor chose: the studio's AI (in the order
+  // the owner set in the owner dashboard: Claude, ARC, Gemini - each only when its key is saved on
+  // the server and the owner left it on) or their own keys (their ARC key, then their Gemini key).
+  // Each side falls back to the other.
+  type Route = 'studio-claude' | 'studio-arc' | 'studio-gemini' | 'my-arc' | 'my-gemini';
   const store = aiKeyContext.getStore();
   const owner = ownerGeminiKey();
   const myArc = visitorArcKey();
   const myGemini = visitorGoogleKey();
-  const studio: Route[] = [...(ARC ? ['studio-arc' as const] : []), ...(owner ? ['studio-gemini' as const] : [])];
+  const settings = aiSettings();
+  const studio: Route[] = settings.routes.flatMap((r): Route[] =>
+    r === 'claude' ? (CLAUDE_KEY ? ['studio-claude'] : []) : r === 'arc' ? (ARC ? ['studio-arc'] : []) : (owner ? ['studio-gemini'] : []));
   const mine: Route[] = [...(myArc ? ['my-arc' as const] : []), ...(myGemini ? ['my-gemini' as const] : [])];
   const order = store?.source === 'mine' ? [...mine, ...studio] : [...studio, ...mine];
 
   if (!order.length) {
-    geminiHealth.lastFailure = { at: Date.now(), kind: 'no_key', models: [], detail: 'No ARC or Gemini key is set.' };
+    geminiHealth.lastFailure = { at: Date.now(), kind: 'no_key', models: [], detail: 'No AI route is on (no key saved, or the owner turned the routes off).' };
     throw new Error('GEMINI_API_KEY is not set on the server.');
   }
 
+  const feature = featureOf(params.hints, store?.path);
+  const memo = memoryKey(params);
+  const remembered = memo ? aiMemory.get(memo) : undefined;
+  if (remembered && Date.now() - remembered.at < AI_MEMORY_MS) {
+    telemetry.record({ kind: 'ai', acct: store?.acct, route: 'memory', model: null, feature, ok: true, ms: 0, usd: 0 });
+    return remembered.response;
+  }
+  const remember = <T,>(response: T): T => {
+    if (memo) {
+      aiMemory.set(memo, { at: Date.now(), response });
+      if (aiMemory.size > 400) aiMemory.delete(aiMemory.keys().next().value!);
+    }
+    return response;
+  };
+  const note = (route: string, model: string | null, ok: boolean, ms: number, u?: { usd: number; input: number; output: number; cacheRead: number; cacheWrite: number }) => {
+    if (u) aiBudget.record(store?.acct, u.usd);
+    telemetry.record({ kind: 'ai', acct: store?.acct, route, model, feature, ok, ms,
+      ...(u ? { usd: Number(u.usd.toFixed(8)), tin: u.input, tout: u.output, tcr: u.cacheRead, tcw: u.cacheWrite } : {}) });
+  };
+
   let lastError: any = null;
   for (const route of order) {
+    const t0 = Date.now();
     try {
+      if (route === 'studio-claude') {
+        if (Date.now() < claudeRestingUntil) {
+          lastError ??= new Error('Claude is resting after a failure; trying the next AI route.');
+          continue;
+        }
+        // The owner's daily limits: Claude costs money, so it stops at a limit; free routes go on.
+        const stop = aiBudget.check(store?.acct, settings);
+        if (stop) {
+          if (store) store.budgetStop = stop;
+          lastError ??= new Error(describeBudgetStop(stop));
+          continue;
+        }
+        const model = CLAUDE_MODELS.includes(settings.model) ? settings.model : 'claude-haiku-5-5';
+        const response = await claudeGenerateContent(
+          { apiKey: CLAUDE_KEY!, model, effort: settings.effort, timeoutMs: GEMINI_CALL_BUDGET_MS, userId: store?.acct ? hashAcct(store.acct) : undefined },
+          params,
+        );
+        note('claude', response.model, true, Date.now() - t0, response.usage);
+        geminiHealth.lastOk = { at: Date.now(), model: `Claude: ${response.model}` };
+        return remember(response);
+      }
       if (route === 'studio-arc') {
         const response = await arcGenerateContent({ ...ARC!, timeoutMs: GEMINI_CALL_BUDGET_MS }, params);
+        note('arc', response.model ?? ARC!.model ?? null, true, Date.now() - t0);
         geminiHealth.lastOk = { at: Date.now(), model: `ARC: ${response.model ?? ARC!.model}` };
-        return response;
+        return remember(response);
       }
       if (route === 'studio-gemini') {
         if (Date.now() < ownerKeyRestingUntil) {
@@ -507,9 +591,10 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
           if (!((first as GeminiAttemptError).kinds ?? []).includes('model_unavailable') || !(await refreshGeminiModels(true, owner!))) throw first;
           result = await runAcrossModels(getGeminiClient(), params);
         }
+        note('gemini', result.model, true, Date.now() - t0);
         geminiHealth.lastOk = { at: Date.now(), model: result.model };
         ownerKeyRestingUntil = 0;
-        return result.response;
+        return remember(result.response);
       }
       if (route === 'my-arc') {
         const response = await arcGenerateContent({ ...visitorArc(myArc!), timeoutMs: GEMINI_CALL_BUDGET_MS }, params);
@@ -522,10 +607,18 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
     } catch (err: any) {
       const attempt = err as GeminiAttemptError;
       lastError = attempt?.lastError ?? err;
-      if (route === 'studio-arc') {
+      if (route === 'studio-claude') {
         const kind = classifyGeminiError(err);
+        note('claude', settings.model, false, Date.now() - t0);
+        // A key or billing problem won't fix itself in seconds: let the other routes answer for a while.
+        if (['bad_key', 'billing', 'model_unavailable'].includes(kind)) claudeRestingUntil = Date.now() + CLAUDE_REST_MS;
+        geminiHealth.lastFailure = { at: Date.now(), kind, models: [`Claude (${settings.model})`], detail: summarizeGeminiError(err), via: 'claude' };
+      } else if (route === 'studio-arc') {
+        const kind = classifyGeminiError(err);
+        note('arc', ARC!.model ?? null, false, Date.now() - t0);
         geminiHealth.lastFailure = { at: Date.now(), kind, models: [`ARC (${ARC!.model})`], detail: summarizeGeminiError(err), via: 'arc' };
       } else if (route === 'studio-gemini') {
+        note('gemini', null, false, Date.now() - t0);
         ownerKeyRestingUntil = Date.now() + OWNER_KEY_REST_MS;
         geminiHealth.lastFailure = { at: Date.now(), kind: mostTellingFailure(attempt.kinds ?? []), models: GEMINI_MODELS, detail: summarizeGeminiError(lastError) };
       } else if (store) {
@@ -537,6 +630,20 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
   }
   throw lastError ?? new Error('No AI route could answer.');
 }
+
+// Every minute, the engine's count of what Claude cost today (all servers), so the daily limits
+// hold however many copies of the studio run.
+setInterval(() => {
+  if (!CLAUDE_KEY) return;
+  void (async () => {
+    try {
+      const r = await fetch(`${await getMlServiceUrl()}/v2/owner/ai?days=1`, { headers: ownerHeaders(), signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) return;
+      const body: any = await r.json();
+      if (body?.day && body?.spentByUser) aiBudget.sync(String(body.day), body.spentByUser);
+    } catch { /* the next minute tries again; local counts hold meanwhile */ }
+  })();
+}, 60_000).unref?.();
 
 // --- REAL ML COMPUTE: PYTHON MLOPS MICROSERVICE CLIENT ---
 // Every metric shown in the ML Pipeline UI must come from a model that was
@@ -824,7 +931,7 @@ let lastAiProbeAt = 0;
 
 function currentAiStatus() {
   const { lastOk, lastFailure } = geminiHealth;
-  const configured = !!ARC || !!ownerGeminiKey();
+  const configured = !!CLAUDE_KEY || !!ARC || !!ownerGeminiKey();
   if (!configured) {
     return { state: 'unavailable' as const, reason: 'no_key' as const, message: describeGeminiFailure('no_key', []), detail: null, model: null };
   }
@@ -832,12 +939,12 @@ function currentAiStatus() {
     return {
       state: 'unavailable' as const,
       reason: lastFailure.kind,
-      message: lastFailure.via === 'arc' ? describeArcFailure(lastFailure.kind) : describeGeminiFailure(lastFailure.kind, lastFailure.models),
+      message: lastFailure.via === 'arc' ? describeArcFailure(lastFailure.kind) : lastFailure.via === 'claude' ? describeClaudeFailure(lastFailure.kind) : describeGeminiFailure(lastFailure.kind, lastFailure.models),
       detail: lastFailure.detail,
       model: null,
     };
   }
-  if (lastOk) return { state: 'ok' as const, reason: null, message: lastOk.model.startsWith('ARC') ? 'AI is responding through ARC.' : 'Gemini is responding.', detail: null, model: lastOk.model };
+  if (lastOk) return { state: 'ok' as const, reason: null, message: lastOk.model.startsWith('ARC') ? 'AI is responding through ARC.' : lastOk.model.startsWith('Claude') ? 'Claude is responding.' : 'Gemini is responding.', detail: null, model: lastOk.model };
   return { state: 'unknown' as const, reason: null, message: 'No AI request has been made yet.', detail: null, model: null };
 }
 
@@ -848,7 +955,7 @@ app.get('/api/ai/status', async (req, res) => {
     // "Check again" is a deliberate retry: it may try the app's key even while it rests.
     ownerKeyRestingUntil = 0;
     try {
-      await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK' });
+      await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK', hints: { fresh: true, feature: 'check' } });
     } catch { /* the failure is recorded in geminiHealth and reported below */ }
   }
   const visitorKeyResult = aiKeyContext.getStore()?.visitorKeyResult;
@@ -867,7 +974,10 @@ app.get('/api/ai/status', async (req, res) => {
     visitorKeyKind: visitorGeminiKey() ? (isArcKey(visitorGeminiKey()) ? 'arc' : 'gemini') : null,
     visitorKeys: { arc: !!visitorArcKey(), gemini: !!visitorGoogleKey() },
     source: aiKeyContext.getStore()?.source ?? 'studio',
-    studioKeys: { arc: !!ARC, gemini: !!ownerGeminiKey() },
+    studioKeys: { claude: !!CLAUDE_KEY, arc: !!ARC, gemini: !!ownerGeminiKey() },
+    routes: aiSettings().routes,
+    // A daily limit kept Claude out of this request (the studio says so instead of a vague failure).
+    budget: aiKeyContext.getStore()?.budgetStop ? describeBudgetStop(aiKeyContext.getStore()!.budgetStop!) : null,
     arc: arcSetup(),
   });
 });
@@ -886,7 +996,7 @@ app.post('/api/ai/refresh-models', async (req, res) => {
   await refreshGeminiModels(true, undefined, tier);
   ownerKeyRestingUntil = 0;
   try {
-    await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK' });
+    await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK', hints: { fresh: true, feature: 'check' } });
   } catch { /* recorded in geminiHealth and reported below */ }
   const status = currentAiStatus();
   res.json({
@@ -1747,23 +1857,35 @@ app.post('/api/hypothesis-lab/run-test', async (req, res) => {
 // Agent swarm: plans a request into tasks when the browser's built-in rules
 // can't. One AI call; the browser validates the plan against its catalog
 // before anything runs, and only the studio's own operations execute it.
+/** True when Claude will answer this request first (so a long, cached system prompt costs little). */
+function claudeAnswersFirst(): boolean {
+  const store = aiKeyContext.getStore();
+  const s = aiSettings();
+  return !!CLAUDE_KEY && s.routes[0] === 'claude' && store?.source !== 'mine' && Date.now() >= claudeRestingUntil && !aiBudget.check(store?.acct, s);
+}
+
 app.post('/api/swarm/plan', async (req, res) => {
-  const { request, catalog, dataset, history, skills } = req.body || {};
+  const { request, dataset, history } = req.body || {};
+  let { catalog, skills } = req.body || {};
+  // With Claude first: every capability, in a system prompt that is the same for everyone and cached
+  // for an hour (a tenth of the price to read), so one call can use anything the agents can do.
+  const full = claudeAnswersFirst() && typeof req.body?.fullCatalog === 'string';
+  if (full) { catalog = req.body.fullCatalog; skills = typeof req.body?.fullSkills === 'string' ? req.body.fullSkills : skills; }
   if (typeof request !== 'string' || !request.trim() || typeof catalog !== 'string') {
     return res.status(400).json({ error: 'A request and the capability catalog are required.' });
   }
   if (!aiKeyAvailable()) {
-    return res.status(503).json({ error: 'AI planning is unavailable (no Gemini key). Try a simpler request the built-in planner understands.', reason: 'ai_unavailable' });
+    return res.status(503).json({ error: 'AI planning is unavailable (no AI route is on). Try a simpler request the built-in planner understands.', reason: 'ai_unavailable' });
   }
   const columns = Array.isArray(dataset?.columns) ? dataset.columns.slice(0, 200) : [];
   // Kept short: small models plan best from a short, focused prompt. The browser sends only the
   // capabilities this request points to and the columns in a compact form.
   const systemInstruction = `You plan data-science work in a studio. Return JSON {reply, tasks}.
 Capabilities you may use (id [role] params):
-${catalog.slice(0, 16000)}
+${catalog.slice(0, 40000)}
 Roles:
-${typeof skills === 'string' ? skills.slice(0, 3000) : ''}
-Rules: use only these ids and exact column names; give each task its listed role; params is a JSON object string matching the params shown; dependsOn lists earlier task ids (clean before analysing, analyses before dashboards and reports); as few tasks as the request needs. If the user asks a question instead of asking for work, return no tasks and answer in reply from the facts given only (say if they don't answer it; never invent numbers). Outside data work: no tasks, say so. With tasks, reply is one sentence on what the team will do.`;
+${typeof skills === 'string' ? skills.slice(0, 4000) : ''}
+Rules: use only these ids and exact column names; give each task its listed role; params is a JSON object string matching the params shown; dependsOn lists earlier task ids (clean before analysing, analyses before dashboards and reports); as few tasks as the request needs. The studio's engines compute every number: never put a computed value in params or reply. When no capability fits, use a notebook capability and write the code (Python or SQL) that does it. Keep each why under 10 words. If the user asks a question instead of asking for work, return no tasks and answer in reply from the facts given only (say if they don't answer it; never invent numbers). Outside data work: no tasks, say so. With tasks, reply is one sentence on what the team will do.`;
   const safeHistory = (Array.isArray(history) ? history : []).slice(-4)
     .map((h: any) => `${h?.role === 'assistant' ? 'A' : 'U'}: ${String(h?.content ?? '').slice(0, 300)}`).join('\n');
   // Older browsers send the full column list and sample rows; newer ones a compact line.
@@ -1775,6 +1897,7 @@ Columns: ${columnsLine}
 ${safeHistory ? `Recent chat:\n${safeHistory}\n` : ''}Request: ${request.slice(0, 1500)}`;
   try {
     const aiResponse: any = await generateContentWithRetry(getGeminiClient(), {
+      hints: { feature: 'plan', cacheSystem: full ? '1h' : undefined },
       contents: prompt,
       config: {
         systemInstruction,
@@ -1814,7 +1937,8 @@ ${safeHistory ? `Recent chat:\n${safeHistory}\n` : ''}Request: ${request.slice(0
     return res.json({
       reply: typeof parsed.reply === 'string' ? parsed.reply : '',
       tasks,
-      usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0 },
+      catalogScope: full ? 'full' : 'short',
+      usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0, usd: aiResponse?.usage?.usd ?? 0 },
     });
   } catch (err: any) {
     console.error('[studio] /api/swarm/plan failed:', err);
@@ -2743,11 +2867,11 @@ app.all('/api/kernel/*', async (req, res) => {
 
 // The owner dashboard's data: /api/owner/<path> → the engine's /v2/owner/<path>, for owners only.
 // The key that opens the owner area is derived from ENGINE_TOKEN and never leaves this server.
-const OWNER_PATHS = /^(overview|users|users\/[^?]+|issues|log|flags|state|audit|actions)$/;
+const OWNER_PATHS = /^(overview|users|users\/[^?]+|issues|log|flags|state|audit|actions|ai)$/;
 app.get('/api/owner/whoami', (req, res) => {
   if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
   res.set('Cache-Control', 'no-store');
-  res.json({ email: req.session!.email, owners: [...OWNERS], location: !!geo });
+  res.json({ email: req.session!.email, owners: [...OWNERS], location: !!geo, aiKeys: { claude: !!CLAUDE_KEY, arc: !!ARC, gemini: !!ownerGeminiKey() } });
 });
 app.get('/api/owner/health', async (req, res) => {
   if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
@@ -2778,7 +2902,7 @@ app.get('/api/owner/health', async (req, res) => {
     ker ? { name: 'Notebook kernels', id: KERNEL_SERVICE_URL.replace(/^https?:\/\//, ''), status: ker.ok ? (ker.ms! > 3000 ? 'degraded' : 'up') : 'down', ms: ker.ms,
       version: Array.isArray(ker.body?.languages) ? ker.body.languages.join(' + ') : null, detail: ker.ok ? undefined : String(ker.body?.error ?? 'not answering').slice(0, 200) }
       : { name: 'Notebook kernels', id: 'not set', status: 'down', ms: null, detail: 'KERNEL_SERVICE_URL is not set (Python and R notebooks are off).' },
-    { name: 'AI', id: ai.model ?? (ARC ? 'ARC' : 'Gemini'), status: ai.state === 'ok' ? 'up' : ai.state === 'unknown' ? 'degraded' : 'down', ms: null, detail: ai.message },
+    { name: 'AI', id: ai.model ?? aiSettings().routes.join(' → ') ?? 'none', status: ai.state === 'ok' ? 'up' : ai.state === 'unknown' ? 'degraded' : 'down', ms: null, detail: ai.message },
     { name: 'Suspensions and banner', id: 'engine owner area', status: telemetry.stateAge < 120_000 ? 'up' : 'degraded', ms: null,
       detail: `read ${Math.round(telemetry.stateAge / 1000)} s ago · ${Object.keys(telemetry.state.suspended).length} suspended` },
   ] });

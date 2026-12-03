@@ -13,9 +13,10 @@ import {
   AbuseView, ErrorsView, HealthView, IssueSheet, NAV, OverviewView, SalesView, SettingsView, Shell, UsageView, UserSheet, UsersView, Sheet, type Section,
 } from './OwnerDashboard';
 import { Backdrop, Btn, C, FONT, Glass } from './ui';
+import { AiView } from './AiView';
 import { fixPrompt } from './fixPrompt';
 import { GOOGLE_PAUSED } from '../components/SignInOptions';
-import type { Flag, Issue, LogRow, Overview, Service, Suspension, UserDetail, UserRow } from './types';
+import type { AiRoute, AiSettings, AiSpend, Flag, Issue, LogRow, Overview, Service, Suspension, UserDetail, UserRow } from './types';
 
 const REFRESH_MS = 15_000;
 const SECTIONS = NAV.map(n => n[0]);
@@ -98,6 +99,9 @@ function Dashboard({ email }: { email: string }) {
   const [services, setServices] = useState<Service[] | null>(null);
   const [audit, setAudit] = useState<{ t: number; actor: string; action: string; target?: string; reason?: string }[]>([]);
   const [owners, setOwners] = useState<string[]>([email]);
+  const [ai, setAi] = useState<AiSpend | null>(null);
+  const [aiKeys, setAiKeys] = useState<Record<AiRoute, boolean>>({ claude: false, arc: false, gemini: false });
+  const [aiSaving, setAiSaving] = useState(false);
   const [userOpen, setUserOpen] = useState<UserDetail | null>(null);
   const [issueOpen, setIssueOpen] = useState<Issue | null>(null);
   const [pending, setPending] = useState<Pending | null>(null);
@@ -116,6 +120,8 @@ function Dashboard({ email }: { email: string }) {
         ownerApi<{ log: LogRow[] }>('log?limit=200').then(r => setLog(r.log)));
       if (section === 'abuse' || section === 'overview') jobs.push(ownerApi<NonNullable<typeof flags>>('flags').then(setFlags));
       if (section === 'health') jobs.push(ownerApi<{ services: Service[] }>('health').then(r => setServices(r.services)));
+      if (section === 'ai') jobs.push(ownerApi<AiSpend>('ai?days=14').then(setAi),
+        ownerApi<{ aiKeys?: Record<AiRoute, boolean> }>('whoami').then(r => r.aiKeys && setAiKeys(r.aiKeys)));
       if (section === 'settings') jobs.push(ownerApi<{ audit: typeof audit }>('audit?limit=100').then(r => setAudit(r.audit)),
         ownerApi<{ owners: string[] }>('whoami').then(r => setOwners(r.owners)));
       if (section !== 'errors') jobs.push(ownerApi<NonNullable<typeof issues>>('issues?days=1&status=open').then(setIssues));   // for the alert badge
@@ -145,6 +151,12 @@ function Dashboard({ email }: { email: string }) {
     await load();
   }, [load]);
 
+  const saveAi = async (settings: Partial<AiSettings>) => {
+    setAiSaving(true);
+    await act('ai', 'ai', { settings });
+    setAiSaving(false);
+  };
+
   const openUser = async (acct: string) => {
     try { setUserOpen(await ownerApi<UserDetail>(`users/${encodeURIComponent(acct)}`)); } catch (e) { setError((e as Error).message); }
   };
@@ -162,6 +174,10 @@ function Dashboard({ email }: { email: string }) {
 
   const onUserAction = async (action: string, extra?: Record<string, unknown>) => {
     if (!userOpen) return;
+    if (action === 'ai-limit') {
+      await act('ai', 'ai', { settings: { users: { [userOpen.acct]: extra?.usd ?? null } } });
+      return void openUser(userOpen.acct);
+    }
     if (action === 'suspend') return askSuspend([userOpen.acct], userOpen.name || userOpen.email || userOpen.acct, (extra?.scope as 'all' | 'ai') ?? 'all');
     await act(action, userOpen.acct, extra);
     await openUser(userOpen.acct);
@@ -191,6 +207,7 @@ function Dashboard({ email }: { email: string }) {
       {section === 'users' && (users ? <UsersView rows={users.users} total={users.total} onOpen={a => void openUser(a)} query={query} onQuery={setQuery} /> : <Loading />)}
       {section === 'errors' && (issues ? <ErrorsView issues={issues.issues} series={issueSeries} log={log} onOpen={id => setIssueOpen(issues.issues.find(i => i.id === id) ?? null)} filter={issueFilter} onFilter={setIssueFilter} /> : <Loading />)}
       {section === 'abuse' && (flags ? <AbuseView flags={flags.flags} rules={flags.rules} heaviest={flags.heaviest} suspendedCount={Object.keys(state?.suspended ?? {}).length} onAct={onFlag} /> : <Loading />)}
+      {section === 'ai' && (ai ? <AiView key={`${ai.settings.at ?? 0}`} data={ai} keys={aiKeys} saving={aiSaving} onSave={s => void saveAi(s)} /> : <Loading />)}
       {section === 'sales' && <SalesView />}
       {section === 'usage' && (overview ? <UsageView mostUsed={overview.mostUsed} series={overview.series} /> : <Loading />)}
       {section === 'health' && (services ? <HealthView services={services} /> : <Loading />)}
