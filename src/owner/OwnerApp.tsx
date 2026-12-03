@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 // The live owner dashboard at /owner. It reads the engine's owner area through the studio's

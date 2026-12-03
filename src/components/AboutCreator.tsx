@@ -1,33 +1,32 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 import React from 'react';
 import { motion } from 'motion/react';
-import { ArrowUpRight, Github, Linkedin, Mail, MapPin } from 'lucide-react';
+import { ArrowUpRight, Linkedin, Mail, MapPin } from 'lucide-react';
 import { CAPABILITIES } from '../engine/client';
 import { AGENTS } from '../swarm/agents';
 
-const gh = (repo: string) => `https://github.com/thedeepakreddy/${repo}`;
-
-const SYSTEMS: { name: string; full?: string; text: string; repo: string; live?: string; tag?: string }[] = [
-  { name: 'Echo', full: 'Executive Computer Heuristic Operator', tag: 'Flagship', repo: gh('E.C.H.O-Mac'),
+const SYSTEMS: { name: string; full?: string; text: string; live?: string; tag?: string }[] = [
+  { name: 'Echo', full: 'Executive Computer Heuristic Operator', tag: 'Flagship',
     text: 'A local-first autonomous agent runtime for macOS: it sees the screen, acts, talks, verifies each step, recovers and replays. Switches between Claude, Gemini and local Ollama brains. Ecosystem: Echo Phone, Echo Online (Chrome + MCP) and DLLM, a Qwen2.5-VL local brain fine-tuned with GRPO on verified trajectories.' },
-  { name: 'SYNTRA', full: 'Synchronized Intelligence for Autonomous Software Engineering', repo: gh('SYNTRA'),
+  { name: 'SYNTRA', full: 'Synchronized Intelligence for Autonomous Software Engineering',
     text: 'Governed multi-agent software engineering: PostgreSQL as the source of truth, hashed handoffs, no agent verifies its own output, and a human delivery gate.' },
-  { name: 'Pluto → Mini-Live', repo: gh('Pluto-LLM'),
+  { name: 'Pluto → Mini-Live',
     text: 'A language model built from scratch in PyTorch, from a 6M-parameter TinyStories model to a 30M speech-and-text model, with a 400M model in preparation.' },
-  { name: 'CosmOS', repo: gh('CosmOS'), live: 'https://cosmos-website-8vir.onrender.com',
+  { name: 'CosmOS', live: 'https://cosmos-website-8vir.onrender.com',
     text: 'An operating layer for AI work: ToolOS, AgentOS, ResearchOS and EvalOS today; MemoryOS and ModelOS planned.' },
-  { name: 'Aira.AI', repo: gh('Aira.AI'), text: 'A full-stack AI workspace for web, macOS and Windows.' },
-  { name: 'ATLAS', tag: 'Research', repo: gh('ATLAS-spatial-intelligence'), text: 'Spatial-intelligence research; the architecture is proposed and still being validated.' },
+  { name: 'Aira.AI', text: 'A full-stack AI workspace for web, macOS and Windows.' },
+  { name: 'ATLAS', tag: 'Research', text: 'Spatial-intelligence research; the architecture is proposed and still being validated.' },
 ];
 
-const PRODUCTS: { name: string; text: string; href: string }[] = [
+const PRODUCTS: { name: string; text: string; href?: string }[] = [
   { name: 'Talktual', text: 'Real-time P2P voice translation', href: 'https://talktual.onrender.com/' },
   { name: 'Tata Dransfer', text: 'Encrypted P2P files, calls and chat', href: 'https://tata-dransfer-by-askdeepakai-1.onrender.com/' },
-  { name: 'Gita.AI', text: 'Retrieval over all 701 verses, donated to ISKCON', href: gh('Gita.AI') },
+  { name: 'Gita.AI', text: 'Retrieval over all 701 verses, donated to ISKCON' },
   { name: 'HelpIn', text: 'Hyperlocal mutual help in Budapest', href: 'https://helpin-ybt3.onrender.com/welcome' },
   { name: 'Risk Intelligence Analyst', text: 'Automated risk analysis', href: 'https://automated-risk-intelligence-analyst-main.onrender.com' },
   { name: 'Market Intelligence Analyst', text: 'Automated market analysis', href: 'https://market-intelligence-frontend.onrender.com/' },
@@ -47,7 +46,6 @@ const ROLES = ['AI Software Engineer', 'Agentic AI Engineer', 'Applied AI Engine
 const LINKS = [
   { href: 'mailto:thedeepakreddy1@gmail.com', label: 'Email', sub: 'thedeepakreddy1@gmail.com', icon: Mail },
   { href: 'https://www.linkedin.com/in/deepak-reddy-038582223/', label: 'LinkedIn', sub: 'Deepak Reddy', icon: Linkedin },
-  { href: 'https://github.com/thedeepakreddy?tab=repositories', label: 'GitHub', sub: 'thedeepakreddy', icon: Github },
 ];
 
 const Section = ({ id, title, children, aside }: { id: string; title: string; children: React.ReactNode; aside?: React.ReactNode }) => (
@@ -110,9 +108,11 @@ export default function AboutCreator({ onClose }: { onClose: () => void }) {
 
           <Section id="about-systems" title="Systems">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              {SYSTEMS.map(s => (
-                <a key={s.name} href={s.live ?? s.repo} target="_blank" rel="noopener noreferrer"
-                  className={`group rounded-2xl p-4 transition-colors ${s.tag === 'Flagship' ? 'sm:col-span-2 bg-blue/8 hover:bg-blue/12' : 'bg-well hover:bg-fill'}`}>
+              {SYSTEMS.map(s => {
+                const Card = s.live ? 'a' : 'div';
+                return (
+                <Card key={s.name} {...(s.live ? { href: s.live, target: '_blank', rel: 'noopener noreferrer' } : {})}
+                  className={`group rounded-2xl p-4 transition-colors ${s.tag === 'Flagship' ? 'sm:col-span-2 bg-blue/8' : 'bg-well'} ${s.live ? (s.tag === 'Flagship' ? 'hover:bg-blue/12' : 'hover:bg-fill') : ''}`}>
                   <div className="flex items-start justify-between gap-2">
                     <div className="min-w-0">
                       <p className="text-sm font-semibold text-label flex flex-wrap items-center gap-2">
@@ -121,32 +121,36 @@ export default function AboutCreator({ onClose }: { onClose: () => void }) {
                       </p>
                       {s.full && <p className="text-[11px] text-label-3">{s.full}</p>}
                     </div>
-                    <ArrowUpRight className="w-4 h-4 text-label-3 group-hover:text-blue shrink-0" />
+                    {s.live && <ArrowUpRight className="w-4 h-4 text-label-3 group-hover:text-blue shrink-0" />}
                   </div>
                   <p className="mt-1.5 text-xs text-label-2 leading-relaxed">{s.text}</p>
-                </a>
-              ))}
+                </Card>
+                );
+              })}
             </div>
           </Section>
 
           <Section id="about-studio" title="This studio" aside={<span className="text-xs text-label-3">{engineCount} engine analyses · {agentCount} agents</span>}>
             <p className="text-sm text-label-2 leading-relaxed">
               The same principle applied to data science: a Python engine computes every number (scikit-learn, XGBoost, statsmodels and more),
-              agents work through the studio in plain view with every change undoable, and Gemini only writes the narration.
+              agents work through the studio in plain view with every change undoable, and Claude writes the words, plans and code, never the numbers.
             </p>
           </Section>
 
           <Section id="about-products" title="More products">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              {PRODUCTS.map(p => (
-                <a key={p.name} href={p.href} target="_blank" rel="noopener noreferrer" className="group flex items-center justify-between gap-3 rounded-xl px-3 py-2 hover:bg-fill">
+              {PRODUCTS.map(p => {
+                const Row = p.href ? 'a' : 'div';
+                return (
+                <Row key={p.name} {...(p.href ? { href: p.href, target: '_blank', rel: 'noopener noreferrer' } : {})} className={`group flex items-center justify-between gap-3 rounded-xl px-3 py-2 ${p.href ? 'hover:bg-fill' : ''}`}>
                   <span className="min-w-0">
                     <span className="block text-sm font-medium text-label">{p.name}</span>
                     <span className="block text-xs text-label-3 truncate">{p.text}</span>
                   </span>
-                  <ArrowUpRight className="w-3.5 h-3.5 text-label-3 group-hover:text-blue shrink-0" />
-                </a>
-              ))}
+                  {p.href && <ArrowUpRight className="w-3.5 h-3.5 text-label-3 group-hover:text-blue shrink-0" />}
+                </Row>
+                );
+              })}
             </div>
           </Section>
 

@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 // How it did on rows it never saw, in Apple's style: a 2 × 2 grid (what really happened ×

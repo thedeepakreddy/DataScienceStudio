@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -28,7 +29,6 @@ import type { OrbState } from 'thinking-orbs';
 // from the code (agents, steps, engine analyses); nothing is made up.
 // "Try for free" signs people in first, then opens the studio; signed in, it reads "Open Studio".
 
-const REPO = 'https://github.com/thedeepakreddy/DataScienceStudio';
 const ENGINE_COUNT = Object.keys(ENGINE_CAPABILITIES).length;
 const AGENT_COUNT = Object.keys(AGENTS).length;
 const WORDS = ['clean', 'test', 'model', 'forecast', 'explain', 'report'];
@@ -448,10 +448,9 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
           </button>
           <nav className="hidden lg:flex items-center gap-6 xl:gap-8 text-[15.5px]" aria-label="Sections">
             {navItems.map(([label, id]) => <button key={id} type="button" className="lp-nav" onClick={() => goTo(id)}>{label}</button>)}
-            <a className="lp-nav" href={REPO} target="_blank" rel="noreferrer">GitHub</a>
           </nav>
           <div className="ml-auto flex items-center gap-2.5">
-            <a href={REPO} target="_blank" rel="noreferrer" className="hidden md:inline-flex lg:hidden min-[90rem]:inline-flex h-11 items-center px-5 rounded-full text-[15.5px] lp-dark-btn">View source</a>
+            <button type="button" onClick={() => goTo('lp-plans')} className="hidden md:inline-flex lg:hidden min-[90rem]:inline-flex h-11 items-center px-5 rounded-full text-[15.5px] lp-dark-btn">See plans</button>
             <div className="relative flex items-stretch h-11 rounded-full bg-white text-black text-[15.5px]">
               <button type="button" onClick={start} className="px-5 rounded-l-full hover:bg-black/5 transition-colors" data-landing-start>{cta}</button>
               <span className="w-px my-0 bg-black/15" aria-hidden="true" />
@@ -459,7 +458,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               {menu && (
                 <div className="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl p-1.5 text-[14.5px] shadow-2xl" style={{ background: '#181818', color: C.text, border: `1px solid ${C.line}` }} role="menu">
                   <button type="button" role="menuitem" onClick={start} className="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5">Open the studio<span className="block text-[12.5px]" style={{ color: C.mute }}>Import a file or try a sample</span></button>
-                  <a role="menuitem" href={REPO} target="_blank" rel="noreferrer" className="block px-3.5 py-2.5 rounded-xl hover:bg-white/5">Run it yourself<span className="block text-[12.5px]" style={{ color: C.mute }}>Source code, Docker and deploy guide</span></a>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); goTo('lp-plans'); }} className="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5">Plans<span className="block text-[12.5px]" style={{ color: C.mute }}>Free, Pro and Team</span></button>
                 </div>
               )}
             </div>
@@ -562,9 +561,6 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
       </section>
 
       <Plans cta={cta} onStart={start} reserved={reserved} busy={planBusy} note={planNote} onReserve={reserve} onCancel={() => void sendReservation(null)} />
-      <p className="relative z-10 mt-6 text-center text-[15px]" style={{ color: C.mute }}>
-        Rather run it yourself? <a href={REPO} target="_blank" rel="noreferrer" className="lp-link underline-offset-4 hover:underline">The source is on GitHub</a>.
-      </p>
 
       <FinalCta cta={cta} onStart={start} onPlans={() => goTo('lp-plans')} />
 
@@ -591,20 +587,19 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               <ul className="mt-4 space-y-3">{(['orchestrator', 'data_engineer', 'statistician', 'ml_engineer', 'dashboard_designer', 'verifier'] as const).map(r => <li key={r}><span className="lp-foot">{AGENTS[r].name}</span></li>)}</ul>
             </div>
             <div>
-              <p>Engine</p>
+              <p>Explore</p>
               <ul className="mt-4 space-y-3">
-                <li><a className="lp-foot" href={`${REPO}/blob/main/docs/ENGINE_CAPABILITIES.md`} target="_blank" rel="noreferrer">Analyses</a></li>
-                <li><a className="lp-foot" href={`${REPO}#readme`} target="_blank" rel="noreferrer">API</a></li>
-                <li><a className="lp-foot" href={`${REPO}#deploy`} target="_blank" rel="noreferrer">Deploy</a></li>
+                <li><button type="button" className="lp-foot" onClick={() => goTo('lp-problems')}>Why</button></li>
+                <li><button type="button" className="lp-foot" onClick={() => goTo('lp-standout')}>Features</button></li>
+                <li><button type="button" className="lp-foot" onClick={() => goTo('lp-claude')}>Claude</button></li>
               </ul>
             </div>
             <div>
-              <p>Project</p>
+              <p>Company</p>
               <ul className="mt-4 space-y-3">
                 <li><button type="button" className="lp-foot" onClick={() => goTo('lp-plans')}>Pricing</button></li>
-                <li><a className="lp-foot" href={REPO} target="_blank" rel="noreferrer">GitHub</a></li>
-                <li><a className="lp-foot" href={`${REPO}#readme`} target="_blank" rel="noreferrer">README</a></li>
-                <li><a className="lp-foot" href="https://github.com/thedeepakreddy" target="_blank" rel="noreferrer">Deepak Reddy</a></li>
+                <li><a className="lp-foot" href="/privacy.html">Privacy</a></li>
+                <li><a className="lp-foot" href="/terms.html">Terms</a></li>
               </ul>
             </div>
           </div>

@@ -275,7 +275,7 @@ The page is short and built to sell: what the studio is, the problems it solves,
 - **Seven steps, in order:** the steps as cards; on wide screens they scroll sideways while the section is pinned.
 - **The numbers:** analyses, agents and steps, coming down from huge as they arrive.
 - **Plans:** **Free** ($0, forever), **Pro** ($19 a month) and **Team** ($49 a month per person). Pro and Team are marked **Coming soon**: people **reserve** them, free, with no card and nothing to pay. Reserving needs a sign-in: signed-out people sign in first and come back to the plans with the reservation done. A reserved plan shows **Pro reserved** with **Cancel**; one reservation per person, the latest choice wins. The owner sees them under **Sales** in the owner dashboard. The Pro card has a slow champagne sheen and the Statistician's cursor points to **Reserve Pro**. The feature lists of the paid plans are a draft until payments arrive.
-- **Last call and footer:** "Your data deserves a whole team." with **Try for free**, a giant wordmark that rises letter by letter, and links to the steps, agents, engine, pricing, GitHub and README.
+- **Last call and footer:** "Your data deserves a whole team." with **Try for free**, a giant wordmark that rises letter by letter, and links to the steps, agents, sections, pricing, privacy and terms. The studio shows no links to its source code.
 - **The field follows the page** (three.js on the GPU, up to 65,000 particles with springs, curl-noise flow and bloom): a scatter for the problems, a ring of agent clusters for the team, seven bars for the steps and a wide globe for the plans. Scrolling throws it with inertia, the pointer leaves a vortex wake, a click sends a shockwave, and holding opens a black hole that explodes when you let go. Devices without a real GPU get a lighter version.
 - **Scroll motion** (GSAP and ScrollTrigger): the headline's letters fly apart as you leave the hero, panels tip up from the floor and tilt towards the pointer with particles running around their borders, headings lean with scroll speed, the struck-through problems, tiles rising into place and the big numbers. three.js and GSAP load only for this page. With reduced motion, the field is still and everything shows its finished state.
 
@@ -866,10 +866,9 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 
 ## License
 
-The studio is **source available** under the [Business Source License 1.1](LICENSE) (BUSL-1.1), © 2026 Gorisi Deepak Reddy.
+The studio is **proprietary**: © 2026 Gorisi Deepak Reddy, all rights reserved ([LICENSE](LICENSE)). You may not use, host, copy, modify or distribute it, or any part of it, without written permission. For a license, ask at thedeepakreddy1@gmail.com.
 
-- **You may** read, copy, modify and redistribute the code, use it for learning, testing and development, and use it in production, including hosting it for your own organisation.
-- **You may not** offer it (or a modified version, or a product whose main value is its functionality) to others as a hosted, managed or embedded service without a commercial license. Ask at thedeepakreddy1@gmail.com.
-- **It becomes open source:** each version switches to the GNU Affero General Public License v3.0 four years after it is published.
-- Versions published before 29 November 2026 were released under the MIT License and stay under it.
+- **The engine keeps its own license.** `mlops_service/` (the Data Science Engine) stays under the [Business Source License 1.1](mlops_service/LICENSE), as in its own repository.
+- Third-party packages, fonts and images keep their own licenses.
+- Versions published before this change keep the license they were published under (MIT before 29 November 2026, then BUSL-1.1).
 
