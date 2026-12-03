@@ -65,3 +65,14 @@ describe('step titles and value labels', () => {
     expect(lastExpression('print(1)')).toBeNull();
   });
 });
+
+describe('withError', () => {
+  it('always gives a failed run an error card', async () => {
+    const { withError } = await import('./outputs');
+    expect(withError([], 'timeout', { ename: 'Timeout', evalue: 'ran longer than 3 s', traceback: [] })).toEqual([{ output_type: 'error', ename: 'Timeout', evalue: 'ran longer than 3 s', traceback: [] }]);
+    expect(withError(undefined, 'error', null)[0]).toMatchObject({ output_type: 'error', ename: 'Error' });
+    const shown = [{ output_type: 'error', ename: 'ValueError', evalue: '', traceback: [] }];
+    expect(withError(shown, 'error', null)).toBe(shown);
+    expect(withError([{ output_type: 'stream' }], 'ok', null)).toHaveLength(1);
+  });
+});

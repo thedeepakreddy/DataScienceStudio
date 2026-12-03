@@ -247,3 +247,16 @@ export function chartCode(frame: string, x: ChartColumn, y?: ChartColumn | null)
   if (num.kind === 'number') return draw(`${frame}.groupby(${q(cat.name)})[${q(num.name)}].mean().sort_values().tail(20).plot.barh()`, `Average ${num.name} by ${cat.name}`);
   return `import pandas as pd\n${draw(`pd.crosstab(${frame}[${q(x.name)}], ${frame}[${q(y.name)}]).head(20).plot.barh(stacked=True)`, `${x.name} by ${y.name}`)}`;
 }
+
+/**
+ * The outputs to show for a run: a run that failed always carries its error card, even when the
+ * kernel reported the error only beside the outputs (a timeout, a kernel that stopped) or not at all.
+ */
+export function withError<T extends { output_type: string }>(
+  outputs: T[] | null | undefined, status: string, error: { ename: string; evalue: string; traceback?: string[] } | null | undefined,
+): T[] {
+  const list = Array.isArray(outputs) ? outputs : [];
+  if (status === 'ok' || list.some(o => o.output_type === 'error')) return list;
+  const e = error ?? { ename: status === 'timeout' ? 'Timeout' : 'Error', evalue: status === 'timeout' ? 'The cell ran too long and was stopped.' : 'The cell stopped without saying why. Run it again, or restart the kernel.' };
+  return [...list, { output_type: 'error', ename: e.ename || 'Error', evalue: e.evalue ?? '', traceback: e.traceback ?? [] } as unknown as T];
+}

@@ -27,7 +27,7 @@ import NotebookSide, { type RunRecord, type SideTab } from './NotebookSide';
 import CommandPalette, { ShortcutList, type Command } from './CommandPalette';
 import TemplateGallery from './TemplateGallery';
 import Sheet from '../dashboard/Sheet';
-import { chartCode, diffVariables, errorLine, lastExpression, outline as outlineOf, shownVariable, stepTitle, type VariableChange } from '../../notebook/outputs';
+import { chartCode, diffVariables, errorLine, withError, lastExpression, outline as outlineOf, shownVariable, stepTitle, type VariableChange } from '../../notebook/outputs';
 import { Dock, Inserter, Node, StoryMap, type InsertKind, type MapStep, type NodeDrag, type NodeState } from './NotebookFlow';
 import WhatChanged from './WhatChanged';
 import LineagePanel from './LineagePanel';
@@ -322,15 +322,17 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
       setRuns(list => [...list, { cellId: cell.id, no: r.executionCount ?? '?', ms: r.ms, status: r.status, at: Date.now() }].slice(-200));
       const now = kernelRef.current;
       if (now.state === 'busy' && now.id === id) setKernel({ state: 'idle', id });
+      // A failed run always shows why: a timeout or a stopped kernel reports its error outside the outputs.
+      const outputs = withError(r.outputs, r.status, r.error);
       setCell(cell.id, c => ({
-        ...c, outputs: r.outputs, executionCount: r.executionCount, status: r.status, ms: r.ms, ranAt: new Date().toISOString(),
+        ...c, outputs, executionCount: r.executionCount, status: r.status === 'timeout' ? 'error' : r.status, ms: r.ms, ranAt: new Date().toISOString(),
         reads: r.reads, kept: r.kept && Object.keys(r.kept).length ? r.kept : undefined, writes: r.writes,
       }));
       if (r.writes.length || Object.keys(r.reads).length) void refreshCatalog();
       await afterRun(id, cell.id);
       // Pins of this cell on the Dashboard take the new result.
       if (r.status === 'ok') {
-        const ran = { ...cell, outputs: r.outputs, executionCount: r.executionCount, reads: r.reads, kept: r.kept, ranAt: new Date().toISOString() };
+        const ran = { ...cell, outputs, executionCount: r.executionCount, reads: r.reads, kept: r.kept, ranAt: new Date().toISOString() };
         const res = jupyterPinResult(ran, langRef.current, nbNameRef.current);
         void updateNotebookPins(nbIdRef.current, cell.id, res, pinHeadlineFor(res), i => {
           const one = jupyterPinResult(ran, langRef.current, nbNameRef.current, i);
@@ -1083,7 +1085,9 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
   const [fixError, setFixError] = useState<string | null>(null);
   const [fixes, setFixes] = useState(0);
   const failed = !running && (cell.status === 'error' || cell.status === 'timeout');
-  const err = cell.outputs?.find(o => o.output_type === 'error') as { traceback: string[] } | undefined;
+  // A saved cell that failed always shows an error card, even if its error wasn't kept in the outputs.
+  const shownOutputs = !running && cell.status === 'error' ? withError(cell.outputs, 'error', null) : (cell.outputs ?? []);
+  const err = shownOutputs.find(o => o.output_type === 'error') as { traceback: string[] } | undefined;
   const line = failed && err ? errorLine(err.traceback) : null;
   const ref = useRef<HTMLElement>(null);
   const title = stepTitle(cell.source);
@@ -1161,10 +1165,10 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
             <span className="shrink-0 font-sans text-[12px] text-label-3">{lines} line{lines === 1 ? '' : 's'}</span>
           </button>}
 
-      {((!running && cell.status === 'ok') || (cell.outputs?.length ?? 0) > 0) && (
+      {((!running && (cell.status === 'ok' || cell.status === 'error')) || (cell.outputs?.length ?? 0) > 0) && (
         <div className={`nb-code-out space-y-3 ${running ? 'opacity-50' : ''} transition-opacity`} aria-label="Output">
           {!running && cell.status === 'ok' && <RunFacts ms={cell.ms} reads={cell.reads} kept={cell.kept} writes={cell.writes} changes={changes} />}
-          {(cell.outputs?.length ?? 0) > 0 && <CellOutputs outputs={cell.outputs!} ctx={{ ...outputCtx, onShowLine: n => { setOwnCode(true); setTimeout(() => focusLine(ref.current, n), 30); }, fix: failed ? fixButton : null }} />}
+          {(shownOutputs.length > 0) && <CellOutputs outputs={shownOutputs} ctx={{ ...outputCtx, onShowLine: n => { setOwnCode(true); setTimeout(() => focusLine(ref.current, n), 30); }, fix: failed ? fixButton : null }} />}
           {pin && !running && <div className="flex justify-end"><PinButton pin={pin} agent="jupyter-pin" label={pinnableOutputs(cell.outputs).length > 1 ? 'Pin the whole step' : 'Pin to Dashboard'} /></div>}
         </div>
       )}
