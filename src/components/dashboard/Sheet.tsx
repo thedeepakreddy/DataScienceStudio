@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 // A sheet that always fits the screen: a drawer from the right on wide screens, a sheet from the

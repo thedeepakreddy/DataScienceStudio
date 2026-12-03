@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 import express from 'express';
@@ -18,13 +19,19 @@ import { GoogleGenAI, Type, FunctionCallingConfigMode } from '@google/genai';
 import { FALLBACK_GEMINI_MODELS, findFreeModels, rankGeminiModels, withFallback, type ListedModel, type ProbeOutcome } from './geminiModels';
 import { compactJson } from './promptUtils';
 import { arcConfigFromEnv, arcGenerateContent, arcSetup, arcUserUrl, describeArcFailure, describeVisitorArcFailure, isArcKey } from './arcClient';
+import { CLAUDE_MODELS, claudeGenerateContent, describeClaudeFailure, type CallHints } from './claudeClient';
+import { createAiBudget, describeBudgetStop, readAiSettings, type AiSettings, type BudgetStop } from './aiBudget';
 import { authConfigFromEnv, createGoogle, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
 import { rateLimitMiddleware, securityHeaders } from './security';
 import { createEmailSignIn } from './emailSignIn';
 import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
-import { createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
-import { openGeo, type GeoLookup } from './geo';
+import { acctOf, createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
+import { maskIp, openGeo, type GeoLookup } from './geo';
+import {
+  METER_FIELD, TIER_NAMES, baseTier, ownKeysAllowed, chargeOf, createUsageLedger, describeStop, effectiveLimits, hashId, meterView, readUsagePolicy, scaleLimits,
+  usageKey, usedIn, type Charge, type Meter, type PersonRule, type Stop, type Subject, type Ticket, type Tier, type TierLimits, type Win,
+} from './usage';
 
 const app = express();
 // Render (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's address.
@@ -78,10 +85,11 @@ const telemetry = createTelemetry({
   },
 });
 app.use(telemetry.middleware);
-app.use(rateLimitMiddleware());
+app.use(rateLimitMiddleware(undefined, undefined, req => isOwner(req, OWNERS)));   // owners: no limits
 
 app.use(express.json({ limit: '50mb' }));
 app.use(telemetry.enforce);
+app.use('/api', (req, res, next) => { void usageGate(req, res, next); });
 
 app.get('/api/auth/me', (req, res) => {
   res.set('Cache-Control', 'no-store');
@@ -144,18 +152,32 @@ type AiKeyContext = {
   source?: 'studio' | 'mine';
   /** What happened when this request fell back to the visitor's key, if it did. */
   visitorKeyResult?: { ok: true } | { ok: false; kind: GeminiFailureKind; detail: string; arc?: boolean };
+  /** Who is asking (for the daily AI limits and the owner's spending view) and from which feature. */
+  acct?: string;
+  path?: string;
+  /** Set when a daily limit kept Claude out of this request. */
+  budgetStop?: BudgetStop;
+  /** Who is asking, for the plan's usage limits (worked out when an AI call first needs it). */
+  usage?: () => UsageWho;
+  /** Set when the plan's AI limit kept the studio's AI out of this request. */
+  usageStop?: Stop;
+  /** One of the studio's owners: no limits of any kind. */
+  owner?: boolean;
 };
 const aiKeyContext = new AsyncLocalStorage<AiKeyContext>();
 // Classic keys (AIza…) and newer AI Studio keys, which can contain dots (AQ.…).
 const USER_KEY_SHAPE = /^[A-Za-z0-9._~+/=-]{20,300}$/;
 
 app.use('/api', (req, _res, next) => {
-  const raw = req.get('X-Gemini-Api-Key');
-  const userKey = raw && USER_KEY_SHAPE.test(raw.trim()) ? raw.trim() : null;
+  // People bring their own AI only through ARC (ARC holds their provider keys and routes them).
+  // A Gemini key is ignored; an ARC key sent the old way, in the Gemini header, still counts.
+  const raw = req.get('X-Gemini-Api-Key')?.trim();
+  const userKey = raw && USER_KEY_SHAPE.test(raw) && isArcKey(raw) ? raw : null;
   const rawArc = req.get('X-Arc-Api-Key')?.trim();
   const userArc = rawArc && isArcKey(rawArc) ? rawArc : null;
   const source = req.get('X-AI-Source') === 'mine' ? 'mine' : 'studio';
-  aiKeyContext.run({ userKey, userArc, source }, () => next());
+  let who: UsageWho | null = null;
+  aiKeyContext.run({ userKey, userArc, source, acct: req.acct, path: req.path, owner: isOwner(req, OWNERS), usage: () => (who ??= usageWho(req)) }, () => next());
 });
 
 const PLACEHOLDER_KEYS = new Set(['MY_GEMINI_API_KEY', 'DUMMY_KEY_FALLBACK']);
@@ -174,10 +196,9 @@ function visitorArcKey(): string | null {
   const ctx = aiKeyContext.getStore();
   return ctx?.userArc ?? (ctx?.userKey && isArcKey(ctx.userKey) ? ctx.userKey : null);
 }
-/** The visitor's key only when it is a Google key (an ARC key can't list Gemini models). */
+/** People's own Gemini keys are no longer used (own keys go through ARC). */
 function visitorGoogleKey(): string | null {
-  const key = aiKeyContext.getStore()?.userKey ?? null;
-  return key && !isArcKey(key) ? key : null;
+  return null;
 }
 /** A visitor's own ARC key goes to their own ARC workspace (ARC picks the model and falls back). */
 const visitorArc = (apiKey: string) => ({ baseUrl: arcUserUrl(), apiKey, model: 'auto' });
@@ -189,9 +210,19 @@ const ARC = arcConfigFromEnv();
 if (ARC) console.log(`[studio AI] Using ARC at ${new URL(ARC.baseUrl).host} (${ARC.model}) first; Gemini keys are the fallback.`);
 else console.log('[studio AI] ARC is off: set ARC_API_KEY (and ARC_BASE_URL for your own ARC) on this service to route AI through ARC.');
 
-/** True when this request can reach an AI model: through ARC or with either Gemini key. */
+// --- CLAUDE (optional) ---
+// With ANTHROPIC_API_KEY set, the studio can use Claude (claude-haiku-5-5 unless the owner chooses
+// another model). The owner picks the order of Claude, ARC and Gemini, and the daily spending
+// limits, in the owner dashboard (AI); see aiBudget.ts and claudeClient.ts.
+const CLAUDE_KEY = (process.env.ANTHROPIC_API_KEY || '').trim() || null;
+console.log(CLAUDE_KEY ? '[studio AI] Claude is available (ANTHROPIC_API_KEY is set).' : '[studio AI] Claude is off: set ANTHROPIC_API_KEY to use it.');
+const aiBudget = createAiBudget();
+const aiSettings = (): AiSettings => readAiSettings(telemetry.state.ai);
+
+/** True when this request can reach an AI model: through Claude, ARC or either Gemini key. */
 function aiKeyAvailable(): boolean {
-  return !!ARC || !!ownerGeminiKey() || !!visitorGeminiKey();
+  const on = aiSettings().routes;
+  return (!!CLAUDE_KEY && on.includes('claude')) || (!!ARC && on.includes('arc')) || (!!ownerGeminiKey() && on.includes('gemini')) || !!visitorGeminiKey();
 }
 
 // --- LONG-RUNNING REQUESTS AS BACKGROUND JOBS ---
@@ -311,7 +342,7 @@ function getGeminiClient(): GoogleGenAI {
 // is recorded here and exposed at /api/ai/status so the UI can say why.
 const geminiHealth: {
   lastOk: { at: number; model: string } | null;
-  lastFailure: { at: number; kind: GeminiFailureKind; models: string[]; detail: string; via?: 'arc' } | null;
+  lastFailure: { at: number; kind: GeminiFailureKind; models: string[]; detail: string; via?: 'arc' | 'claude' } | null;
 } = { lastOk: null, lastFailure: null };
 
 // Which models to ask, best first. It starts as the built-in list and is
@@ -465,34 +496,133 @@ async function runAcrossModels(client: GoogleGenAI, params: { contents: any; con
 const OWNER_KEY_REST_MS = 5 * 60 * 1000;
 let ownerKeyRestingUntil = 0;
 
+const CLAUDE_REST_MS = 5 * 60 * 1000;
+let claudeRestingUntil = 0;
+
+/** What the owner's spending view calls a feature: the hint, else the endpoint. */
+const featureOf = (hints: CallHints | undefined, path: string | undefined) =>
+  hints?.feature ?? ({ '/api/swarm/plan': 'plan', '/api/swarm/review': 'review', '/api/code-assistant': 'code', '/api/agent/run': 'agent', '/api/sql-assistant': 'sql' } as Record<string, string>)[path ?? '']
+    ?? (path ? path.replace(/^\/api\//, '').split('/')[0] : 'other');
+const hashAcct = (acct: string) => createHash('sha256').update(`dss:${acct}`).digest('hex').slice(0, 32);
+
+// Answers already given: the same question with the same facts gets the same answer from memory
+// for half an hour, at no cost (agents' tool conversations are never reused this way).
+const AI_MEMORY_MS = 30 * 60 * 1000;
+const aiMemory = new Map<string, { at: number; response: any }>();
+function memoryKey(params: { contents: any; config?: any; hints?: CallHints }): string | null {
+  if (params.hints?.fresh || params.config?.tools) return null;
+  const { contents, config } = params;
+  return createHash('sha256').update(JSON.stringify({ contents, config })).digest('hex');
+}
+
 async function generateContentWithRetry(_client: GoogleGenAI, params: {
   contents: any;
   config?: any;
+  /** Read only by the studio's router (Claude); never sent to Gemini or ARC. */
+  hints?: CallHints;
 }) {
-  // The routes this request can use, in the order the visitor chose: the studio's AI
-  // (ARC, then GEMINI_API_KEY — both saved on the server) or their own keys (their ARC
-  // key, then their Gemini key). Each side falls back to the other.
-  type Route = 'studio-arc' | 'studio-gemini' | 'my-arc' | 'my-gemini';
+  // The routes this request can use, in the order the visitor chose: the studio's AI (in the order
+  // the owner set in the owner dashboard: Claude, ARC, Gemini - each only when its key is saved on
+  // the server and the owner left it on) or their own keys (their ARC key, then their Gemini key).
+  // Each side falls back to the other.
+  type Route = 'studio-claude' | 'studio-arc' | 'studio-gemini' | 'my-arc' | 'my-gemini';
   const store = aiKeyContext.getStore();
   const owner = ownerGeminiKey();
-  const myArc = visitorArcKey();
-  const myGemini = visitorGoogleKey();
-  const studio: Route[] = [...(ARC ? ['studio-arc' as const] : []), ...(owner ? ['studio-gemini' as const] : [])];
+  // A person's own ARC key, only on the plans the owner allows (Pro and Team by default; owners always).
+  const who0 = store?.usage?.();
+  const policy0 = usagePolicy();
+  const ownAllowed = !!store?.owner || (!!who0 && ownKeysAllowed(policy0, who0.tier));
+  const myArc = ownAllowed ? visitorArcKey() : null;
+  const myGemini = null as string | null;
+  const settings = aiSettings();
+  const studio: Route[] = settings.routes.flatMap((r): Route[] =>
+    r === 'claude' ? (CLAUDE_KEY ? ['studio-claude'] : []) : r === 'arc' ? (ARC ? ['studio-arc'] : []) : (owner ? ['studio-gemini'] : []));
   const mine: Route[] = [...(myArc ? ['my-arc' as const] : []), ...(myGemini ? ['my-gemini' as const] : [])];
   const order = store?.source === 'mine' ? [...mine, ...studio] : [...studio, ...mine];
 
   if (!order.length) {
-    geminiHealth.lastFailure = { at: Date.now(), kind: 'no_key', models: [], detail: 'No ARC or Gemini key is set.' };
+    geminiHealth.lastFailure = { at: Date.now(), kind: 'no_key', models: [], detail: 'No AI route is on (no key saved, or the owner turned the routes off).' };
     throw new Error('GEMINI_API_KEY is not set on the server.');
   }
 
+  const feature = featureOf(params.hints, store?.path);
+  const memo = memoryKey(params);
+  const remembered = memo ? aiMemory.get(memo) : undefined;
+  if (remembered && Date.now() - remembered.at < AI_MEMORY_MS) {
+    telemetry.record({ kind: 'ai', acct: store?.acct, route: 'memory', model: null, feature, ok: true, ms: 0, usd: 0 });
+    return remembered.response;
+  }
+  const remember = <T,>(response: T): T => {
+    if (memo) {
+      aiMemory.set(memo, { at: Date.now(), response });
+      if (aiMemory.size > 400) aiMemory.delete(aiMemory.keys().next().value!);
+    }
+    return response;
+  };
+  const note = (route: string, model: string | null, ok: boolean, ms: number, u?: { usd: number; input: number; output: number; cacheRead: number; cacheWrite: number }) => {
+    if (u) aiBudget.record(store?.acct, u.usd);
+    telemetry.record({ kind: 'ai', acct: store?.acct, route, model, feature, ok, ms,
+      ...(u ? { usd: Number(u.usd.toFixed(8)), tin: u.input, tout: u.output, tcr: u.cacheRead, tcw: u.cacheWrite } : {}) });
+  };
+
+  // The plan's AI limit: the studio's own AI is checked and charged here (an estimate first, then
+  // the real cost); a person's own keys cost the studio nothing and aren't counted.
+  let usageTicket: Ticket | null = null;
+  let usageChecked = false;
+  // Calls on a person's own ARC key count on the same meter, ownKeyFactor times less (10× the usage).
+  const ownShare = 1 / usagePolicy().ownKeyFactor;
+  const usageAllows = (own = false): boolean => {
+    if (!usageChecked) {
+      usageChecked = true;
+      const who = store?.usage?.();
+      if (who && who.limits) {
+        if (!usageReady) { if (store) store.usageStop = { meter: 'ai', window: 's', resetsAt: null, scope: 'person', tier: who.tier, never: false }; }
+        else {
+          const r = usageLedger.reserve(who.subjects, 'ai', usagePolicy().aiCallUsd * 2 * (own ? ownShare : 1), who.tier);
+          if (r.stop) { if (store) store.usageStop = r.stop; } else usageTicket = r.ticket;
+        }
+      }
+    }
+    return !store?.usageStop;
+  };
+  const usageSettle = (usd: number) => { if (usageTicket) { usageLedger.settle(usageTicket, usd); usageTicket = null; } };
+
   let lastError: any = null;
   for (const route of order) {
+    const t0 = Date.now();
+    if (!usageAllows(route.startsWith('my-'))) {
+      lastError ??= new Error(store?.usageStop ? (usageReady ? describeStop(store.usageStop, Date.now()) : 'Usage limits are still loading; try again in a moment.') : 'AI limit reached.');
+      continue;
+    }
     try {
+      if (route === 'studio-claude') {
+        if (Date.now() < claudeRestingUntil) {
+          lastError ??= new Error('Claude is resting after a failure; trying the next AI route.');
+          continue;
+        }
+        // The owner's daily limits: Claude costs money, so it stops at a limit; free routes go on.
+        const stop = store?.owner ? null : aiBudget.check(store?.acct, settings);
+        if (stop) {
+          if (store) store.budgetStop = stop;
+          lastError ??= new Error(describeBudgetStop(stop));
+          continue;
+        }
+        const model = CLAUDE_MODELS.includes(settings.model) ? settings.model : 'claude-haiku-5-5';
+        const response = await claudeGenerateContent(
+          { apiKey: CLAUDE_KEY!, model, effort: settings.effort, timeoutMs: GEMINI_CALL_BUDGET_MS, userId: store?.acct ? hashAcct(store.acct) : undefined },
+          params,
+        );
+        note('claude', response.model, true, Date.now() - t0, response.usage);
+        usageSettle(response.usage?.usd ?? usagePolicy().aiCallUsd);
+        geminiHealth.lastOk = { at: Date.now(), model: `Claude: ${response.model}` };
+        return remember(response);
+      }
       if (route === 'studio-arc') {
         const response = await arcGenerateContent({ ...ARC!, timeoutMs: GEMINI_CALL_BUDGET_MS }, params);
+        note('arc', response.model ?? ARC!.model ?? null, true, Date.now() - t0);
+        usageSettle(usagePolicy().aiCallUsd);
         geminiHealth.lastOk = { at: Date.now(), model: `ARC: ${response.model ?? ARC!.model}` };
-        return response;
+        return remember(response);
       }
       if (route === 'studio-gemini') {
         if (Date.now() < ownerKeyRestingUntil) {
@@ -507,25 +637,37 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
           if (!((first as GeminiAttemptError).kinds ?? []).includes('model_unavailable') || !(await refreshGeminiModels(true, owner!))) throw first;
           result = await runAcrossModels(getGeminiClient(), params);
         }
+        note('gemini', result.model, true, Date.now() - t0);
+        usageSettle(usagePolicy().aiCallUsd);
         geminiHealth.lastOk = { at: Date.now(), model: result.model };
         ownerKeyRestingUntil = 0;
-        return result.response;
+        return remember(result.response);
       }
       if (route === 'my-arc') {
         const response = await arcGenerateContent({ ...visitorArc(myArc!), timeoutMs: GEMINI_CALL_BUDGET_MS }, params);
+        usageSettle(usagePolicy().aiCallUsd * ownShare);   // their own key: counts a tenth (the owner's factor)
         if (store) store.visitorKeyResult = { ok: true };
         return response;
       }
+      usageSettle(0);
       const { response } = await runAcrossModels(new GoogleGenAI({ apiKey: myGemini! }), params);
       if (store) store.visitorKeyResult = { ok: true };
       return response;
     } catch (err: any) {
       const attempt = err as GeminiAttemptError;
       lastError = attempt?.lastError ?? err;
-      if (route === 'studio-arc') {
+      if (route === 'studio-claude') {
         const kind = classifyGeminiError(err);
+        note('claude', settings.model, false, Date.now() - t0);
+        // A key or billing problem won't fix itself in seconds: let the other routes answer for a while.
+        if (['bad_key', 'billing', 'model_unavailable'].includes(kind)) claudeRestingUntil = Date.now() + CLAUDE_REST_MS;
+        geminiHealth.lastFailure = { at: Date.now(), kind, models: [`Claude (${settings.model})`], detail: summarizeGeminiError(err), via: 'claude' };
+      } else if (route === 'studio-arc') {
+        const kind = classifyGeminiError(err);
+        note('arc', ARC!.model ?? null, false, Date.now() - t0);
         geminiHealth.lastFailure = { at: Date.now(), kind, models: [`ARC (${ARC!.model})`], detail: summarizeGeminiError(err), via: 'arc' };
       } else if (route === 'studio-gemini') {
+        note('gemini', null, false, Date.now() - t0);
         ownerKeyRestingUntil = Date.now() + OWNER_KEY_REST_MS;
         geminiHealth.lastFailure = { at: Date.now(), kind: mostTellingFailure(attempt.kinds ?? []), models: GEMINI_MODELS, detail: summarizeGeminiError(lastError) };
       } else if (store) {
@@ -535,8 +677,23 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
       console.log(`[studio AI] ${route} could not answer${order.indexOf(route) < order.length - 1 ? ' - trying the next one' : ''}.`);
     }
   }
+  usageSettle(0);
   throw lastError ?? new Error('No AI route could answer.');
 }
+
+// Every minute, the engine's count of what Claude cost today (all servers), so the daily limits
+// hold however many copies of the studio run.
+setInterval(() => {
+  if (!CLAUDE_KEY) return;
+  void (async () => {
+    try {
+      const r = await fetch(`${await getMlServiceUrl()}/v2/owner/ai?days=1`, { headers: ownerHeaders(), signal: AbortSignal.timeout(10_000) });
+      if (!r.ok) return;
+      const body: any = await r.json();
+      if (body?.day && body?.spentByUser) aiBudget.sync(String(body.day), body.spentByUser);
+    } catch { /* the next minute tries again; local counts hold meanwhile */ }
+  })();
+}, 60_000).unref?.();
 
 // --- REAL ML COMPUTE: PYTHON MLOPS MICROSERVICE CLIENT ---
 // Every metric shown in the ML Pipeline UI must come from a model that was
@@ -824,7 +981,7 @@ let lastAiProbeAt = 0;
 
 function currentAiStatus() {
   const { lastOk, lastFailure } = geminiHealth;
-  const configured = !!ARC || !!ownerGeminiKey();
+  const configured = !!CLAUDE_KEY || !!ARC || !!ownerGeminiKey();
   if (!configured) {
     return { state: 'unavailable' as const, reason: 'no_key' as const, message: describeGeminiFailure('no_key', []), detail: null, model: null };
   }
@@ -832,12 +989,12 @@ function currentAiStatus() {
     return {
       state: 'unavailable' as const,
       reason: lastFailure.kind,
-      message: lastFailure.via === 'arc' ? describeArcFailure(lastFailure.kind) : describeGeminiFailure(lastFailure.kind, lastFailure.models),
+      message: lastFailure.via === 'arc' ? describeArcFailure(lastFailure.kind) : lastFailure.via === 'claude' ? describeClaudeFailure(lastFailure.kind) : describeGeminiFailure(lastFailure.kind, lastFailure.models),
       detail: lastFailure.detail,
       model: null,
     };
   }
-  if (lastOk) return { state: 'ok' as const, reason: null, message: lastOk.model.startsWith('ARC') ? 'AI is responding through ARC.' : 'Gemini is responding.', detail: null, model: lastOk.model };
+  if (lastOk) return { state: 'ok' as const, reason: null, message: lastOk.model.startsWith('ARC') ? 'AI is responding through ARC.' : lastOk.model.startsWith('Claude') ? 'Claude is responding.' : 'Gemini is responding.', detail: null, model: lastOk.model };
   return { state: 'unknown' as const, reason: null, message: 'No AI request has been made yet.', detail: null, model: null };
 }
 
@@ -848,7 +1005,7 @@ app.get('/api/ai/status', async (req, res) => {
     // "Check again" is a deliberate retry: it may try the app's key even while it rests.
     ownerKeyRestingUntil = 0;
     try {
-      await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK' });
+      await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK', hints: { fresh: true, feature: 'check' } });
     } catch { /* the failure is recorded in geminiHealth and reported below */ }
   }
   const visitorKeyResult = aiKeyContext.getStore()?.visitorKeyResult;
@@ -867,7 +1024,10 @@ app.get('/api/ai/status', async (req, res) => {
     visitorKeyKind: visitorGeminiKey() ? (isArcKey(visitorGeminiKey()) ? 'arc' : 'gemini') : null,
     visitorKeys: { arc: !!visitorArcKey(), gemini: !!visitorGoogleKey() },
     source: aiKeyContext.getStore()?.source ?? 'studio',
-    studioKeys: { arc: !!ARC, gemini: !!ownerGeminiKey() },
+    studioKeys: { claude: !!CLAUDE_KEY, arc: !!ARC, gemini: !!ownerGeminiKey() },
+    routes: aiSettings().routes,
+    // A daily limit kept Claude out of this request (the studio says so instead of a vague failure).
+    budget: aiKeyContext.getStore()?.budgetStop ? describeBudgetStop(aiKeyContext.getStore()!.budgetStop!) : null,
     arc: arcSetup(),
   });
 });
@@ -886,7 +1046,7 @@ app.post('/api/ai/refresh-models', async (req, res) => {
   await refreshGeminiModels(true, undefined, tier);
   ownerKeyRestingUntil = 0;
   try {
-    await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK' });
+    await generateContentWithRetry(getGeminiClient(), { contents: 'Reply with the single word: OK', hints: { fresh: true, feature: 'check' } });
   } catch { /* recorded in geminiHealth and reported below */ }
   const status = currentAiStatus();
   res.json({
@@ -924,8 +1084,12 @@ function describeVisitorKeyFailure(kind: GeminiFailureKind): string {
 const keyTestLastAt = new Map<string, number>();
 app.post('/api/ai/test-key', async (req, res) => {
   res.set('Cache-Control', 'no-store');
-  const key = visitorGeminiKey();
-  if (!key) return res.status(400).json({ ok: false, message: 'That does not look like a Gemini or ARC API key.' });
+  const key = visitorArcKey();
+  if (!key) return res.status(400).json({ ok: false, message: 'That doesn’t look like an ARC key. Add your providers’ keys in ARC, then use your ARC key here.' });
+  const who0 = usageWho(req);
+  if (!isOwner(req, OWNERS) && !ownKeysAllowed(usagePolicy(), who0.tier)) {
+    return res.status(403).json({ ok: false, reason: 'plan', message: 'Your own ARC key is part of Pro and Team. Pro is coming soon.' });
+  }
 
   const who = req.ip || 'unknown';
   const last = keyTestLastAt.get(who) ?? 0;
@@ -1747,23 +1911,35 @@ app.post('/api/hypothesis-lab/run-test', async (req, res) => {
 // Agent swarm: plans a request into tasks when the browser's built-in rules
 // can't. One AI call; the browser validates the plan against its catalog
 // before anything runs, and only the studio's own operations execute it.
+/** True when Claude will answer this request first (so a long, cached system prompt costs little). */
+function claudeAnswersFirst(): boolean {
+  const store = aiKeyContext.getStore();
+  const s = aiSettings();
+  return !!CLAUDE_KEY && s.routes[0] === 'claude' && store?.source !== 'mine' && Date.now() >= claudeRestingUntil && !aiBudget.check(store?.acct, s);
+}
+
 app.post('/api/swarm/plan', async (req, res) => {
-  const { request, catalog, dataset, history, skills } = req.body || {};
+  const { request, dataset, history } = req.body || {};
+  let { catalog, skills } = req.body || {};
+  // With Claude first: every capability, in a system prompt that is the same for everyone and cached
+  // for an hour (a tenth of the price to read), so one call can use anything the agents can do.
+  const full = claudeAnswersFirst() && typeof req.body?.fullCatalog === 'string';
+  if (full) { catalog = req.body.fullCatalog; skills = typeof req.body?.fullSkills === 'string' ? req.body.fullSkills : skills; }
   if (typeof request !== 'string' || !request.trim() || typeof catalog !== 'string') {
     return res.status(400).json({ error: 'A request and the capability catalog are required.' });
   }
   if (!aiKeyAvailable()) {
-    return res.status(503).json({ error: 'AI planning is unavailable (no Gemini key). Try a simpler request the built-in planner understands.', reason: 'ai_unavailable' });
+    return res.status(503).json({ error: 'AI planning is unavailable (no AI route is on). Try a simpler request the built-in planner understands.', reason: 'ai_unavailable' });
   }
   const columns = Array.isArray(dataset?.columns) ? dataset.columns.slice(0, 200) : [];
   // Kept short: small models plan best from a short, focused prompt. The browser sends only the
   // capabilities this request points to and the columns in a compact form.
   const systemInstruction = `You plan data-science work in a studio. Return JSON {reply, tasks}.
 Capabilities you may use (id [role] params):
-${catalog.slice(0, 16000)}
+${catalog.slice(0, 40000)}
 Roles:
-${typeof skills === 'string' ? skills.slice(0, 3000) : ''}
-Rules: use only these ids and exact column names; give each task its listed role; params is a JSON object string matching the params shown; dependsOn lists earlier task ids (clean before analysing, analyses before dashboards and reports); as few tasks as the request needs. If the user asks a question instead of asking for work, return no tasks and answer in reply from the facts given only (say if they don't answer it; never invent numbers). Outside data work: no tasks, say so. With tasks, reply is one sentence on what the team will do.`;
+${typeof skills === 'string' ? skills.slice(0, 4000) : ''}
+Rules: use only these ids and exact column names; give each task its listed role; params is a JSON object string matching the params shown; dependsOn lists earlier task ids (clean before analysing, analyses before dashboards and reports); as few tasks as the request needs. The studio's engines compute every number: never put a computed value in params or reply. When no capability fits, use a notebook capability and write the code (Python or SQL) that does it. Keep each why under 10 words. If the user asks a question instead of asking for work, return no tasks and answer in reply from the facts given only (say if they don't answer it; never invent numbers). Outside data work: no tasks, say so. With tasks, reply is one sentence on what the team will do.`;
   const safeHistory = (Array.isArray(history) ? history : []).slice(-4)
     .map((h: any) => `${h?.role === 'assistant' ? 'A' : 'U'}: ${String(h?.content ?? '').slice(0, 300)}`).join('\n');
   // Older browsers send the full column list and sample rows; newer ones a compact line.
@@ -1775,6 +1951,7 @@ Columns: ${columnsLine}
 ${safeHistory ? `Recent chat:\n${safeHistory}\n` : ''}Request: ${request.slice(0, 1500)}`;
   try {
     const aiResponse: any = await generateContentWithRetry(getGeminiClient(), {
+      hints: { feature: 'plan', cacheSystem: full ? '1h' : undefined },
       contents: prompt,
       config: {
         systemInstruction,
@@ -1814,7 +1991,8 @@ ${safeHistory ? `Recent chat:\n${safeHistory}\n` : ''}Request: ${request.slice(0
     return res.json({
       reply: typeof parsed.reply === 'string' ? parsed.reply : '',
       tasks,
-      usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0 },
+      catalogScope: full ? 'full' : 'short',
+      usage: { inputTokens: usage.promptTokenCount ?? 0, outputTokens: usage.candidatesTokenCount ?? 0, usd: aiResponse?.usage?.usd ?? 0 },
     });
   } catch (err: any) {
     console.error('[studio] /api/swarm/plan failed:', err);
@@ -2656,12 +2834,16 @@ app.all('/api/engine/*', async (req, res) => {
       ...(req.session?.kind === 'user' && req.session.email ? { 'X-Engine-User': req.session.email }
         : req.get('x-engine-user') ? { 'X-Engine-User': `guest: ${String(req.get('x-engine-user')).slice(0, 180)}` } : {}),
     });
+    const maxBytes = (req as any).usageMaxBytes as number | undefined;
+    if (maxBytes) headers['X-Engine-Max-Bytes'] = String(maxBytes);
     const init: any = { method: req.method, headers, signal: controller.signal };
     if (hasBody) {
       if (isJson) init.body = JSON.stringify(req.body ?? {});
       else { init.body = req; init.duplex = 'half'; }
     }
+    const t0 = Date.now();
     const upstream = await fetch(`${baseUrl}/v2/${tail}`, init);
+    usageRefundIfRefused(req, upstream.status, Date.now() - t0);
     if (hasBody) liveHub.kick(req.workspace);   // a write: tell the workspace's other tabs now
     res.status(upstream.status);
     const contentType = upstream.headers.get('content-type') || '';
@@ -2679,6 +2861,7 @@ app.all('/api/engine/*', async (req, res) => {
     return res.send(Buffer.from(await upstream.arrayBuffer()));
   } catch (err: any) {
     console.error('[studio] /api/engine proxy failed:', err);
+    usageRefundIfRefused(req, 503, 0);
     const timedOut = err?.name === 'AbortError';
     return res.status(timedOut ? 504 : 503).json({
       error: timedOut ? 'The engine took too long to answer.' : 'The analysis engine is unavailable right now.',
@@ -2710,6 +2893,11 @@ app.all('/api/kernel/*', async (req, res) => {
   if (!req.workspace) return res.status(400).json({ error: 'No workspace for this visitor.' });
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), KERNEL_PROXY_TIMEOUT_MS);
+  const ticket = (req as any).usageTicket as Ticket | undefined;
+  const capS = (req as any).usageCapSeconds as number | undefined;
+  if (capS && req.body && typeof req.body === 'object') req.body.timeout = Math.min(Number(req.body.timeout) || capS, capS);
+  const t0 = Date.now();
+  const settleCell = () => { if (ticket) usageLedger.settle(ticket, ((Date.now() - t0) / 60_000) * usagePolicy().units.notebookMinute); };
   try {
     const hasBody = !['GET', 'HEAD'].includes(req.method);
     const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
@@ -2725,12 +2913,14 @@ app.all('/api/kernel/*', async (req, res) => {
       signal: controller.signal,
     });
     const text = await upstream.text();
+    settleCell();
     if (hasBody && !KERNEL_QUIET.test(tail)) liveHub.kick(req.workspace);   // a cell may have saved a table
     let parsed: unknown = null;
     try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { error: text.slice(0, 500) }; }
     return res.status(upstream.status).json(parsed);
   } catch (err: any) {
     console.error('[studio] /api/kernel proxy failed:', err?.message || err);
+    settleCell();
     const timedOut = err?.name === 'AbortError';
     return res.status(timedOut ? 504 : 503).json({
       error: timedOut ? 'The notebook kernel took too long to answer.' : 'The notebook kernels are unavailable right now.',
@@ -2743,11 +2933,12 @@ app.all('/api/kernel/*', async (req, res) => {
 
 // The owner dashboard's data: /api/owner/<path> → the engine's /v2/owner/<path>, for owners only.
 // The key that opens the owner area is derived from ENGINE_TOKEN and never leaves this server.
-const OWNER_PATHS = /^(overview|users|users\/[^?]+|issues|log|flags|state|audit|actions)$/;
+const OWNER_PATHS = /^(overview|users|users\/[^?]+|issues|log|flags|state|audit|actions|ai|reservations|usage|usage\/(person|policy|reset-all))$/;
+const OWNER_POSTS = new Set(['actions', 'usage/person', 'usage/policy', 'usage/reset-all']);
 app.get('/api/owner/whoami', (req, res) => {
   if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
   res.set('Cache-Control', 'no-store');
-  res.json({ email: req.session!.email, owners: [...OWNERS], location: !!geo });
+  res.json({ email: req.session!.email, owners: [...OWNERS], location: !!geo, aiKeys: { claude: !!CLAUDE_KEY, arc: !!ARC, gemini: !!ownerGeminiKey() } });
 });
 app.get('/api/owner/health', async (req, res) => {
   if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
@@ -2778,7 +2969,7 @@ app.get('/api/owner/health', async (req, res) => {
     ker ? { name: 'Notebook kernels', id: KERNEL_SERVICE_URL.replace(/^https?:\/\//, ''), status: ker.ok ? (ker.ms! > 3000 ? 'degraded' : 'up') : 'down', ms: ker.ms,
       version: Array.isArray(ker.body?.languages) ? ker.body.languages.join(' + ') : null, detail: ker.ok ? undefined : String(ker.body?.error ?? 'not answering').slice(0, 200) }
       : { name: 'Notebook kernels', id: 'not set', status: 'down', ms: null, detail: 'KERNEL_SERVICE_URL is not set (Python and R notebooks are off).' },
-    { name: 'AI', id: ai.model ?? (ARC ? 'ARC' : 'Gemini'), status: ai.state === 'ok' ? 'up' : ai.state === 'unknown' ? 'degraded' : 'down', ms: null, detail: ai.message },
+    { name: 'AI', id: ai.model ?? aiSettings().routes.join(' → ') ?? 'none', status: ai.state === 'ok' ? 'up' : ai.state === 'unknown' ? 'degraded' : 'down', ms: null, detail: ai.message },
     { name: 'Suspensions and banner', id: 'engine owner area', status: telemetry.stateAge < 120_000 ? 'up' : 'degraded', ms: null,
       detail: `read ${Math.round(telemetry.stateAge / 1000)} s ago · ${Object.keys(telemetry.state.suspended).length} suspended` },
   ] });
@@ -2786,7 +2977,7 @@ app.get('/api/owner/health', async (req, res) => {
 app.all('/api/owner/*', async (req, res) => {
   if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
   const [rawTail, query = ''] = req.originalUrl.replace(/^\/api\/owner\/?/, '').split('?');
-  if (!OWNER_PATHS.test(rawTail) || rawTail.split('/').includes('..') || (req.method !== 'GET' && rawTail !== 'actions')) {
+  if (!OWNER_PATHS.test(rawTail) || rawTail.split('/').includes('..') || (req.method !== 'GET' && !OWNER_POSTS.has(rawTail))) {
     return res.status(404).json({ error: 'Unknown owner path.' });
   }
   res.set('Cache-Control', 'no-store');
@@ -2801,10 +2992,227 @@ app.all('/api/owner/*', async (req, res) => {
     let parsed: unknown = null;
     try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { error: text.slice(0, 500) }; }
     if (rawTail === 'actions' && upstream.ok) await telemetry.refreshState();   // a suspension applies at once
+    if (rawTail.startsWith('usage/') && upstream.ok) {
+      // A new plan, limit, reset or extra usage applies at once, and every open studio asks for its news.
+      await telemetry.refreshState();
+      await usageSync();
+      liveHub.toEveryone('usage', { at: Date.now() });
+    }
     return res.status(upstream.status).json(parsed);
   } catch (err: any) {
     console.error('[studio] /api/owner proxy failed:', err?.message || err);
     return res.status(503).json({ error: 'The engine is unavailable right now.' });
+  }
+});
+
+// ------------------------------------------------------------------ usage limits per plan
+// See usage.ts. Every request that costs something is checked here before any work starts and
+// charged at once; AI is checked in the AI router (only the studio's own AI counts). The engine
+// keeps the shared record: what this server counted goes there every few seconds and everyone's
+// totals come back. Until the record has loaded once, costly requests wait (up to 25 s), then are
+// refused, so a restart never hands out fresh allowances.
+const usagePolicy = () => readUsagePolicy(telemetry.state.usage);
+const usageLedger = createUsageLedger();
+let usageReady = false;
+let usageReadyWaiters: Array<() => void> = [];
+let usageSyncing: Promise<void> | null = null;
+let usageWarnedAt = 0;
+function usageSync(): Promise<void> {
+  if (usageSyncing) return usageSyncing;
+  usageSyncing = (async () => {
+    const deltas = usageLedger.takePending();
+    try {
+      const r = await fetch(`${await getMlServiceUrl()}/v2/owner/usage/sync`, {
+        method: 'POST', headers: ownerHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ deltas }), signal: AbortSignal.timeout(20_000),
+      });
+      if (!r.ok) throw new Error(`engine ${r.status}`);
+      const body: any = await r.json();
+      usageLedger.load(body?.ledger ?? {});
+      if (!usageReady) { usageReady = true; usageReadyWaiters.forEach(f => f()); usageReadyWaiters = []; }
+    } catch (err: any) {
+      usageLedger.restorePending(deltas.slice(-100_000));
+      if (Date.now() - usageWarnedAt > 60_000) { usageWarnedAt = Date.now(); console.warn(`[usage] could not sync with the engine: ${err?.message || err}`); }
+    }
+  })().finally(() => { usageSyncing = null; });
+  return usageSyncing;
+}
+setInterval(() => { void usageSync(); }, 5_000).unref?.();
+void usageSync();
+const usageLoaded = () => usageReady ? Promise.resolve(true) : new Promise<boolean>(resolve => {
+  const timer = setTimeout(() => resolve(usageReady), 25_000);
+  usageReadyWaiters.push(() => { clearTimeout(timer); resolve(true); });
+  void usageSync();
+});
+
+type UsageWho = { acct: string; key: string; tier: Tier; limits: TierLimits | null; rule: PersonRule | null; subjects: Subject[] };
+/** Who a request is counted against: the person (their plan or the owner's rule for them), and for
+ *  Guest and Free also their device and network, so new accounts or cleared cookies don't start over. */
+function usageWho(req: express.Request): UsageWho {
+  const acct = req.acct ?? acctOf(req) ?? req.workspace ?? 'unknown';
+  const key = usageKey(acct);
+  if (isOwner(req, OWNERS)) return { acct, key, tier: 'unlimited', limits: null, rule: null, subjects: [] };
+  const policy = usagePolicy();
+  const signedIn = req.session?.kind === 'user';
+  const eff = effectiveLimits(policy, key, baseTier(signedIn, req.session?.email), Date.now());
+  if (!eff.limits) return { acct, key, tier: eff.tier, limits: null, rule: eff.rule, subjects: [] };
+  const subjects: Subject[] = [{ key, limits: eff.limits, scope: 'person' }];
+  if ((eff.tier === 'guest' || eff.tier === 'free') && !eff.rule) {
+    const pre = eff.tier === 'guest' ? 'g-' : 'f-';
+    const plan = policy.tiers[eff.tier];
+    if (req.device) subjects.push({ key: `${pre}dev:${hashId(req.device)}`, limits: scaleLimits(plan, policy.deviceFactor), scope: 'device' });
+    const net = maskIp(req.ip);
+    if (net) subjects.push({ key: `${pre}net:${hashId(net)}`, limits: scaleLimits(plan, eff.tier === 'guest' ? policy.guestNetworkFactor : policy.networkFactor), scope: 'network' });
+  }
+  return { acct, key, tier: eff.tier, limits: eff.limits, rule: eff.rule, subjects };
+}
+
+const usageRefused = (res: express.Response, stop: Stop) => res.status(429).json({
+  error: describeStop(stop, Date.now()), code: 'usage_limit', meter: stop.meter, window: stop.window, resetsAt: stop.resetsAt, scope: stop.scope,
+});
+/** Room left on a meter, across every window and subject, plus extra usage. */
+function usageLeft(who: UsageWho, meter: Meter): number {
+  const now = Date.now();
+  let left = Infinity;
+  for (const s of who.subjects) {
+    if (!s.limits) continue;
+    for (const win of ['s', 'w'] as Win[]) left = Math.min(left, s.limits[METER_FIELD[meter][win]] - usedIn(usageLedger.entry(s.key), meter, win, now).used);
+  }
+  return Math.max(0, left) + (usageLedger.entry(who.key)?.x[meter] ?? 0);
+}
+/** Work the engine turned down at once (bad input, not found) costs nothing. */
+function usageRefundIfRefused(req: express.Request, status: number, ms: number) {
+  const ticket = (req as any).usageTicket as Ticket | undefined;
+  if (ticket && status >= 400 && status !== 429 && ms < 10_000) { usageLedger.settle(ticket, 0); (req as any).usageTicket = undefined; }
+}
+async function countUpstream(url: string, headers: Record<string, string>, enabledOnly = false): Promise<number> {
+  const r = await fetch(url, { headers, signal: AbortSignal.timeout(15_000) });
+  if (!r.ok) throw new Error(`upstream ${r.status}`);
+  const list: any = await r.json();
+  return Array.isArray(list) ? list.filter((x: any) => !enabledOnly || x?.enabled !== false).length : 0;
+}
+
+async function usageGate(req: express.Request, res: express.Response, next: express.NextFunction) {
+  try {
+    const path = req.originalUrl.split('?')[0];
+    const policy = usagePolicy();
+    const enabling = req.method === 'PATCH' && /^\/api\/engine\/schedules\/[^/]+$/.test(path) && req.body?.enabled === true;
+    const c: Charge | null = enabling ? { meter: null, what: 'schedules' } : chargeOf(req.method, path, Number(req.get('content-length') || 0), policy.units);
+    if (!c) return next();
+    const who = usageWho(req);
+    if (!who.limits) return next();
+    if (!(await usageLoaded())) return res.status(503).json({ error: 'Usage limits are still loading; try again in a moment.', code: 'usage_loading' });
+    const plan = TIER_NAMES[who.tier];
+    if (!('amount' in c)) {
+      if (c.what === 'upload-url') { (req as any).usageMaxBytes = Math.round(who.limits.uploadMb * 1024 * 1024); return next(); }
+      if (c.what === 'notebooks') {
+        if (who.limits.notebooks <= 0) return res.status(429).json({ error: who.tier === 'guest' ? 'Python and R notebooks need an account. Sign in (it’s free) to use them.' : `Notebooks aren’t part of the ${plan} plan.`, code: 'usage_limit', meter: 'notebooks' });
+        if (KERNEL_SERVICE_URL && KERNEL_TOKEN && req.workspace) {
+          const n = await countUpstream(`${KERNEL_SERVICE_URL}/sessions`, { 'X-Kernel-Token': KERNEL_TOKEN, 'X-Engine-Tenant': req.workspace });
+          if (n >= who.limits.notebooks) return res.status(429).json({ error: `${plan} runs up to ${who.limits.notebooks} notebook${who.limits.notebooks === 1 ? '' : 's'} at once. Stop one to start another.`, code: 'usage_limit', meter: 'notebooks' });
+        }
+        return next();
+      }
+      // Scheduled pipelines run on their own, so the plan caps how many can be on.
+      if (who.limits.schedules <= 0) return res.status(429).json({ error: `Scheduled pipelines aren’t part of the ${plan} plan.`, code: 'usage_limit', meter: 'schedules' });
+      const n = await countUpstream(`${await getMlServiceUrl()}/v2/schedules`, mlHeaders(req.workspace ? { 'X-Engine-Tenant': req.workspace } : {}), true);
+      if (n >= who.limits.schedules) return res.status(429).json({ error: `${plan} runs up to ${who.limits.schedules} scheduled pipelines at once. Turn one off first.`, code: 'usage_limit', meter: 'schedules' });
+      return next();
+    }
+    if (c.kind === 'upload') {
+      const bytes = Number(req.get('content-length') || 0);
+      if (!bytes && req.get('transfer-encoding')) return res.status(411).json({ error: 'Uploads must say how big they are.', code: 'length_required' });
+      if (bytes > who.limits.uploadMb * 1024 * 1024) return res.status(413).json({ error: `${plan} uploads files up to ${who.limits.uploadMb.toLocaleString()} MB.`, code: 'usage_limit', meter: 'upload' });
+    }
+    const r = usageLedger.reserve(who.subjects, 'studio', c.amount, who.tier);
+    if (r.stop) return usageRefused(res, r.stop);
+    (req as any).usageTicket = r.ticket;
+    if (c.kind === 'kernel') {
+      // A cell may not run past what's left (with the half minute already charged).
+      const minutes = usageLeft(who, 'studio') / Math.max(policy.units.notebookMinute, 1e-6) + 0.5;
+      (req as any).usageCapSeconds = Math.max(30, Math.min(3600, Math.floor(minutes * 60)));
+    }
+    return next();
+  } catch (err: any) {
+    console.warn('[usage] check failed:', err?.message || err);
+    return res.status(503).json({ error: 'Couldn’t check your usage just now; try again in a moment.', code: 'usage_unavailable' });
+  }
+}
+
+/** A person's own usage: percent used of each window, when it starts again, and their notices. */
+app.get('/api/usage', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const who = usageWho(req);
+  const now = Date.now();
+  const views = who.subjects.map(s => meterView(usageLedger.entry(s.key), s.limits, now));
+  const meters = {} as Record<Meter, Record<Win, { pct: number; resetsAt: number | null }> & { extra: boolean }>;
+  for (const m of ['ai', 'studio'] as Meter[]) {
+    const row: any = { extra: views[0]?.[m].extra ?? false };
+    for (const win of ['s', 'w'] as Win[]) {
+      const top = views.reduce<{ pct: number; resetsAt: number | null }>((a, v) => (v[m][win].pct > a.pct ? v[m][win] : a), { pct: 0, resetsAt: null });
+      row[win] = top;
+    }
+    meters[m] = row;
+  }
+  let notices: unknown[] = [];
+  let unread = 0;
+  try {
+    const r = await fetch(`${await getMlServiceUrl()}/v2/owner/notices?acct=${encodeURIComponent(who.acct)}`, { headers: ownerHeaders(), signal: AbortSignal.timeout(10_000) });
+    if (r.ok) { const b: any = await r.json(); notices = b.notices ?? []; unread = b.unread ?? 0; }
+  } catch { /* notices come with the next refresh */ }
+  res.json({
+    plan: who.tier, planName: TIER_NAMES[who.tier], signedIn: req.session?.kind === 'user', unlimited: !who.limits, ready: usageReady,
+    meters: who.limits ? meters : null,
+    caps: who.limits ? { notebooks: who.limits.notebooks, uploadMb: who.limits.uploadMb, schedules: who.limits.schedules } : null,
+    custom: !!who.rule, until: who.rule?.until ?? null, notices, unread,
+    // Their own ARC key: allowed on this plan, and how many times further the AI meter goes with it.
+    ownKeys: isOwner(req, OWNERS) || ownKeysAllowed(usagePolicy(), who.tier), ownKeyFactor: usagePolicy().ownKeyFactor,
+  });
+});
+app.post('/api/notices/read', async (req, res) => {
+  const who = usageWho(req);
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.filter((x: unknown) => typeof x === 'string').slice(0, 100) : null;
+  try {
+    const r = await fetch(`${await getMlServiceUrl()}/v2/owner/notices/read`, {
+      method: 'POST', headers: ownerHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ acct: who.acct, ids }), signal: AbortSignal.timeout(10_000),
+    });
+    const body: any = await r.json().catch(() => ({}));
+    return res.status(r.ok ? 200 : 503).json(r.ok ? body : { error: 'Couldn’t update your notifications.' });
+  } catch {
+    return res.status(503).json({ error: 'Couldn’t update your notifications.' });
+  }
+});
+
+// Plan reservations: before payments exist, a signed-in person can reserve Pro or Team from the
+// front page. One per person, kept by the engine's owner area; owners see them under Sales.
+const PLAN_NAMES = new Set(['pro', 'team']);
+const reservationFetch = async (path: string, init: RequestInit = {}) => {
+  const r = await fetch(`${await getMlServiceUrl()}/v2/owner/${path}`, {
+    ...init, headers: ownerHeaders(init.body ? { 'Content-Type': 'application/json' } : {}), signal: AbortSignal.timeout(15_000),
+  });
+  const body: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body?.detail?.error ?? body?.error ?? `engine ${r.status}`), { status: r.status });
+  return body;
+};
+app.get('/api/plans/reservation', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.session?.kind !== 'user') return res.json({ signedIn: false, plan: null });
+  try {
+    const r = await reservationFetch(`reservations?days=1&acct=${encodeURIComponent(acctOf(req)!)}`);
+    res.json({ signedIn: true, plan: r?.mine?.plan ?? null, at: r?.mine?.at ?? null });
+  } catch {
+    res.json({ signedIn: true, plan: null, unavailable: true });
+  }
+});
+app.post('/api/plans/reserve', async (req, res) => {
+  if (req.session?.kind !== 'user') return res.status(401).json({ error: 'Sign in to reserve a plan.', code: 'sign_in' });
+  const plan = req.body?.plan ?? null;
+  if (plan !== null && !PLAN_NAMES.has(plan)) return res.status(400).json({ error: 'Unknown plan.' });
+  try {
+    const r = await reservationFetch('reservations', { method: 'POST', body: JSON.stringify({ acct: acctOf(req), plan, name: req.session.name || undefined, email: req.session.email || undefined }) });
+    res.json({ plan: r?.reservation?.plan ?? null, at: r?.reservation?.at ?? null });
+  } catch (err: any) {
+    console.error('[studio] reservation failed:', err?.message || err);
+    res.status(503).json({ error: 'Reservations are unavailable right now. Please try again in a minute.' });
   }
 });
 

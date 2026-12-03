@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 /**
@@ -92,6 +93,13 @@ export class LiveHub {
       s.send({ type, data });
       n++;
     }
+    return n;
+  }
+
+  /** A passing signal to every open tab on this server (it carries no one's data). */
+  toEveryone(type: string, data: unknown) {
+    let n = 0;
+    for (const room of this.rooms.values()) for (const sub of room.subs.values()) { sub.send({ type, data }); n++; }
     return n;
   }
 

@@ -96,7 +96,7 @@
 - [The seven steps](#the-seven-steps)
 - [Your work is saved, versioned and reproducible](#your-work-is-saved-versioned-and-reproducible)
 - [Beginner and Expert modes](#beginner-and-expert-modes)
-- [AI: ARC first, Gemini as backup, your own keys, and working without AI](#ai-arc-first-gemini-as-backup-your-own-keys-and-working-without-ai)
+- [AI: Claude, ARC and Gemini in the owner's order, your own keys, and working without AI](#ai-claude-arc-and-gemini-in-the-owners-order-your-own-keys-and-working-without-ai)
 - [Notebooks: Jupyter (Python and R) and SQL](#notebooks-jupyter-python-and-r-and-sql)
 - [One shared record of your work](#one-shared-record-of-your-work-workspace-catalog)
 - [GitHub: your repositories in the studio](#github-your-repositories-in-the-studio)
@@ -198,7 +198,7 @@ Each agent has a written skill sheet (what it knows, how it decides, its quality
 
    **The engine's specialised analyses are planned without AI too.** A request that names a method — Bayesian, normally distributed, survival / how long until, Cox, ANOVA, mixed model, robust or quantile regression, GLM, bootstrap, A/B test, uplift, propensity, difference-in-differences, instrumental variables, regression discontinuity, seasonality, anomalies, change points, PCA/UMAP, market basket, correlation matrix, non-parametric tests, feature selection, sentiment and topics, personal data, masking — gets that analysis, with its columns taken from the part of the sentence that names it, then from the data's most suitable columns. A two-part request ("compare revenue across regions with a Bayesian test and check whether tenure is normally distributed") becomes two analyses. Causal methods only run on columns you name, and anything the rules can't fill is left to the AI planner instead of guessed.
 
-   **Small, focused AI requests.** ARC often routes to small free models, which answer short prompts best. So the AI planner is sent only the capabilities your words point to (plus a few every plan may need) instead of all 100, one line per specialist involved instead of their full playbooks, and the columns in one compact line — about 1,300 tokens instead of ~9,000. If a plan names a capability that wasn't sent, the studio asks once more with the full list. Every other AI request sends its facts as compact JSON (no empty fields, numbers to 4 significant digits, long lists and text shortened, a size cap).
+   **Small, focused AI requests.** ARC often routes to small free models, which answer short prompts best. So the AI planner is sent only the capabilities your words point to (plus a few every plan may need) instead of all 100, one line per specialist involved instead of their full playbooks, and the columns in one compact line — about 1,300 tokens instead of ~9,000. If a plan names a capability that wasn't sent, the studio asks once more with the full list. When Claude answers first, the planner sends the full catalog and skill sheets instead, as a cached system prompt (see [AI](#ai-claude-arc-and-gemini-in-the-owners-order-your-own-keys-and-working-without-ai)): it costs a tenth after the first plan of the hour and never needs the second call. Every other AI request sends its facts as compact JSON (no empty fields, numbers to 4 significant digits, long lists and text shortened, a size cap).
 
    Every plan, whatever produced it, is validated before it runs. The checks cover known capabilities, valid inputs, real columns, dependencies, no loops and size limits.
 2. **Approve, or just watch.** A switch in the chat and the Agents panel sets how:
@@ -227,7 +227,7 @@ Each agent has a written skill sheet (what it knows, how it decides, its quality
    - leakage → retrain without the leaky columns; a model that fails the validation gate → a tuned model; a dashboard that didn't render → a redesign;
    - a step that fails again gets **a different method** where one exists (AutoML → the quick model, and its explanation follows; a long forecast → a shorter one), never the same thing again;
    - work held up by a failure **carries on without it** when it doesn't need that step's result (a report, a dashboard, other analyses), and says what it ran without; work that does need it (explaining a model that was never trained) is reported to you instead;
-   - up to three rounds while progress is being made. With AI available (ARC, or Gemini as the backup), one AI call also checks that the results answer your request. Normal approvals apply.
+   - up to three rounds while progress is being made. With AI available (Claude, ARC or Gemini), one AI call also checks that the results answer your request. Normal approvals apply.
 7. **A truthful report.** At the end you get a summary in the chat:
    - what was done, and each task's check,
    - reviews, contradictions and incidents,
@@ -264,32 +264,22 @@ Some things stay yours alone: **Keep mine** (replacing a teammate's newer versio
 ## The front page
 
 The app opens on a dark front page (there is no separate loading screen or welcome any more). **Try for free** (top right, and throughout the page) asks people to sign in first (Google, GitHub or an email link, whichever the studio offers) and then opens the studio; people already signed in see **Open Studio** instead. The sign-in card shows the studio's six characters on the left: their eyes follow the pointer and the letters as you type your email, they close their eyes while you're signed in, look sad on a mistake, and dance with confetti when it works. Signing in and creating an account switch without leaving the page. Without any sign-in set up (for example when running it locally), it opens the studio straight away. Everything on it is real:
-- **The intro, in particles:** the screen opens on scattered stars that spiral into a black hole at the centre while the core pulses hotter and the camera trembles. It detonates in a shockwave, the particles write **Data Science Studio** in the brand face (stacked in three lines on a portrait phone, so the whole name fits the screen) and hold it, then flow softly into the data globe while the page's headline rises over them. Any key, scroll or **Skip intro** ends it at once.
-- **Physics you can play with** (three.js on the GPU): up to 65,000 particles simulated in shaders, with springs, curl-noise flow, momentum and bloom. Scrolling throws the field with inertia and whips up turbulence. The pointer leaves a vortex wake. **Click** anywhere for a shockwave. **Hold** to open a black hole with a swirling accretion disc, and **release** to make it explode with the energy you held. Devices without a real GPU get a lighter version (fewer particles, no bloom), and browsers without float textures get the simpler CPU field.
-- **Panels and the field as one:** each panel on screen calls a stream of particles out of the field to run around its border and follow it as you scroll. Its edge lights up as the stream arrives, it tilts towards the pointer and catches a sheen of light, and a panel arriving fast sends a small shockwave through the field.
-- **Your AI team:** what the agents do and the welcome's live board, now on the page. The Data Engineer types each median into its blank, the Statistician drags across two columns and the correlation appears, the ML Engineer presses Train and the model is scored on rows it never saw, the Dashboard Designer drags a chart in and widens it by its curved corner, and the Verifier ticks every result. Below it are all 23 specialists in their colours. Agent cursors wear name tags in their own colour, with what they're doing beside their name.
-- **Live panels**, as in the agents' welcome: agents move in and do the work on the welcome's 20-row sample. A question is typed and the Orchestrator answers, the engine's run log fills in, the Data Engineer types each median into its blank and the Verifier ticks the results, and the Dashboard Designer drags a chart in and widens it by its curved corner. Every value is computed from those rows. Each panel plays when it scrolls into view and loops while visible.
-- **The field follows the page:** as you scroll, they pour from a globe into a scatter plot (sloping as the sample's correlation does), a ring of agent clusters in their colours, seven bars for the seven steps, and a wide globe at the end. They slosh with your scroll speed, scatter from the pointer and lean towards it.
-- **Scroll choreography** (GSAP and ScrollTrigger):
-  - the headline's letters fly apart as you leave the hero;
-  - the panels tip up from the floor in 3D;
-  - a band of words runs faster and turns with your scrolling;
-  - headings lean with scroll speed;
-  - the engine's tiles burst in from scattered places;
-  - the platform cards swing in like doors;
-  - the big numbers come down from huge;
-  - on wide screens, the seven steps scroll sideways while the section is pinned;
-  - the plans slide in from both sides, and a giant wordmark rises letter by letter.
-- **Agents on the page:** besides the panels, the agents' cursors visit each section as it arrives:
-  - the Orchestrator writes your goal and the Statistician points to Try for free;
-  - the ML Engineer switches the code to TypeScript, copies the call and switches back;
-  - the Statistician picks engine disciplines, the Orchestrator walks the platform, the Verifier recounts the big numbers, and the Data Engineer follows the steps.
-- **Motion throughout:** the counts count up and the API code types itself out. three.js and GSAP load separately, only for this page. With reduced motion, the field is still and everything shows its finished state.
-- **Ask AI** shows the studio's own thinking orb, cycling through the states it uses (waiting, planning, running an analysis, training, writing) inside a turning glass sphere.
-- **The engine** lists its analyses by discipline, counted from the engine contract, with sample code (Python, TypeScript, cURL) for the real API.
-- **Notebooks** describes the Jupyter (Python and R) and SQL notebooks and how they stay in sync with the studio and the agents: live sync, lineage, what changed, merge, reactive cells, working together, pins, and the work following the table across devices.
-- **Where it runs** describes the deployment: your browser, the web server, the engine and the notebook kernels on Google Cloud Run, Cloud Storage for large files, and AI routing (ARC, then Gemini, or your own keys).
-- **The seven steps**, the agents and links to the source.
+The page is short and built to sell: what the studio is, the problems it solves, what sets it apart, Claude inside, the agent team, the seven steps, the numbers and the plans. It is black, with Source Serif headlines and champagne italic accents, Zilla Slab numerals, hairlines, and Claude's coral used sparingly. Icons stand on their own, never inside a box. Cards have a soft inner light and a glow that follows the pointer.
+- **The intro, in particles:** the screen opens on scattered stars that spiral into a black hole at the centre while the core pulses hotter and the camera trembles. It detonates in a shockwave, the particles write **Data Science Studio** in the brand face (stacked in three lines on a portrait phone) and hold it, then flow into the data globe while the headline rises over them. Any key, scroll or **Skip intro** ends it at once.
+- **The headline:** "A data science team for everything you f…", with the last word typed in, a **Powered by Claude** badge, one sentence on what the studio does (SQL, statistics, machine learning, dashboards and reports in one place; do each step yourself or hand the job to the agents powered by Claude; every number from a real engine), **Try for free** and **See plans**, and "Free to start · No credit card · Nothing to install".
+- **Live panels:** the Agents, Engine and Dashboard cards play on the welcome's 20-row sample as they scroll into view: a question is typed and answered, the engine's run log fills in, the Data Engineer types each median into its blank and the Verifier ticks the results, and the Dashboard Designer drags a chart in.
+- **The problems it solves:** four problems (five tools for one project, AI that makes up numbers, notebooks that drift from the dashboard, results nobody can reproduce). As you scroll, a line is drawn through each problem and it dims, then the studio's fix slides in with a green tick, and the Verifier's cursor marks them **Solved**.
+- **What sets it apart:** six tiles of things other tools don't do together: the agents doing the work on your page (with a live plan of five tasks), numbers you can trust (0 numbers written by AI), notebooks in live sync (a Python cell and the studio table side by side), the engine's analyses (counted from the engine contract, with their names running past), bring your Tableau and Power BI work, and a run exported as a notebook that gives the same answer. The Data Engineer's cursor visits the tiles.
+- **Claude inside:** "Claude's frontier models power the studio": Claude plans the work, writes the SQL, Python and R, and explains the results, while every number still comes from the engines. No model names are shown.
+- **The agent team:** all 23 specialists in their colours, what they do (plan, split, run every step where you can watch, pause or undo, and check each other), and how to start them with **Ask AI**.
+- **Seven steps, in order:** the steps as cards; on wide screens they scroll sideways while the section is pinned.
+- **The numbers:** analyses, agents and steps, coming down from huge as they arrive.
+- **Plans:** **Free** ($0, forever), **Pro** ($19 a month) and **Team** ($49 a month per person). Pro and Team are marked **Coming soon**: people **reserve** them, free, with no card and nothing to pay. Reserving needs a sign-in: signed-out people sign in first and come back to the plans with the reservation done. A reserved plan shows **Pro reserved** with **Cancel**; one reservation per person, the latest choice wins. The owner sees them under **Sales** in the owner dashboard. The Pro card has a slow champagne sheen and the Statistician's cursor points to **Reserve Pro**. The feature lists of the paid plans are a draft until payments arrive.
+- **Last call and footer:** "Your data deserves a whole team." with **Try for free**, a giant wordmark that rises letter by letter, and links to the steps, agents, sections, pricing, privacy and terms. The studio shows no links to its source code.
+- **The field follows the page** (three.js on the GPU, up to 65,000 particles with springs, curl-noise flow and bloom): a scatter for the problems, a ring of agent clusters for the team, seven bars for the steps and a wide globe for the plans. Scrolling throws it with inertia, the pointer leaves a vortex wake, a click sends a shockwave, and holding opens a black hole that explodes when you let go. Devices without a real GPU get a lighter version.
+- **Scroll motion** (GSAP and ScrollTrigger): the headline's letters fly apart as you leave the hero, panels tip up from the floor and tilt towards the pointer with particles running around their borders, headings lean with scroll speed, the struck-through problems, tiles rising into place and the big numbers. three.js and GSAP load only for this page. With reduced motion, the field is still and everything shows its finished state.
+
+**Plan reservations, on the server.** `GET /api/plans/reservation` returns whether you are signed in and the plan you reserved; `POST /api/plans/reserve` with `{ "plan": "pro" | "team" | null }` reserves or cancels (signed-in people only; `null` cancels). The studio's server keeps them in the engine's owner area (`/v2/owner/reservations`), one per account, outside every workspace, and they never age out.
 
 ## The seven steps
 
@@ -441,11 +431,19 @@ The agents work in both.
 
 ---
 
-## AI: ARC first, Gemini as backup, your own keys, and working without AI
+## AI: Claude, ARC and Gemini in the owner's order, your own keys, and working without AI
 
 Every panel where AI suggests something (Import's recommended approach, Explore's insights, the model recommendation, the dashboard's insights, the model explanation, agent analysis, AI hypotheses) is marked the same way: a living colour tile with the AI mark, each panel in its own design. When AI is unavailable and the text comes from built-in rules instead, the tile says *Summary*.
 
-**ARC is the default AI route; Gemini is the backup.** Every AI request goes to ARC first (the studio's `ARC_API_KEY`, or the visitor's own ARC key), and only falls back to Gemini when ARC can't answer.
+**The owner picks which AI answers, and in what order.** The studio has three routes: **Claude** (Anthropic's API, `ANTHROPIC_API_KEY`), **ARC** (`ARC_API_KEY`) and **Gemini** (`GEMINI_API_KEY`). In the owner dashboard's **AI** page the owner turns each one on or off and puts them in order; every AI request goes to the first route that is on and has a key, and moves to the next one when it can't answer. The default order is Claude, then ARC, then Gemini. Visitors who add their own keys still use them.
+
+- **Claude (`claudeClient.ts`).** Claude Haiku 5.5 by default (the owner can choose Sonnet 5.5 or Opus 5.5, and low, medium or high thinking). AI only writes words, plans and code here — every number comes from the engines — so the studio keeps each call small and cheap:
+  - **Rules first, then one call.** Agent commands that the built-in rules can plan never reach AI. Otherwise the planner makes **one** call. With Claude, that call carries the full catalog of 119 capabilities and every agent's skill sheet as a fixed system prompt that is **cached for an hour**, so later plans read it at a tenth of the price, and a plan never needs a second "full list" call.
+  - **Short, exact answers.** Plans and other JSON answers use Claude's structured output (a strict JSON schema), with low thinking and a tight token limit, so there is nothing to clean up and nothing to retry. The model agent's tool calls keep their own shape.
+  - **The same question is answered from memory** for 30 minutes (per person, never shared between people), for free.
+  - **Every call's cost is counted** from the usage Claude reports (new, cached and written prompt tokens, and output tokens, at Anthropic's prices) and shown in the owner dashboard.
+  - With about $6 of credit, Haiku 5.5 covers roughly 15,000 typical agent plans or AI answers (about $0.0003–0.0004 each once the catalog is cached); the AI page shows the real average from today's calls.
+- **Daily spending limits.** On the AI page the owner sets a limit in dollars for **everyone together** and for **each person** (and an own limit for anyone, from their page in **Users**). Days are UTC days. When a limit is reached, Claude stops for that person or for everyone until midnight UTC; the next route in the list answers (ARC and Gemini cost the studio nothing), and without one, features use their built-in versions and say so. Limits are checked on the studio server and kept in step with the engine's totals every minute, so several servers share them.
 
 - **Through ARC (optional, recommended):** with `ARC_API_KEY` set (and `ARC_BASE_URL` for your own ARC; without it the public ARC at `https://arc-ai.run.place/v1` is used, and a bare address gets `/v1` added), every AI call goes to [ARC](https://github.com/thedeepakreddy/ARC-AI_Runtime_and_connectivity) first (`arcClient.ts`). ARC holds the owner's provider keys — several per provider, across providers — and picks a healthy free model and key for each call, with its own fallback. The studio's requests (JSON schemas, the ML agent's tool calls) are translated to ARC's OpenAI-compatible API and back, so every feature works unchanged. JSON answers are cleaned first: free models often add a sentence, a Markdown fence or their reasoning (`<think>…</think>`) around the JSON, which would otherwise be lost. `ARC_MODEL` picks the model (default `auto`). If ARC can't answer, the studio falls back to `GEMINI_API_KEY`, then a visitor's own key, then its built-in versions; the AI notice says when ARC is the problem and why. Check a deployment with `ARC_BASE_URL=… ARC_API_KEY=… npx tsx scripts/arc-smoke.ts`.
 - **Server key:** the server uses `GEMINI_API_KEY` when it's set (after ARC, when ARC is configured).
@@ -575,7 +573,9 @@ The person who runs the studio gets their own dashboard at **`/owner`**: black, 
 - **Users.** Everyone, signed in or not: name, email, how they signed in, city and country, first and last visit, analyses, AI calls, errors, devices and risk. A person's sheet shows their devices and places, recent activity, other accounts on the same device, flags and a private note. **Suspend** (everything) or **Block AI only**, with a reason that only owners see; the person gets a polite message, and it takes effect within seconds.
 - **Errors & logs.** Errors from the engine, the studio server, the notebook kernels and people's browsers, grouped by cause (whatever the numbers or names in the message), with how often, how many people, the stack trace, the request and the version. Mark an issue New, Looking, Known or Resolved (a resolved one that happens again is new again). **Copy fix prompt for Claude** copies a ready task with the error, where it happens and the stack, and no one's name or email.
 - **Abuse & security.** Flags from simple rules: very heavy use, many accounts on one device, many free workspaces from one network, throwaway email domains and repeated rate-limit refusals. Review, suspend or dismiss each.
-- **Usage, Health, Settings.** What is used per day; whether the studio, engine, kernels and AI are working and how fast; an **announcement banner** for everyone; the owners; and a log of what owners did. **Sales** shows "Sales start with Stripe" until payments are added.
+- **AI.** Which AI answers — Claude, ARC and Gemini, each with an on/off switch, in the order they are tried (arrows move them) — and whether each has a key on the server. Claude's model and how hard it thinks. The daily AI spending limits, for everyone together and for each person. What AI cost today and per day for 14 days, calls and how many were answered from memory, how much of the prompt was read from Claude's cache, the average cost of a call (and how many calls a dollar buys at today's mix), and today's spending by person, by feature and by route. A person's page in **Users** shows their AI spending today and their own limit.
+- **Sales.** Before payments exist: how many people reserved Pro and Team on the front page, what that would be a month if all of them paid, reservations per day for 30 days, and who reserved which plan and when. Nobody has paid; when payments are added with Stripe, revenue goes here too.
+- **Usage, Health, Settings.** What is used per day; whether the studio, engine, kernels and AI are working and how fast; an **announcement banner** for everyone; the owners; and a log of what owners did.
 
 **What is collected, and how.** The studio's server notes each person's account (or anonymous workspace), how they signed in, browser and system, a device cookie (`dss_device`), and a rough place: the city, country and a position rounded to about 10 km from the [DB-IP Lite](https://db-ip.com) city database, plus the network with its last part removed (`/24` or `/48`). The full IP address is never stored. It also counts what features are used (never data, file names, prompts or code), the errors people hit, and rate-limit refusals. Events go to the engine in batches every 20 s and are kept under `_owner/` in its storage, outside every workspace. Every number is a count of these events. *IP geolocation by DB-IP*, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/); the Docker image downloads the database when it is built.
 
@@ -674,7 +674,7 @@ cd mlops_service && pytest tests && ruff check .
 
 ## Run it locally
 
-**Requirements:** Node.js 18–22+, Python 3.11, and optionally an ARC key (`ARC_API_KEY`, the main AI route) and/or a Gemini API key (the backup).
+**Requirements:** Node.js 18–22+, Python 3.11, and optionally an AI key: Claude (`ANTHROPIC_API_KEY`), ARC (`ARC_API_KEY`) and/or Gemini (`GEMINI_API_KEY`).
 
 ```bash
 git clone https://github.com/thedeepakreddy/DataScienceStudio.git
@@ -685,6 +685,7 @@ npm install
 Create `.env` (optional, since visitors can also add their own key in the app):
 
 ```env
+ANTHROPIC_API_KEY=your_claude_api_key
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
@@ -782,6 +783,7 @@ For example: `GOOGLE_CLIENT_ID=… GITHUB_APP_CLIENT_ID=… GITHUB_APP_SLUG=… 
   - `ML_SERVICE_URL` = the ML service's URL
   - `ARC_API_KEY` = the studio's own ARC key, and `ARC_BASE_URL` = `https://<your ARC>/v1` if it isn't the public ARC (optional, recommended). `/api/ai/status` shows `"arc": {"configured": true}` once the server sees them.
   - `GEMINI_API_KEY` = your key (optional; a fallback when ARC is set)
+  - `ANTHROPIC_API_KEY` = your Claude API key (optional; Claude is first in the default order, and the owner dashboard's AI page sets the order, the model and the daily limits). `/api/ai/status` shows `"studioKeys": {"claude": true}` once the server sees it.
   - `NODE_ENV=production`
   - `SESSION_SECRET` = 32+ random characters (`openssl rand -hex 32`)
   - On the ML service: `ENGINE_REQUIRE_TENANT=1`
@@ -796,6 +798,8 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 
 ```text
 ├── server.ts                 Express server: app, API, AI gateway, ML proxy, jobs
+├── claudeClient.ts           Claude (Anthropic API): requests, caching, structured output, cost per call
+├── aiBudget.ts               The owner's AI routes and daily spending limits
 ├── auth.ts                   Sessions, sign-in (Google, single sign-on) and workspaces
 ├── github.ts                 Continue with GitHub and the GitHub connector (one GitHub App)
 ├── emailSignIn.ts            Email sign-in links (Resend)
@@ -840,7 +844,7 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 - **Database and API imports** are copies taken when you import; to refresh them, re-import (Model → Automate can re-import on a schedule for public sources).
 - **Tableau and Power BI imports rebuild the essentials, not a pixel copy:** formatting, maps, parameters, table calculations, level-of-detail expressions and complex DAX aren't carried over, and old `.tde` extracts and live connections can't be read. The conversion report says exactly what came across.
 - **Notebook kernels run on one server.** Kernels live in the kernel service's single instance (three at once by default, two per workspace), and stop when idle or when the service restarts; a cell can then be run again on a fresh kernel. Code in a kernel can reach the internet (to install a package, for example), but only its own workspace on the engine. Serving many people at once needs a kernel per container (see [`docs/DEPLOY_ENGINE.md`](docs/DEPLOY_ENGINE.md)).
-- **AI features need an AI key:** ARC first (the owner's `ARC_API_KEY` or your own ARC key), with a Gemini key as the backup. Everything else works without one.
+- **AI features need an AI key:** Claude (`ANTHROPIC_API_KEY`), ARC or Gemini on the server, in the order the owner chooses, or your own ARC or Gemini key. Everything else works without one. When the owner's daily AI limit is reached, Claude waits until midnight UTC (ARC and Gemini still answer if they are on).
 
 ---
 
@@ -862,10 +866,26 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 
 ## License
 
-The studio is **source available** under the [Business Source License 1.1](LICENSE) (BUSL-1.1), © 2026 Gorisi Deepak Reddy.
+The studio is **proprietary**: © 2026 Gorisi Deepak Reddy, all rights reserved ([LICENSE](LICENSE)). You may not use, host, copy, modify or distribute it, or any part of it, without written permission. For a license, ask at thedeepakreddy1@gmail.com.
 
-- **You may** read, copy, modify and redistribute the code, use it for learning, testing and development, and use it in production, including hosting it for your own organisation.
-- **You may not** offer it (or a modified version, or a product whose main value is its functionality) to others as a hosted, managed or embedded service without a commercial license. Ask at thedeepakreddy1@gmail.com.
-- **It becomes open source:** each version switches to the GNU Affero General Public License v3.0 four years after it is published.
-- Versions published before 29 November 2026 were released under the MIT License and stay under it.
+- **The engine keeps its own license.** `mlops_service/` (the Data Science Engine) stays under the [Business Source License 1.1](mlops_service/LICENSE), as in its own repository.
+- Third-party packages, fonts and images keep their own licenses.
+- Versions published before this change keep the license they were published under (MIT before 29 November 2026, then BUSL-1.1).
 
+
+## Usage limits
+
+Like Claude's plans, each person has two meters, **AI** (dollars the studio pays) and **Studio** (work units: an analysis is 1, a forecast 3, training 5, AutoML 10). Each meter has a 5-hour window and a weekly window, and both start at first use.
+
+| Plan | AI / 5 h | AI / week | Studio / 5 h | Studio / week | Notebooks | Upload | Schedules |
+|---|---|---|---|---|---|---|---|
+| Guest | none | none | 15 | 30 | 0 | 10 MB | 0 |
+| Free | $0.10 | $0.50 | 100 | 400 | 2 | 100 MB | 0 |
+| Pro | $1.20 | $5.00 | 800 | 4000 | 6 | 1 GB | 10 |
+| Team | $2.00 | $8.00 | 1200 | 6000 | 10 | 2 GB | 20 |
+
+- **Owner dashboard → Limits:** edit every plan and the work weights. For one person you can change their plan, apply a multiplier, set their own numbers, set an end date, reset their windows or give them extra usage. You can also reset everyone. Each change sends the person a notification in the studio.
+- **Own AI keys:** ARC keys only. Add any provider's keys in ARC and ARC routes them. Own keys are for Pro and Team (the owner can change this). Calls made with your own key count 10× less on the AI meter (the owner can change the factor), so they aren't unlimited.
+- **Owners** (`OWNER_EMAILS`) have no limits: no meters, no rate limits and no daily AI caps.
+- **Anti-bypass:** every limit is checked on the server before the work starts. Charges are reserved first and then settled. Gmail dots and `+tags` count as one person. Throwaway email domains get the Guest plan. Guest and Free use is also counted per device and per network. Notebook cell time is capped. Uploads are capped, including signed upload URLs. The record is shared through the engine, and if that record can't be loaded, work is blocked rather than allowed.
+- Endpoints: `GET /api/usage` and `POST /api/notices/read`. The engine side is `/v2/owner/usage*` and `/v2/owner/notices*`.

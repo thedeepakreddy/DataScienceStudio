@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 import { FolderOpen, Brush, Compass, Sigma, Cpu, LayoutGrid, FileText, type LucideIcon } from 'lucide-react';

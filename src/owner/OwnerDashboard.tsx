@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 // The owner dashboard: black, liquid glass, Apple-style. Every section takes its data as props,
@@ -10,18 +11,22 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Activity, AlertTriangle, Ban, Bell, Bug, ChevronRight, CircleDollarSign, Copy, Gauge, Github, Globe2, HeartPulse, LayoutDashboard, LogOut,
-  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Users, X,
+  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, SlidersHorizontal, Ticket, Users, X,
 } from 'lucide-react';
+import { AiLimitRow } from './AiView';
+import { PersonLimits, type PersonChange } from './LimitsView';
+import AppIcon from '../components/AppIcon';
+import AiIcon from '../components/AiIcon';
 import Globe, { type GlobePoint } from './Globe';
 import { avatarUrl, getAvatar } from '../utils/avatar';
 import Pulse from './Pulse';
 import { Backdrop, Btn, C, FONT, Flag, Glass, Kpi, Panel, Pill, Segmented, levelTint } from './ui';
-import type { Flag as FlagT, Issue, LogRow, Overview, Service, UserDetail, UserRow } from './types';
+import type { Flag as FlagT, Issue, LogRow, Overview, Reservations, Service, UsagePolicy, UsageRow, UserDetail, UserRow } from './types';
 
-export type Section = 'overview' | 'users' | 'errors' | 'abuse' | 'sales' | 'usage' | 'health' | 'settings';
+export type Section = 'overview' | 'users' | 'errors' | 'abuse' | 'ai' | 'limits' | 'sales' | 'usage' | 'health' | 'settings';
 export const NAV: [Section, string, React.ComponentType<{ className?: string }>][] = [
   ['overview', 'Overview', LayoutDashboard], ['users', 'Users', Users], ['errors', 'Errors & logs', Bug], ['abuse', 'Abuse & security', ShieldAlert],
-  ['sales', 'Sales', CircleDollarSign], ['usage', 'Usage', Gauge], ['health', 'Health', HeartPulse], ['settings', 'Settings', Settings],
+  ['ai', 'AI', AiIcon], ['limits', 'Limits', SlidersHorizontal], ['sales', 'Sales', CircleDollarSign], ['usage', 'Usage', Gauge], ['health', 'Health', HeartPulse], ['settings', 'Settings', Settings],
 ];
 
 const ago = (t: number) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
@@ -47,7 +52,7 @@ export function Shell({ section, onSection, alerts, owner, children, tone = 'cal
       {/* Floating glass sidebar (desktop) */}
       <Glass as="aside" radius={30} strength="regular" className="hidden lg:flex fixed left-4 top-4 bottom-4 w-[248px] flex-col p-3 z-20">
         <div className="flex items-center gap-3 px-3 pt-2 pb-5">
-          <span className="w-9 h-9 rounded-[11px] flex items-center justify-center font-bold text-[15px]" style={{ background: 'linear-gradient(135deg,#0A84FF,#5E5CE6)', color: '#fff' }}>D</span>
+          <AppIcon size={36} tone="onDark" />
           <div className="leading-tight"><p className="text-[15px] font-semibold">Data Science Studio</p><p className="text-[12px]" style={{ color: C.text2 }}>Owner</p></div>
         </div>
         <nav className="flex flex-col gap-0.5" aria-label="Sections">
@@ -252,7 +257,10 @@ export function Sheet({ onClose, children }: { onClose: () => void; children: Re
   );
 }
 
-export function UserSheet({ u, onClose, onAction }: { u: UserDetail; onClose: () => void; onAction: (action: string, extra?: Record<string, unknown>) => void }) {
+export function UserSheet({ u, onClose, onAction, usage, onUsage }: {
+  u: UserDetail; onClose: () => void; onAction: (action: string, extra?: Record<string, unknown>) => void;
+  usage?: { row: UsageRow; policy: UsagePolicy } | null; onUsage?: (c: PersonChange) => void;
+}) {
   const [note, setNote] = useState(u.note);
   return (
     <Sheet onClose={onClose}>
@@ -273,6 +281,9 @@ export function UserSheet({ u, onClose, onAction }: { u: UserDetail; onClose: ()
         {([['Analyses', u.counts.runs], ['AI calls', u.counts.ai], ['Errors hit', u.counts.errors], ['Rate-limited', u.counts.limited]] as const).map(([k, v]) => (
           <div key={k} className="rounded-[20px] p-3" style={{ background: 'rgba(255,255,255,0.06)' }}><p className="text-[12px]" style={{ color: C.text2 }}>{k}</p><p className="text-[22px] font-semibold tabular-nums">{v.toLocaleString()}</p></div>))}
       </div>
+      {u.aiToday && <AiLimitRow today={u.aiToday} onSet={v => onAction('ai-limit', { usd: v })} />}
+      {usage && onUsage && <section><h3 className="text-[15px] font-semibold mb-3">Usage limits</h3>
+        <PersonLimits key={JSON.stringify(usage.row.rule)} row={usage.row} policy={usage.policy} onAct={onUsage} /></section>}
       <section><h3 className="text-[15px] font-semibold mb-2">Devices</h3>
         <ul className="space-y-2">{u.devices.map((d, i) => (
           <li key={`${d.id}${i}`} className="flex items-center gap-3 rounded-2xl p-3" style={{ background: 'rgba(255,255,255,0.05)' }}>
@@ -399,15 +410,44 @@ export function AbuseView({ flags, rules, heaviest, suspendedCount, onAct }: {
 }
 
 // ------------------------------------------------------------------ sales, usage, health, settings
-export function SalesView() {
+/** Sales: before payments exist, the plans people reserved on the front page (one per person). */
+export function SalesView({ data }: { data: Reservations | null }) {
+  if (!data) return <Panel><p className="py-10 text-center text-[15px]" style={{ color: C.text2 }}>Loading reservations…</p></Panel>;
+  const planName = { pro: 'Pro', team: 'Team' } as const;
   return (
-    <Panel>
-      <div className="py-10 text-center max-w-md mx-auto">
-        <span className="mx-auto w-16 h-16 rounded-[20px] flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#FFD60A,#FF9F0A)' }}><CircleDollarSign className="w-8 h-8 text-black" /></span>
-        <h2 className="mt-5 text-[24px] font-bold tracking-[-0.02em]">Sales start with Stripe</h2>
-        <p className="mt-2 text-[15px]" style={{ color: C.text2 }}>When payments are added, this shows monthly revenue, paying customers, free → paid, churn, plans and every payment, from Stripe itself.</p>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Kpi label="Plans reserved" value={data.total} icon={Ticket} tint={C.orange} spark={data.series.map(d => d.reserved)} />
+        <Kpi label={`Pro · $${data.prices.pro} a month`} value={data.plans.pro} icon={Users} tint={C.blue} />
+        <Kpi label={`Team · $${data.prices.team} a month`} value={data.plans.team} icon={Users} tint={C.purple} />
+        <Kpi label="A month, if all of them pay" value={data.monthlyUsd} format={v => `$${Math.round(v).toLocaleString()}`} icon={CircleDollarSign} tint={C.green} />
       </div>
-    </Panel>
+      <Panel title="Reserved per day (30 days)">
+        <div style={{ height: 180 }}><ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data.series}><CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+            <XAxis dataKey="day" {...axis} tickFormatter={d => String(d).slice(5)} interval={6} /><YAxis {...axis} width={32} allowDecimals={false} /><Tooltip {...tip} />
+            <Bar dataKey="reserved" name="Reserved" fill={C.orange} radius={[6, 6, 0, 0]} /></BarChart>
+        </ResponsiveContainer></div>
+      </Panel>
+      <Panel title="Who reserved">
+        {data.rows.length ? (
+          <ul className="divide-y" style={{ borderColor: C.line }}>
+            {data.rows.map(r => (
+              <li key={r.acct} className="py-2.5 flex items-center gap-3 text-[14px]">
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate font-medium">{r.name || r.email || r.acct}</span>
+                  {r.email && r.name && <span className="block truncate text-[12.5px]" style={{ color: C.text3 }}>{r.email}</span>}
+                </span>
+                {r.country && <span className="text-[12.5px] hidden sm:inline" style={{ color: C.text3 }}>{r.country}</span>}
+                <Pill tint={r.plan === 'pro' ? C.blue : C.purple}>{planName[r.plan]}</Pill>
+                <span className="tabular-nums text-[12.5px] w-[92px] text-right" style={{ color: C.text2 }}>{new Date(r.at).toLocaleDateString()}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="py-6 text-center text-[14px]" style={{ color: C.text2 }}>No reservations yet. People reserve Pro or Team from the plans on the front page.</p>}
+        <p className="mt-4 text-[12.5px]" style={{ color: C.text3 }}>Nobody has paid: a reservation is a signed-in person saying they want the plan. When payments are added with Stripe, this page shows revenue and payments too.</p>
+      </Panel>
+    </div>
   );
 }
 

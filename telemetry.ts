@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 // What the owner dashboard knows comes from here: the studio's server notes who is using the
@@ -18,9 +19,9 @@ import type { NextFunction, Request, Response } from 'express';
 import { maskIp, type GeoLookup } from './geo';
 import { AI_ROUTES } from './security';
 
-export type OwnerEvent = { kind: 'seen' | 'use' | 'error' | 'limit' | 'owner'; t: number; [k: string]: unknown };
+export type OwnerEvent = { kind: 'seen' | 'use' | 'error' | 'limit' | 'owner' | 'ai'; t: number; [k: string]: unknown };
 export type Suspension = { by?: string; at?: number; reason?: string; scope: 'all' | 'ai' };
-export type OwnerState = { suspended: Record<string, Suspension>; announcement: { text: string; on: boolean; at?: number } };
+export type OwnerState = { suspended: Record<string, Suspension>; announcement: { text: string; on: boolean; at?: number }; ai?: unknown; usage?: unknown };
 
 export const DEVICE_COOKIE = 'dss_device';
 const SEEN_EVERY_MS = 4 * 60_000;           // "online" on the dashboard means seen in the last 5 minutes

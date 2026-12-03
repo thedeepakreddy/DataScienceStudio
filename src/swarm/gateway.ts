@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 import { isIdentifierColumn } from '../utils/csvParser';
@@ -91,6 +92,12 @@ function datasetContext(ds: Dataset) {
 const normaliseRequest = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim();
 const schemaKey = (ds: Dataset) => ds.columns.map(c => `${c.name}:${c.type}`).join('|');
 
+// The full lists never change while the page is open: built once.
+let fullCatalog: string | null = null;
+let fullSkills: string | null = null;
+const FULL_CATALOG = () => (fullCatalog ??= catalogLines());
+const FULL_SKILLS = () => (fullSkills ??= rolesLine(Object.keys(CAPABILITIES)));
+
 export function planCacheKey(request: string, ds: Dataset) {
   return `v${CATALOG_VERSION}::${normaliseRequest(request)}::${schemaKey(ds)}`;
 }
@@ -122,14 +129,17 @@ export async function planRequest(request: string, ds: Dataset | null, opts: { a
       request,
       catalog: catalogLines(full ? undefined : ids),
       skills: rolesLine(full ? Object.keys(CAPABILITIES) : ids),
+      // Used instead when Claude answers first: every capability, cached on the server for everyone.
+      ...(full ? {} : { fullCatalog: FULL_CATALOG(), fullSkills: FULL_SKILLS() }),
       dataset: { filename: ds.filename, rows: ds.rows.length, compact: compactColumns(ds) },
       history: (opts.history ?? []).slice(-4).map(h => ({ role: h.role, content: h.content.slice(0, 300) })),
     }),
   });
   let res = await ask(false);
   let body = await res.json().catch(() => null);
-  // A plan that names a capability the short list left out: ask once more with every capability.
-  if (res.ok && body && normaliseAiTasks(body.tasks).some(t => !ids.includes(t.capability))) {
+  // A plan that names a capability the short list left out: ask once more with every capability
+  // (never needed when the server already used them all).
+  if (res.ok && body && body.catalogScope !== 'full' && normaliseAiTasks(body.tasks).some(t => !ids.includes(t.capability))) {
     const again = await ask(true);
     const againBody = await again.json().catch(() => null);
     if (again.ok && againBody) {

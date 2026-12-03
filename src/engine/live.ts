@@ -1,6 +1,7 @@
 /**
  * @license
- * SPDX-License-Identifier: BUSL-1.1
+ * Copyright (c) 2026 Gorisi Deepak Reddy. All rights reserved.
+ * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
 import type { CatalogEvent } from './client';
@@ -26,7 +27,7 @@ let state: LiveState = 'off';
 let lastSeq: number | null = null;
 let started = false;
 let hiddenTimer: ReturnType<typeof setTimeout> | null = null;
-const KNOWN_TYPES = ['hello', 'catalog', 'engine', 'presence', 'presence-left', 'cell-edit', 'cell-focus', 'project'];
+const KNOWN_TYPES = ['hello', 'catalog', 'engine', 'presence', 'presence-left', 'cell-edit', 'cell-focus', 'project', 'usage'];
 
 function setState(s: LiveState) {
   if (s === state) return;
