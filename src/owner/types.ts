@@ -52,3 +52,8 @@ export type AiSpend = {
   series: { day: string; usd: number; calls: number }[];
   settings: AiSettings;
 };
+export type Reservations = {
+  total: number; plans: Record<'pro' | 'team', number>; prices: Record<'pro' | 'team', number>; monthlyUsd: number;
+  series: { day: string; reserved: number }[];
+  rows: { acct: string; plan: 'pro' | 'team'; at: number; first: number; name?: string | null; email?: string | null; country?: string | null }[];
+};

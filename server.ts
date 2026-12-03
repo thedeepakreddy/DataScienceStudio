@@ -25,7 +25,7 @@ import { rateLimitMiddleware, securityHeaders } from './security';
 import { createEmailSignIn } from './emailSignIn';
 import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
-import { createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
+import { acctOf, createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
 import { openGeo, type GeoLookup } from './geo';
 
 const app = express();
@@ -2867,7 +2867,7 @@ app.all('/api/kernel/*', async (req, res) => {
 
 // The owner dashboard's data: /api/owner/<path> → the engine's /v2/owner/<path>, for owners only.
 // The key that opens the owner area is derived from ENGINE_TOKEN and never leaves this server.
-const OWNER_PATHS = /^(overview|users|users\/[^?]+|issues|log|flags|state|audit|actions|ai)$/;
+const OWNER_PATHS = /^(overview|users|users\/[^?]+|issues|log|flags|state|audit|actions|ai|reservations)$/;
 app.get('/api/owner/whoami', (req, res) => {
   if (!isOwner(req, OWNERS)) return res.status(403).json({ error: 'Owners only.', code: 'not_owner' });
   res.set('Cache-Control', 'no-store');
@@ -2929,6 +2929,40 @@ app.all('/api/owner/*', async (req, res) => {
   } catch (err: any) {
     console.error('[studio] /api/owner proxy failed:', err?.message || err);
     return res.status(503).json({ error: 'The engine is unavailable right now.' });
+  }
+});
+
+// Plan reservations: before payments exist, a signed-in person can reserve Pro or Team from the
+// front page. One per person, kept by the engine's owner area; owners see them under Sales.
+const PLAN_NAMES = new Set(['pro', 'team']);
+const reservationFetch = async (path: string, init: RequestInit = {}) => {
+  const r = await fetch(`${await getMlServiceUrl()}/v2/owner/${path}`, {
+    ...init, headers: ownerHeaders(init.body ? { 'Content-Type': 'application/json' } : {}), signal: AbortSignal.timeout(15_000),
+  });
+  const body: any = await r.json().catch(() => ({}));
+  if (!r.ok) throw Object.assign(new Error(body?.detail?.error ?? body?.error ?? `engine ${r.status}`), { status: r.status });
+  return body;
+};
+app.get('/api/plans/reservation', async (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  if (req.session?.kind !== 'user') return res.json({ signedIn: false, plan: null });
+  try {
+    const r = await reservationFetch(`reservations?days=1&acct=${encodeURIComponent(acctOf(req)!)}`);
+    res.json({ signedIn: true, plan: r?.mine?.plan ?? null, at: r?.mine?.at ?? null });
+  } catch {
+    res.json({ signedIn: true, plan: null, unavailable: true });
+  }
+});
+app.post('/api/plans/reserve', async (req, res) => {
+  if (req.session?.kind !== 'user') return res.status(401).json({ error: 'Sign in to reserve a plan.', code: 'sign_in' });
+  const plan = req.body?.plan ?? null;
+  if (plan !== null && !PLAN_NAMES.has(plan)) return res.status(400).json({ error: 'Unknown plan.' });
+  try {
+    const r = await reservationFetch('reservations', { method: 'POST', body: JSON.stringify({ acct: acctOf(req), plan, name: req.session.name || undefined, email: req.session.email || undefined }) });
+    res.json({ plan: r?.reservation?.plan ?? null, at: r?.reservation?.at ?? null });
+  } catch (err: any) {
+    console.error('[studio] reservation failed:', err?.message || err);
+    res.status(503).json({ error: 'Reservations are unavailable right now. Please try again in a minute.' });
   }
 });
 

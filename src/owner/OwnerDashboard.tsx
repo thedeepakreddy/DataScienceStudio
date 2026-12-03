@@ -10,7 +10,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Activity, AlertTriangle, Ban, Bell, Bug, ChevronRight, CircleDollarSign, Copy, Gauge, Github, Globe2, HeartPulse, LayoutDashboard, LogOut,
-  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Users, X,
+  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Ticket, Users, X,
 } from 'lucide-react';
 import { AiLimitRow } from './AiView';
 import AppIcon from '../components/AppIcon';
@@ -19,7 +19,7 @@ import Globe, { type GlobePoint } from './Globe';
 import { avatarUrl, getAvatar } from '../utils/avatar';
 import Pulse from './Pulse';
 import { Backdrop, Btn, C, FONT, Flag, Glass, Kpi, Panel, Pill, Segmented, levelTint } from './ui';
-import type { Flag as FlagT, Issue, LogRow, Overview, Service, UserDetail, UserRow } from './types';
+import type { Flag as FlagT, Issue, LogRow, Overview, Reservations, Service, UserDetail, UserRow } from './types';
 
 export type Section = 'overview' | 'users' | 'errors' | 'abuse' | 'ai' | 'sales' | 'usage' | 'health' | 'settings';
 export const NAV: [Section, string, React.ComponentType<{ className?: string }>][] = [
@@ -403,15 +403,44 @@ export function AbuseView({ flags, rules, heaviest, suspendedCount, onAct }: {
 }
 
 // ------------------------------------------------------------------ sales, usage, health, settings
-export function SalesView() {
+/** Sales: before payments exist, the plans people reserved on the front page (one per person). */
+export function SalesView({ data }: { data: Reservations | null }) {
+  if (!data) return <Panel><p className="py-10 text-center text-[15px]" style={{ color: C.text2 }}>Loading reservations…</p></Panel>;
+  const planName = { pro: 'Pro', team: 'Team' } as const;
   return (
-    <Panel>
-      <div className="py-10 text-center max-w-md mx-auto">
-        <span className="mx-auto w-16 h-16 rounded-[20px] flex items-center justify-center" style={{ background: 'linear-gradient(135deg,#FFD60A,#FF9F0A)' }}><CircleDollarSign className="w-8 h-8 text-black" /></span>
-        <h2 className="mt-5 text-[24px] font-bold tracking-[-0.02em]">Sales start with Stripe</h2>
-        <p className="mt-2 text-[15px]" style={{ color: C.text2 }}>When payments are added, this shows monthly revenue, paying customers, free → paid, churn, plans and every payment, from Stripe itself.</p>
+    <div className="space-y-5">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <Kpi label="Plans reserved" value={data.total} icon={Ticket} tint={C.orange} spark={data.series.map(d => d.reserved)} />
+        <Kpi label={`Pro · $${data.prices.pro} a month`} value={data.plans.pro} icon={Users} tint={C.blue} />
+        <Kpi label={`Team · $${data.prices.team} a month`} value={data.plans.team} icon={Users} tint={C.purple} />
+        <Kpi label="A month, if all of them pay" value={data.monthlyUsd} format={v => `$${Math.round(v).toLocaleString()}`} icon={CircleDollarSign} tint={C.green} />
       </div>
-    </Panel>
+      <Panel title="Reserved per day (30 days)">
+        <div style={{ height: 180 }}><ResponsiveContainer width="100%" height="100%">
+          <BarChart data={data.series}><CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+            <XAxis dataKey="day" {...axis} tickFormatter={d => String(d).slice(5)} interval={6} /><YAxis {...axis} width={32} allowDecimals={false} /><Tooltip {...tip} />
+            <Bar dataKey="reserved" name="Reserved" fill={C.orange} radius={[6, 6, 0, 0]} /></BarChart>
+        </ResponsiveContainer></div>
+      </Panel>
+      <Panel title="Who reserved">
+        {data.rows.length ? (
+          <ul className="divide-y" style={{ borderColor: C.line }}>
+            {data.rows.map(r => (
+              <li key={r.acct} className="py-2.5 flex items-center gap-3 text-[14px]">
+                <span className="flex-1 min-w-0">
+                  <span className="block truncate font-medium">{r.name || r.email || r.acct}</span>
+                  {r.email && r.name && <span className="block truncate text-[12.5px]" style={{ color: C.text3 }}>{r.email}</span>}
+                </span>
+                {r.country && <span className="text-[12.5px] hidden sm:inline" style={{ color: C.text3 }}>{r.country}</span>}
+                <Pill tint={r.plan === 'pro' ? C.blue : C.purple}>{planName[r.plan]}</Pill>
+                <span className="tabular-nums text-[12.5px] w-[92px] text-right" style={{ color: C.text2 }}>{new Date(r.at).toLocaleDateString()}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="py-6 text-center text-[14px]" style={{ color: C.text2 }}>No reservations yet. People reserve Pro or Team from the plans on the front page.</p>}
+        <p className="mt-4 text-[12.5px]" style={{ color: C.text3 }}>Nobody has paid: a reservation is a signed-in person saying they want the plan. When payments are added with Stripe, this page shows revenue and payments too.</p>
+      </Panel>
+    </div>
   );
 }
 

@@ -1383,3 +1383,31 @@ body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe 
   .nb-cell-actions .btn-icon { width: 30px; height: 30px; }
 }
 }
+
+/* ---- Front page, premium layer: hairlines, cards with depth and a pointer spotlight, the strike-through,
+   the Pro plan's champagne sheen and the analyses ticker. Calm colours; the motion is in GSAP. ---- */
+[data-landing] .lp-hairline-top { border-top: 1px solid rgba(255,255,255,0.08); }
+[data-landing] .lp-strike {
+  background-image: linear-gradient(rgba(245,245,245,0.85), rgba(245,245,245,0.85));
+  background-repeat: no-repeat; background-position: 0 58%; background-size: 100% 0.07em;
+}
+[data-landing] .lp-lux {
+  position: relative; isolation: isolate;
+  background: linear-gradient(180deg, rgba(22,22,22,0.92) 0%, rgba(12,12,12,0.92) 100%);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.07), inset 0 0 0 1px rgba(255,255,255,0.06), 0 30px 80px -40px rgba(0,0,0,0.9);
+  transition: box-shadow 400ms ease, transform 400ms cubic-bezier(.2,.8,.2,1);
+}
+[data-landing] .lp-lux:hover { box-shadow: inset 0 1px 0 rgba(255,255,255,0.1), inset 0 0 0 1px rgba(255,255,255,0.11), 0 40px 100px -40px rgba(0,0,0,0.95); }
+[data-landing] .lp-spot::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity 400ms ease;
+  background: radial-gradient(520px circle at var(--sx, 50%) var(--sy, 0%), rgba(233,215,184,0.075), transparent 55%);
+}
+[data-landing] .lp-lux:hover .lp-spot::before { opacity: 1; }
+@property --lp-sheen { syntax: '<angle>'; inherits: false; initial-value: 0deg; }
+[data-landing] .lp-sheen { padding: 1px; background: conic-gradient(from var(--lp-sheen), rgba(233,215,184,0.15), rgba(233,215,184,0.85) 12%, rgba(233,215,184,0.15) 26%, rgba(233,215,184,0.15) 62%, rgba(240,162,127,0.6) 74%, rgba(233,215,184,0.15) 86%); animation: lp-sheen 9s linear infinite; }
+@keyframes lp-sheen { to { --lp-sheen: 360deg; } }
+[data-landing] .lp-ticker { -webkit-mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); mask-image: linear-gradient(transparent, #000 18%, #000 82%, transparent); }
+[data-landing] .lp-ticker-track { animation: lp-ticker 90s linear infinite; }
+[data-landing] .lp-ticker:hover .lp-ticker-track { animation-play-state: paused; }
+@keyframes lp-ticker { to { transform: translateY(-50%); } }
+@media (prefers-reduced-motion: reduce) { [data-landing] .lp-sheen, [data-landing] .lp-ticker-track { animation: none; } }

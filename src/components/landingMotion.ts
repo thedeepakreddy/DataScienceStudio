@@ -24,8 +24,9 @@ import type { GpuField } from './landingGpu';
 //   data-from="left|right"  slides in from that side
 //   data-wordmark      its letters rise one by one
 //   data-reveal        rises into place (batched)
+//   data-strike        a problem: its [data-was] text is struck through and dims, then its [data-fix] arrives
 // The agents' page cursors ([data-page-cursor]) visit sections as they arrive:
-//   data-cursor-scene="hero|dev|engine|platform|numbers|steps"
+//   data-cursor-scene="hero|problems|standout|team|numbers|steps|plans"
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -171,6 +172,14 @@ export function initLandingMotion(root: HTMLElement, field: DataField | null, op
       });
     });
 
+    // ---- Problems: a line is drawn through each one as you scroll, then its fix slides in. ----
+    q('[data-strike]').forEach(row => {
+      const was = row.querySelector('[data-was]'), fix = row.querySelector('[data-fix]');
+      const tl = gsap.timeline({ scrollTrigger: { trigger: row, start: 'top 78%', end: 'top 38%', scrub: 0.7 } });
+      if (was) tl.fromTo(was, { backgroundSize: '0% 0.07em', opacity: 1 }, { backgroundSize: '100% 0.07em', opacity: 0.4, ease: 'none', duration: 1 }, 0);
+      if (fix) tl.fromTo(fix, { opacity: 0, x: 60, filter: 'blur(8px)' }, { opacity: 1, x: 0, filter: 'blur(0px)', ease: 'power2.out', duration: 0.7 }, 0.45);
+    });
+
     // ---- Everything else rises into place as it arrives. ----
     gsap.set(q('[data-reveal]'), { y: 70, opacity: 0 });
     ScrollTrigger.batch(q('[data-reveal]'), {
@@ -243,40 +252,30 @@ export function initLandingMotion(root: HTMLElement, field: DataField | null, op
         run('statistician', async (c, t) => { await wait(1100); if (await visit(c, root.querySelector('[data-cur="try"]'), 'Start here', t, 0.7, 0.7)) await press(c); });
       },
     },
-    dev: {
-      roles: ['ml_engineer'],
-      play: () => run('ml_engineer', async (c, t) => {
-        if (!(await visit(c, root.querySelector('[data-cur="tab-TypeScript"]'), 'Switching to TypeScript', t))) return;
-        await press(c); (root.querySelector('[data-cur="tab-TypeScript"]') as HTMLElement | null)?.click();
-        await wait(1400);
-        if (!(await visit(c, root.querySelector('[data-cur="copy"]'), 'Copying the call', t))) return;
-        await press(c);
-        await wait(1600);
-        if (await visit(c, root.querySelector('[data-cur="tab-Python"]'), 'Back to Python', t)) { await press(c); (root.querySelector('[data-cur="tab-Python"]') as HTMLElement | null)?.click(); }
+    problems: {
+      roles: ['verifier'],
+      play: () => run('verifier', async (c, t) => {
+        for (const fix of q('[data-fix]').filter(visible).slice(0, 3)) {
+          if (!(await visit(c, fix, 'Solved', t, 0.12, 0.5))) return;
+          await press(c);
+          await wait(1100);
+        }
       }),
     },
-    engine: {
+    standout: {
+      roles: ['data_engineer'],
+      play: () => run('data_engineer', async (c, t) => {
+        for (const tile of q('[data-tile]').filter(visible).slice(0, 3)) {
+          if (!(await visit(c, tile, tile.dataset.tile ?? '', t, 0.55, 0.1))) return;
+          await wait(1300);
+        }
+      }),
+    },
+    plans: {
       roles: ['statistician'],
       play: () => run('statistician', async (c, t) => {
-        const tiles = q('[data-area]').filter(visible).slice(0, 4);
-        for (const tile of tiles) {
-          if (!(await visit(c, tile, `${tile.dataset.area} · ${tile.dataset.count} analyses`, t, 0.82, 0.22))) return;
-          await press(c);
-          tile.classList.add('is-picked');
-          await wait(900);
-          tile.classList.remove('is-picked');
-        }
-      }),
-    },
-    platform: {
-      roles: ['orchestrator'],
-      play: () => run('orchestrator', async (c, t) => {
-        for (const card of q('[data-platform]').filter(visible)) {
-          if (!(await visit(c, card, card.dataset.platform ?? '', t, 0.75, 0.2))) return;
-          card.classList.add('is-picked');
-          await wait(850);
-          card.classList.remove('is-picked');
-        }
+        await wait(500);
+        await visit(c, root.querySelector('[data-cur="reserve-pro"]'), 'Reserve Pro', t, 0.78, 0.7);
       }),
     },
     numbers: {

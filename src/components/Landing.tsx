@@ -4,26 +4,26 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, Code2, Copy, Eye, MessageSquareText, ShieldCheck, Users, Workflow } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, ChevronDown, ChevronRight, Eye, MessageSquareText, ShieldCheck, Users } from 'lucide-react';
 import { AGENTS } from '../swarm/agents';
 import { STAGES, STAGE_ORDER } from '../stages';
 import { CAPABILITIES as ENGINE_CAPABILITIES } from '../engine/contract.generated';
 import { demoResults } from './welcomeDemo';
 import AppIcon from './AppIcon';
-import AiIcon from './AiIcon';
-import { BoardPanel, ChatPanel, CleanPanel, CountUp, DashboardPanel, EnginePanel, Reveal, useInView } from './landingPanels';
+import { BoardPanel, ChatPanel, CleanPanel, CountUp, DashboardPanel, EnginePanel, Reveal } from './landingPanels';
+import { ClaudeInside, FinalCta, Plans, Problems, Standout, type PlanId } from './landingSections';
 import { CursorGlyph } from './AgentCursor';
 import type { AgentRole } from '../swarm/agents';
 import { ThinkingOrb } from 'thinking-orbs';
-import { AnimatePresence, motion } from 'motion/react';
-import { X } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import SignInScreen from './auth/SignInScreen';
 import type { SessionInfo } from './AccountSheet';
 import type { OrbState } from 'thinking-orbs';
 
-// The front page, shown once the agents' welcome ends. A dark, quiet page in
-// the manner of a modern AI lab's site: a centred headline with a typed word,
-// live panels, a product grid, a developer section, big numbers and two plans.
+// The front page. A dark, premium page that sells the studio in one scroll: a headline with a
+// typed word, the agents at work in live panels, the problems it solves, what sets it apart,
+// Claude inside, the agents, the seven steps, big numbers, and the plans (Free now; Pro and Team
+// can be reserved before payments exist). The selling sections live in landingSections.tsx.
 // Every number on it is computed (the 20-row demo in welcomeDemo.ts) or counted
 // from the code (agents, steps, engine analyses); nothing is made up.
 // "Try for free" signs people in first, then opens the studio; signed in, it reads "Open Studio".
@@ -31,63 +31,8 @@ import type { OrbState } from 'thinking-orbs';
 const REPO = 'https://github.com/thedeepakreddy/DataScienceStudio';
 const ENGINE_COUNT = Object.keys(ENGINE_CAPABILITIES).length;
 const AGENT_COUNT = Object.keys(AGENTS).length;
-const AREA_LABEL: Record<string, string> = {
-  stats: 'Statistics', data: 'Data preparation', text: 'Text', causal: 'Causal inference', connect: 'Connectors',
-  ml: 'Machine learning', timeseries: 'Time series', experiments: 'Experiments', bayes: 'Bayesian', optimize: 'Optimisation',
-  unsupervised: 'Segmentation', survival: 'Survival', mlops: 'MLOps',
-};
-/** The engine's analyses grouped by area, largest first, with their real titles. */
-const ENGINE_AREAS = Object.values(ENGINE_CAPABILITIES as Record<string, { area: string; title: string }>)
-  .reduce<Array<{ area: string; label: string; items: string[] }>>((acc, c) => {
-    const g = acc.find(x => x.area === c.area) ?? (acc.push({ area: c.area, label: AREA_LABEL[c.area] ?? c.area, items: [] }), acc[acc.length - 1]);
-    g.items.push(c.title);
-    return acc;
-  }, []).sort((a, b) => b.items.length - a.items.length);
-
-/** The real deployment (README → Deploy, docs/DEPLOY_ENGINE.md). */
-const PLATFORM = [
-  { where: 'Your browser', name: 'The studio', what: 'Your work is saved in your browser: datasets, versions, runs, dashboards and models. Export it or clear it whenever you like.', stack: 'React 19 · TypeScript · IndexedDB' },
-  { where: 'Google Cloud Run · us-central1', name: 'The web server', what: 'Serves the studio, routes AI requests and wakes the engine when it sleeps. It scales to zero when idle and keeps no data.', stack: 'Node.js · Express' },
-  { where: 'Google Cloud Run · us-central1', name: 'The engine', what: 'Runs every analysis and model, scales to zero when idle, and is woken on demand. A scheduler runs saved pipelines every 15 minutes.', stack: 'Python 3.13 · FastAPI · Docker' },
-  { where: 'Google Cloud Storage', name: 'Large files', what: 'Files of several GB go straight to storage and are kept as compressed Parquet: a 265 MB CSV is stored as 26 MB.', stack: 'Parquet · DuckDB' },
-  { where: 'Google Cloud Run · us-central1', name: 'Notebook kernels', what: 'Real Jupyter kernels for Python and R, one per notebook. They read and save the same tables as the studio and the agents, and scale to zero when idle.', stack: 'ipykernel · IRkernel · FastAPI' },
-  { where: 'AI', name: 'Claude', what: 'Claude’s frontier models power the agents: they plan the work, write the code and explain the results. ARC and Gemini, or your own keys, step in when needed. AI writes words, plans and code; never the numbers.', stack: 'Claude · ARC · Gemini · your own keys' },
-];
-
-/**
- * The whole job in one place: each step, the tool people usually switch to for it, and
- * what they do here instead. Only features the studio really has (see README → The seven steps).
- */
-const WORKFLOW: Array<{ step: string; usually: string; here: string }> = [
-  { step: 'Import and connect', usually: 'Excel, or a database client such as DBeaver',
-    here: 'Open CSV, Excel, JSON or Parquet files of several GB, or import from PostgreSQL, MySQL, BigQuery, Cloud Storage, an API or a web address.' },
-  { step: 'Query and clean', usually: 'A SQL client, or pandas in a notebook',
-    here: 'Write SQL over your data (or ask in plain English and AI writes it), or over every table in the SQL Notebook. Fix gaps and types in a click and run a quality audit. Every change is a version you can undo.' },
-  { step: 'Explore and test', usually: 'Python in Jupyter or Google Colab',
-    here: 'Profiles, distributions and correlations at a glance, then proper statistical tests, A/B tests, causal methods and survival analysis, with assumptions checked. Or write Python or R in the Jupyter Notebook, on the same tables.' },
-  { step: 'Train models', usually: 'scikit-learn or XGBoost in Jupyter or Colab',
-    here: 'AutoML across 12+ model families (XGBoost, LightGBM, CatBoost…), tuning, explanations, fairness, forecasting and a model registry, without writing code. Export the pipeline as a Python script, or any run as a Jupyter notebook.' },
-  { step: 'Build dashboards', usually: 'Tableau or Power BI',
-    here: 'Charts, KPI cards, filters and slicers you arrange yourself, or open a Tableau or Power BI workbook as a dashboard.' },
-  { step: 'Report and share', usually: 'Slides and documents, assembled by hand',
-    here: 'An editable report of everything you did, with the code and how to reproduce each number. Export it as PDF, HTML or Markdown.' },
-];
-
-/** The notebooks, kept in sync with the studio and the agents (README → Notebooks). */
-const NOTEBOOK_FEATURES: Array<{ title: string; text: string }> = [
-  { title: 'Live sync', text: 'A change made in a notebook, a studio step, by an agent or a colleague appears everywhere within about a second.' },
-  { title: 'Lineage', text: 'See which tables were made from which, what is out of date, and update everything downstream in one click.' },
-  { title: 'What changed', text: 'Every version says where it was made, by whom and with what code: studio steps written out as pandas or R.' },
-  { title: 'Merge, not overwrite', text: 'When two people change the same table, your steps are re-applied on top of theirs. Nothing is lost.' },
-  { title: 'Reactive cells', text: 'When a table changes, the cells that depend on it are found and run again, by you or automatically.' },
-  { title: 'Work together', text: 'See who is in the notebook and which cell they are in. Typing reaches the others live.' },
-  { title: 'Pin to the dashboard', text: 'A chart or table from any cell goes onto the Dashboard and into the Report, with the code behind it.' },
-  { title: 'Follows the table', text: 'Pins, dashboards and analyses travel with the table to your other devices and to your teammates.' },
-];
-
 const WORDS = ['clean', 'test', 'model', 'forecast', 'explain', 'report'];
 const LP_SANS = '"Geist", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
-const LP_MONO = '"Geist Mono", ui-monospace, "SF Mono", Menlo, monospace';
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 const C = {
@@ -238,99 +183,6 @@ function CardFoot({ label, onExplore }: { label: string; onExplore: () => void }
   );
 }
 
-const PY = (cap: string) => `import requests
-
-ENGINE = "https://your-engine.run.app/v2"
-
-# Upload a file; the engine keeps it as a dataset.
-ds = requests.post(f"{ENGINE}/datasets/upload",
-                   files={"file": open("customers.csv", "rb")}).json()
-
-# Run any of the ${ENGINE_COUNT} analyses on it.
-run = requests.post(f"{ENGINE}/run/${cap}", json={
-    "dataset_id": ds["id"],
-    "params": {"target": "churned"},
-}).json()
-print(run["status"], run["runId"])`;
-
-const TS = (cap: string) => `import { createEngineClient } from './engine/client';
-
-const engine = createEngineClient('https://your-engine.run.app/v2');
-
-// Upload a file; the engine keeps it as a dataset.
-const ds = await engine.datasets.upload(file, 'customers');
-
-// Run any of the ${ENGINE_COUNT} analyses and wait for the result.
-const result = await engine.runAndWait('${cap}',
-  { target: 'churned' }, { datasetId: ds.id });
-console.log(result.manifest);`;
-
-const CURL = (cap: string) => `# Upload a file
-curl -F file=@customers.csv \\
-  https://your-engine.run.app/v2/datasets/upload
-
-# Run an analysis on it
-curl -X POST https://your-engine.run.app/v2/run/${cap} \\
-  -H 'Content-Type: application/json' \\
-  -d '{"dataset_id": "ds_…", "params": {"target": "churned"}}'`;
-
-/** Colours Python, TypeScript and shell the way an editor would. */
-function highlight(code: string): React.ReactNode[] {
-  const re = /(#.*$|\/\/.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|`[^`]*`)|\b(import|from|const|await|print|curl|json|files|let|return)\b|\b(\w+)(?==)/gm;
-  const out: React.ReactNode[] = [];
-  let last = 0, m: RegExpExecArray | null, k = 0;
-  while ((m = re.exec(code))) {
-    if (m.index > last) out.push(code.slice(last, m.index));
-    const color = m[1] ? C.dim : m[2] ? C.blue : m[3] ? C.red : C.amber;
-    out.push(<span key={k++} style={{ color }}>{m[0]}</span>);
-    last = m.index + m[0].length;
-  }
-  out.push(code.slice(last));
-  return out;
-}
-
-function CodeWindow() {
-  const [tab, setTab] = useState<'Python' | 'TypeScript' | 'cURL'>('Python');
-  const [copied, setCopied] = useState(false);
-  const code = (tab === 'Python' ? PY : tab === 'TypeScript' ? TS : CURL)('models.automl');
-  // The code types itself out the first time it is seen; a tab change shows it whole.
-  const [ref, seen] = useInView<HTMLDivElement>(0.3, true);
-  const [shown, setShown] = useState(still() ? Infinity : 0);
-  useEffect(() => {
-    if (!seen || still()) return;
-    let n = 0, raf = 0, last = performance.now();
-    const tick = (t: number) => {
-      n += Math.max(1, Math.round((t - last) / 9)); last = t;
-      setShown(n);
-      if (n < 2000) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [seen]);
-  const copy = async () => {
-    try { await navigator.clipboard.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1400); } catch { /* clipboard blocked */ }
-  };
-  return (
-    <div ref={ref}>
-      <div className="relative p-6 sm:p-10 lp-grain-panel">
-        <div className="relative rounded-[16px] overflow-hidden" style={{ background: '#0d0d0d', border: `1px solid ${C.line}` }}>
-          <div className="flex items-center justify-between px-5 py-3.5" style={{ borderBottom: `1px solid ${C.line}` }}>
-            <span className="flex gap-2" aria-hidden="true">{['#ff5f57', '#febc2e', '#28c840'].map(c => <span key={c} className="w-3 h-3 rounded-full" style={{ background: c }} />)}</span>
-            <button type="button" onClick={copy} data-cur="copy" className="lp-link text-[13px] inline-flex items-center gap-1.5">{copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}{copied ? 'Copied' : 'Copy'}</button>
-          </div>
-          <pre className="px-5 py-5 text-[12.5px] sm:text-[13.5px] leading-[1.75] overflow-x-auto" style={{ color: '#e6e6e6', fontFamily: LP_MONO }}><code>{highlight(code.slice(0, shown))}{shown < code.length && <span className="lp-caret" style={{ height: '1em' }} />}</code></pre>
-        </div>
-      </div>
-      <div className="mt-5 flex flex-wrap gap-1" role="tablist">
-        {(['Python', 'TypeScript', 'cURL'] as const).map(t => (
-          <button key={t} type="button" role="tab" data-cur={`tab-${t}`} aria-selected={tab === t} onClick={() => { setTab(t); setShown(Infinity); }}
-            className="px-4 py-2 rounded-full text-[15px] transition-colors" style={{ background: tab === t ? C.pill : 'transparent', color: tab === t ? C.text : C.mute }}>{t}</button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 /** Text as separate letters (words kept together), for the scroll motion to move. */
 function Split({ text, className = '' }: { text: string; className?: string }) {
   return (
@@ -345,72 +197,6 @@ function Split({ text, className = '' }: { text: string; className?: string }) {
   );
 }
 
-/** A band of words that runs sideways; the scroll motion speeds it up and turns it. */
-function Marquee() {
-  const a = [...STAGE_ORDER.map(s => STAGES[s].label), `${ENGINE_COUNT} analyses`, `${AGENT_COUNT} agents`];
-  const row = (items: string[], dir: 1 | -1, outline: boolean) => (
-    <div data-marquee={dir} data-skew className="overflow-hidden whitespace-nowrap py-2">
-      <div className="inline-flex will-change-transform">
-        {[0, 1].map(k => (
-          <span key={k} className="inline-flex items-center" aria-hidden={k === 1}>
-            {items.map(t => (
-              <span key={t} className="inline-flex items-center">
-                <span className={`px-6 sm:px-10 font-semibold ${outline ? 'lp-outline-text italic' : ''}`} style={{ fontFamily: 'var(--font-display)', fontSize: 'clamp(52px, 9.4vw, 140px)', letterSpacing: '-0.025em', lineHeight: 1.08 }}>{t}</span>
-                <span className="w-3 h-3 sm:w-4 sm:h-4 rounded-full" style={{ background: outline ? 'transparent' : '#f5f5f5', border: '2px solid #f5f5f5' }} />
-              </span>
-            ))}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
-  return (
-    <section aria-label="What the studio does" className="mt-32 -rotate-2 scale-[1.04]">
-      {row(a, 1, false)}
-      {row([...a].reverse(), -1, true)}
-    </section>
-  );
-}
-
-/** Claude's colours: the warm coral of Claude, and a lighter tone for text on black. */
-const CLAUDE = { coral: '#D97757', light: '#F0A27F' };
-
-const CLAUDE_POINTS = [
-  { Icon: Workflow, title: 'Plans the work', text: `Give it a goal in plain English. Claude turns it into a plan and hands each part to the right one of ${AGENT_COUNT} specialists.` },
-  { Icon: Code2, title: 'Writes the code', text: 'SQL, Python and R that run in real notebooks on your tables, so every step can be read, changed and run again.' },
-  { Icon: MessageSquareText, title: 'Explains the results', text: 'Claude reads what the engines found and tells you what it means, in plain words, for your report and dashboard.' },
-];
-
-/** Claude inside: the AI behind the agents. Claude writes words, plans and code; the numbers come from the engines. */
-function ClaudeInside() {
-  return (
-    <section id="lp-claude" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
-      <div aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 -top-24 w-[min(1100px,100%)] h-[520px] pointer-events-none -z-10"
-        style={{ background: 'radial-gradient(50% 50% at 50% 50%, rgba(217,119,87,0.20), rgba(217,119,87,0.06) 45%, transparent 72%)' }} />
-      <Reveal className="text-center">
-        <p className="font-eyebrow text-[18px] inline-flex items-center gap-2" style={{ color: CLAUDE.light }}><AiIcon className="w-[22px] h-[22px]" /> Powered by Claude</p>
-        <h2 className="mt-5 mx-auto max-w-[1000px] font-semibold leading-[1.02]" style={{ fontSize: 'clamp(40px, 5.6vw, 84px)', letterSpacing: '-0.026em' }}>
-          <span style={{ background: `linear-gradient(100deg, #FFD9C7, ${CLAUDE.light} 40%, ${CLAUDE.coral})`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Claude</span> inside.
-        </h2>
-        <p className="mt-7 mx-auto max-w-[820px] text-[18px] sm:text-[21px] leading-relaxed" style={{ color: '#d6d6d6' }}>
-          Claude&rsquo;s frontier models power the studio. They understand what you ask, think it through like a senior data scientist and drive every agent.
-          The numbers still come from real engines, so Claude never has to guess them.
-        </p>
-      </Reveal>
-      <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5">
-        {CLAUDE_POINTS.map(({ Icon, title, text }) => (
-          <Reveal key={title} className="relative rounded-[22px] p-8 lp-glass overflow-hidden" style={{ background: C.card, border: '1px solid rgba(217,119,87,0.22)' }}>
-            <span aria-hidden="true" className="absolute -top-16 -right-16 w-48 h-48 rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(217,119,87,0.22), transparent)' }} />
-            <span className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(217,119,87,0.14)', color: CLAUDE.light }}><Icon className="w-6 h-6" /></span>
-            <h3 className="mt-6 text-[26px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{title}</h3>
-            <p className="mt-3 text-[17px] leading-relaxed" style={{ color: C.mute }}>{text}</p>
-          </Reveal>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /** What the agents do (formerly the separate welcome). */
 const TEAM_POINTS = [
   { Icon: MessageSquareText, text: 'Give them a goal in plain words: “find why customers leave and build a dashboard”.' },
@@ -422,19 +208,19 @@ const TEAM_POINTS = [
 /** The team: what they do, and every specialist in their colour. */
 function Team({ demo }: { demo: ReturnType<typeof demoResults> }) {
   return (
-    <section id="lp-team" data-cursor-scene="team" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-12 items-start scroll-mt-24">
+    <section id="lp-team" data-scene="2" data-cursor-scene="team" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-40 grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-12 items-start scroll-mt-24">
       <div data-reveal>
-        <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>Your AI team, powered by <span style={{ color: CLAUDE.light }}>Claude</span></p>
-        <h2 data-skew className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>{AGENT_COUNT} specialists that work right on your page.</h2>
+        <p className="font-eyebrow text-[15px] sm:text-[16px] tracking-[0.22em] uppercase" style={{ color: C.mute }}>Your AI team, powered by <span style={{ color: '#F0A27F' }}>Claude</span></p>
+        <h2 data-skew className="mt-6 font-semibold leading-[1.0]" style={{ fontSize: 'clamp(40px, 5.4vw, 80px)', letterSpacing: '-0.03em' }}>{AGENT_COUNT} specialists, <em className="font-normal italic" style={{ fontFamily: 'var(--font-display)', color: '#E9D7B8' }}>right on your page</em>.</h2>
         <ul className="mt-9 space-y-5">
           {TEAM_POINTS.map(({ Icon, text }) => (
             <li key={text} className="flex items-start gap-4 text-[17px] sm:text-[18px] leading-relaxed" style={{ color: '#d6d6d6' }}>
-              <span className="mt-0.5 w-10 h-10 shrink-0 rounded-2xl flex items-center justify-center lp-glass" style={{ background: 'rgba(91,120,179,0.16)', color: '#9db4e6' }}><Icon className="w-5 h-5" /></span>
+              <Icon className="mt-1 w-6 h-6 shrink-0" style={{ color: '#E9D7B8' }} strokeWidth={1.6} />
               <span>{text}</span>
             </li>
           ))}
         </ul>
-        <p className="mt-8 text-[16px]" style={{ color: C.mute }}>To give them a task in the studio, tap <span style={{ color: '#9db4e6' }}>Ask AI</span>, the floating button.</p>
+        <p className="mt-8 text-[16px]" style={{ color: C.mute }}>To give them a task in the studio, tap <span style={{ color: '#E9D7B8' }}>Ask AI</span>, the floating button.</p>
       </div>
       <div data-tilt style={{ perspective: 1400 }}><BoardPanel demo={demo} /></div>
       <div className="lg:col-span-2 flex flex-wrap gap-2.5" style={{ perspective: 1200 }}>
@@ -471,7 +257,15 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
   const signedIn = !!session?.signedIn;
   const canSignIn = !!(session && (session.signIn?.google || session.signIn?.github || session.signIn?.email || session.sso));
   const cta = signedIn ? 'Open Studio' : 'Try for free';
-  const [signingIn, setSigningIn] = useState(false);
+  // Sign-in sheet: where to come back to afterwards (the studio, or the plans to finish a reservation).
+  const [signInTo, setSignInTo] = useState<string | null>(null);
+  const [returningPlan] = useState<PlanId | null>(() => {
+    const p = new URLSearchParams(window.location.search).get('reserve');
+    return p === 'pro' || p === 'team' ? p : null;
+  });
+  const [reserved, setReserved] = useState<PlanId | null>(null);
+  const [planBusy, setPlanBusy] = useState(false);
+  const [planNote, setPlanNote] = useState<string | null>(null);
   const demo = useMemo(() => demoResults(), []);
   const [menu, setMenu] = useState(false);
   const [leaving, setLeaving] = useState(false);
@@ -517,6 +311,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
       }
       root.dataset.engine = gpu ? 'gpu' : field ? 'simple' : 'none';
       skipRef.current = () => { if (gpu) gpu.skipIntro(); else reveal(); };
+      if (returningPlan) skipRef.current();   // back from signing in to reserve a plan: no intro
       const ndc = (e: PointerEvent) => [(e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1] as const;
       const onResize = () => field?.resize();
       const onMove = (e: PointerEvent) => { const [x, y] = ndc(e); field?.setPointer(x, y); };
@@ -569,8 +364,43 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const enter = useCallback(() => { setLeaving(true); setTimeout(onStart, 380); }, [onStart]);
-  const start = useCallback(() => { if (!signedIn && canSignIn) setSigningIn(true); else enter(); }, [signedIn, canSignIn, enter]);
-  const goTo = (id: string) => scroller.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' });
+  const start = useCallback(() => { if (!signedIn && canSignIn) setSignInTo('/?studio=1'); else enter(); }, [signedIn, canSignIn, enter]);
+  const goTo = useCallback((id: string) => scroller.current?.querySelector(`#${id}`)?.scrollIntoView({ behavior: still() ? 'auto' : 'smooth', block: 'start' }), []);
+
+  // Plans: what this person reserved, and reserving or cancelling (signed in; otherwise sign in first and come back).
+  useEffect(() => {
+    if (!signedIn) return;
+    let live = true;
+    fetch('/api/plans/reservation', { credentials: 'same-origin' }).then(r => r.json()).then(r => { if (live && (r?.plan === 'pro' || r?.plan === 'team')) setReserved(r.plan); }).catch(() => undefined);
+    return () => { live = false; };
+  }, [signedIn]);
+  const sendReservation = useCallback(async (plan: PlanId | null) => {
+    setPlanBusy(true);
+    try {
+      const r = await fetch('/api/plans/reserve', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ plan }) });
+      const body = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(body?.error || 'That didn’t work. Please try again.');
+      setReserved(body.plan ?? null);
+      setPlanNote(plan ? `You’re on the list for ${plan === 'pro' ? 'Pro' : 'Team'}. Nothing to pay now.` : 'Your reservation is cancelled.');
+    } catch (err) {
+      setPlanNote((err as Error).message);
+    } finally {
+      setPlanBusy(false);
+    }
+  }, []);
+  const reserve = useCallback((plan: PlanId) => {
+    if (signedIn) return void sendReservation(plan);
+    if (canSignIn) return setSignInTo(`/?reserve=${plan}`);
+    setPlanNote('Reserving a plan needs a sign-in, which isn’t set up on this studio.');
+  }, [signedIn, canSignIn, sendReservation]);
+  // Back from signing in to reserve: finish it, tidy the address and show the plans.
+  useEffect(() => {
+    if (!returningPlan || !signedIn) return;
+    window.history.replaceState(null, '', window.location.pathname);
+    const send = setTimeout(() => void sendReservation(returningPlan), 0);
+    const show = setTimeout(() => goTo('lp-plans'), 600);
+    return () => { clearTimeout(send); clearTimeout(show); };
+  }, [returningPlan, signedIn, sendReservation, goTo]);
 
   useEffect(() => {
     if (intro !== 'playing') return;
@@ -587,7 +417,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  const navItems: Array<[string, string]> = [['Workflow', 'lp-workflow'], ['Notebooks', 'lp-notebooks'], ['Studio', 'lp-steps'], ['Agents', 'lp-products'], ['Engine', 'lp-engine'], ['Developers', 'lp-developers'], ['Platform', 'lp-platform']];
+  const navItems: Array<[string, string]> = [['Why', 'lp-problems'], ['Features', 'lp-standout'], ['Claude', 'lp-claude'], ['Agents', 'lp-team'], ['How it works', 'lp-steps'], ['Pricing', 'lp-plans']];
 
   return (
     <div ref={scroller} role="dialog" aria-modal="true" aria-label="Data Science Studio" data-landing data-intro={intro}
@@ -595,7 +425,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
       style={{ background: C.bg, color: C.text, opacity: leaving ? 0 : 1, transition: 'opacity 380ms ease', fontFamily: LP_SANS, colorScheme: 'dark', fontFeatureSettings: '"ss01", "cv11"', WebkitFontSmoothing: 'antialiased' }}>
 
       {/* Try for free: sign in first, then straight into the studio. */}
-      <AnimatePresence>{signingIn && <SignInScreen key="signin" session={session ?? null} returnTo="/?studio=1" onClose={() => setSigningIn(false)} />}</AnimatePresence>
+      <AnimatePresence>{signInTo && <SignInScreen key="signin" session={session ?? null} returnTo={signInTo} onClose={() => setSignInTo(null)} />}</AnimatePresence>
 
       {/* The 3D data field behind everything, and the agents' cursors above it. */}
       <canvas ref={canvas} aria-hidden="true" className="fixed inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0 }} />
@@ -642,8 +472,8 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
         {/* A soft dark veil behind the headline, so it reads over the brightest part of the field. */}
         <div aria-hidden="true" className="absolute inset-x-0 top-[6%] h-[82%] pointer-events-none -z-10" style={{ background: 'radial-gradient(60% 55% at 50% 48%, rgba(10,10,10,0.62), rgba(10,10,10,0.25) 55%, transparent 78%)' }} />
         <button type="button" onClick={() => goTo('lp-claude')} data-hero-fade style={{ animationDelay: '80ms' }} className="lp-rise inline-flex items-center gap-2 sm:gap-3 h-11 pl-2 pr-2 rounded-full text-[13.5px] sm:text-[15px] lp-badge max-w-full">
-          <span className="px-2.5 py-0.5 rounded-full text-[13px]" style={{ background: 'rgba(217,119,87,0.16)', color: CLAUDE.coral }}>New</span>
-          <span className="whitespace-nowrap">Powered by <span style={{ color: CLAUDE.light }}>Claude</span></span>
+          <span className="px-2.5 py-0.5 rounded-full text-[13px]" style={{ background: 'rgba(217,119,87,0.16)', color: '#D97757' }}>New</span>
+          <span className="whitespace-nowrap">Powered by <span style={{ color: '#F0A27F' }}>Claude</span></span>
           <span className="hidden md:inline" style={{ color: C.mute }}>· frontier AI inside every agent</span>
           <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: C.pill }}><ArrowUpRight className="w-3.5 h-3.5" /></span>
         </button>
@@ -652,13 +482,14 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
           <span className="lp-rise block sm:whitespace-nowrap" data-split style={{ animationDelay: '340ms' }}><Split text="for everything you" /> <span data-cur="typed"><TypedWord /></span>.</span>
         </h1>
         <p data-hero-fade className="lp-rise mt-8 mx-auto max-w-[860px] text-[17px] sm:text-[21px] leading-relaxed" style={{ color: '#d6d6d6', animationDelay: '480ms' }}>
-          Your whole data science workflow in one place: query with SQL, clean, test, train models, build dashboards and write the report, in order.
-          Do each step yourself, or let {AGENT_COUNT} AI agents powered by <span style={{ color: CLAUDE.light }}>Claude</span> do it for you. Every number comes from a real engine.
+          SQL, statistics, machine learning, dashboards and reports in one studio. Do each step yourself, or hand the whole job
+          to {AGENT_COUNT} agents powered by <span style={{ color: '#F0A27F' }}>Claude</span>. Every number comes from a real engine.
         </p>
         <div data-hero-fade className="lp-rise mt-10 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: '600ms' }}>
           <button type="button" onClick={start} data-cur="try" className="h-[60px] px-8 rounded-full bg-white text-black text-[17px] inline-flex items-center gap-2 hover:bg-white/90 transition-colors">{cta} <ChevronRight className="w-4 h-4" /></button>
-          <button type="button" onClick={() => goTo('lp-developers')} className="h-[60px] px-8 rounded-full text-[17px] lp-dark-btn">View the engine</button>
+          <button type="button" onClick={() => goTo('lp-plans')} className="h-[60px] px-8 rounded-full text-[17px] lp-dark-btn">See plans</button>
         </div>
+        <p data-hero-fade className="lp-rise mt-7 text-[14px] tracking-wide" style={{ color: C.mute, animationDelay: '700ms' }}>Free to start · No credit card · Nothing to install</p>
       </section>
 
       {/* Live panels: the agents at work */}
@@ -678,201 +509,64 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
         </div>
       </section>
 
+      <Problems />
+
+      <Standout />
+
       <ClaudeInside />
-
-      {/* The whole job, one studio: the tools people switch between, step by step. */}
-      <section id="lp-workflow" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
-        <Reveal className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 items-end">
-          <div>
-            <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>The whole job, one studio</p>
-            <h2 className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>Stop switching tools.</h2>
-          </div>
-          <p className="text-[18px] sm:text-[20px] leading-relaxed" style={{ color: '#d6d6d6' }}>
-            A typical project moves from a SQL client to a Python notebook to a BI tool, and the data is exported and re-imported at every step.
-            Here every step works on the same data, in order, from the first file to the final report.
-          </p>
-        </Reveal>
-        <div className="mt-12 rounded-[22px] overflow-hidden lp-glass" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-          <div className="hidden md:grid grid-cols-[0.8fr_1fr_2fr] gap-6 px-7 py-4 text-[13px] uppercase tracking-[0.16em]" style={{ color: C.dim, fontFamily: LP_MONO, borderBottom: `1px solid ${C.line}` }}>
-            <span>Step</span><span>Usually done in</span><span>In Data Science Studio</span>
-          </div>
-          {WORKFLOW.map((w, i) => (
-            <Reveal key={w.step} className="grid grid-cols-1 md:grid-cols-[0.8fr_1fr_2fr] gap-2 md:gap-6 px-7 py-6" style={{ borderTop: i ? `1px solid ${C.line}` : undefined }}>
-              <span className="text-[20px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}><span className="font-numeral mr-3" style={{ color: C.dim }}>0{i + 1}</span>{w.step}</span>
-              <span className="text-[15.5px] leading-relaxed" style={{ color: C.mute }}><span className="md:hidden">Usually: </span>{w.usually}</span>
-              <span className="text-[15.5px] leading-relaxed" style={{ color: '#d6d6d6' }}>{w.here}</span>
-            </Reveal>
-          ))}
-        </div>
-
-        <div className="mt-5 grid grid-cols-1 lg:grid-cols-2 gap-5">
-          {([
-            { title: 'Do it yourself', text: 'Every step has its own controls: write the SQL, pick the test, choose the model, drag the chart. The studio keeps each step in order and every change undoable.' },
-            { title: 'Or let the agents automate it', text: `Describe what you need in plain English. ${AGENT_COUNT} specialist agents run the same steps on your page while you watch, check their results, and can be undone in one click. Save the work as a pipeline and schedule it to run again.` },
-          ]).map(m => (
-            <Reveal key={m.title} className="rounded-[22px] p-8 lp-glass" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-              <h3 className="text-[28px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{m.title}</h3>
-              <p className="mt-3 text-[17px] leading-relaxed" style={{ color: C.mute }}>{m.text}</p>
-            </Reveal>
-          ))}
-        </div>
-      </section>
-
-      {/* The notebooks: Jupyter (Python, R) and SQL, on the same tables as the studio and the agents. */}
-      <section id="lp-notebooks" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
-        <Reveal className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-10 items-end">
-          <div>
-            <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>Notebooks</p>
-            <h2 className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>Jupyter and SQL,<br />in sync.</h2>
-          </div>
-          <p className="text-[18px] sm:text-[20px] leading-relaxed" style={{ color: '#d6d6d6' }}>
-            When you want code, open the Jupyter Notebook (Python or R on real kernels) or the SQL Notebook from any step.
-            They work on the same, current tables as the studio and the agents, so a table saved in a cell is in the studio at once, and the agents can write and run cells too.
-          </p>
-        </Reveal>
-        <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {NOTEBOOK_FEATURES.map(f => (
-            <Reveal key={f.title} className="rounded-[22px] p-7 lp-glass" style={{ background: C.card, border: `1px solid ${C.line}` }}>
-              <h3 className="text-[22px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{f.title}</h3>
-              <p className="mt-3 text-[15.5px] leading-relaxed" style={{ color: C.mute }}>{f.text}</p>
-            </Reveal>
-          ))}
-        </div>
-      </section>
 
       <Team demo={demo} />
 
-      <div className="relative z-10 overflow-x-clip"><Marquee /></div>
-
-      {/* For developers */}
-      <section id="lp-developers" data-scene="1" data-cursor-scene="dev" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 grid grid-cols-1 lg:grid-cols-2 gap-12 items-center scroll-mt-24">
-        <Reveal>
-          <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>For developers</p>
-          <h2 data-skew className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(40px, 5.2vw, 76px)', letterSpacing: '-0.024em' }}>One engine.<br />Every method.</h2>
-          <p className="mt-6 max-w-[620px] text-[18px] sm:text-[20px] leading-relaxed" style={{ color: '#d6d6d6' }}>
-            Statistics, causal inference, machine learning, forecasting and reports, behind one API. The studio uses the same calls you can make yourself.
-          </p>
-          <div className="mt-9 flex flex-wrap gap-4">
-            <button type="button" onClick={start} className="h-[56px] px-7 rounded-full bg-white text-black text-[17px] hover:bg-white/90 transition-colors">{cta}</button>
-            <a href={`${REPO}/blob/main/docs/ENGINE_CAPABILITIES.md`} target="_blank" rel="noreferrer" className="h-[56px] px-7 rounded-full text-[17px] inline-flex items-center lp-dark-btn">Read the docs</a>
-          </div>
-          <dl className="mt-12 flex flex-wrap gap-x-12 gap-y-6">
-            {([[ENGINE_COUNT, 'Engine analyses'], [AGENT_COUNT, 'Specialist agents'], [STAGE_ORDER.length, 'Steps, in order']] as const).map(([v, l]) => (
-              <div key={l}><dt className="font-numeral text-[26px] leading-none"><CountUp to={v} /></dt><dd className="mt-1 text-[16px]" style={{ color: C.dim }}>{l}</dd></div>
-            ))}
-          </dl>
+      {/* How it works: the seven steps */}
+      <section id="lp-steps" data-scene="3" data-hscroll data-cursor-scene="steps" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-40 scroll-mt-24 lg:overflow-hidden" style={{ perspective: 1600 }}>
+        <Reveal as="div">
+          <p className="font-eyebrow text-[15px] sm:text-[16px] tracking-[0.22em] uppercase" style={{ color: C.mute }}>How it works</p>
+          <h2 className="mt-6 font-semibold leading-[1.0]" style={{ fontSize: 'clamp(40px, 5.4vw, 80px)', letterSpacing: '-0.03em' }}>Seven steps, <em className="font-normal italic" style={{ fontFamily: 'var(--font-display)', color: '#E9D7B8' }}>in order</em>.</h2>
         </Reveal>
-        <div data-from="right" data-stream><CodeWindow /></div>
-      </section>
-
-
-      {/* The engine, area by area (counted from its contract) */}
-      <section id="lp-engine" data-scene="2" data-cursor-scene="engine" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
-        <Reveal className="grid grid-cols-1 lg:grid-cols-[1fr_1.3fr] gap-10 items-end">
-          <div>
-            <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>The engine</p>
-            <h2 className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}><CountUp to={ENGINE_COUNT} /> analyses,<br />{ENGINE_AREAS.length} disciplines.</h2>
-          </div>
-          <p className="text-[18px] sm:text-[20px] leading-relaxed" style={{ color: '#d6d6d6' }}>
-            A Python service built on scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels, SciPy, SHAP, Optuna and DuckDB. Every analysis checks its inputs, records its parameters and seed, and can be reproduced as a notebook.
-          </p>
-        </Reveal>
-        <div className="mt-12 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {ENGINE_AREAS.map(a => (
-            <div key={a.area} data-burst data-area={a.label} data-count={a.items.length} className="p-7 lp-area lp-glass rounded-[18px]" style={{ background: C.card }}>
-              <div className="flex items-baseline justify-between gap-3">
-                <span className="text-[22px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{a.label}</span>
-                <span className="font-numeral text-[18px]" style={{ color: C.dim }}>{String(a.items.length).padStart(2, '0')}</span>
-              </div>
-              <ul className="mt-4 space-y-1.5 text-[14.5px] leading-snug" style={{ color: C.mute }}>
-                {a.items.slice(0, 4).map(t => <li key={t}>{t}</li>)}
-                {a.items.length > 4 && <li style={{ color: C.dim }}>and {a.items.length - 4} more</li>}
-              </ul>
-            </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Where it runs */}
-      <section id="lp-platform" data-cursor-scene="platform" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
-        <Reveal>
-          <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>Where it runs</p>
-          <h2 className="mt-5 max-w-[900px] font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>Your browser and Google Cloud.</h2>
-        </Reveal>
-        <div className="mt-12 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5" style={{ perspective: 1200 }}>
-          {PLATFORM.map(p => (
-            <div key={p.name} data-flip data-platform={`${p.name} · ${p.where}`} className="lp-tile lp-glass rounded-[22px] p-7 flex flex-col min-h-[300px]" style={{ background: C.card }}>
-              <span className="text-[12px] uppercase tracking-[0.18em]" style={{ color: C.dim, fontFamily: LP_MONO }}>{p.where}</span>
-              <span className="mt-4 text-[26px] font-semibold leading-tight" style={{ fontFamily: 'var(--font-display)' }}>{p.name}</span>
-              <p className="mt-3 text-[15px] leading-relaxed" style={{ color: C.mute }}>{p.what}</p>
-              <p className="mt-auto pt-6 text-[13px] leading-relaxed" style={{ color: C.dim, fontFamily: LP_MONO }}>{p.stack}</p>
-            </div>
-          ))}
+        <div data-track className="mt-12 grid grid-cols-1 sm:grid-cols-2 gap-5 lg:flex lg:w-max lg:pr-8">
+          {STAGE_ORDER.map((s, i) => {
+            const st = STAGES[s];
+            const Icon = st.icon;
+            return (
+              <div key={s} data-step={i + 1} className="lg:w-[360px] lg:shrink-0"><button type="button" onClick={start} className="w-full h-full lp-step lp-lux lp-glass text-left rounded-[26px] p-7 flex flex-col min-h-[220px] lg:min-h-[340px]">
+                <span className="flex items-center justify-between"><span className="font-numeral text-[22px]" style={{ color: C.dim }}>0{i + 1}</span><Icon className="w-6 h-6" style={{ color: '#E9D7B8' }} strokeWidth={1.6} /></span>
+                <span className="mt-auto pt-8 block min-h-[118px]">
+                  <span className="block text-[28px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{st.label}</span>
+                  <span className="block mt-2 text-[15px] leading-relaxed" style={{ color: C.mute }}>{st.description}</span>
+                </span>
+              </button></div>
+            );
+          })}
+          <div className="lg:w-[360px] lg:shrink-0"><button type="button" onClick={start} className="w-full h-full lp-step rounded-[26px] p-7 flex flex-col min-h-[220px] lg:min-h-[340px] text-left bg-white text-black">
+            <span className="text-[13px] opacity-60">Start</span>
+            <span className="mt-auto pt-8 block min-h-[118px]">
+              <span className="text-[28px] font-semibold inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>Open the studio <ArrowRight className="w-5 h-5" /></span>
+              <span className="block mt-2 text-[15px] opacity-60">Import a file, or try a sample.</span>
+            </span>
+          </button></div>
         </div>
       </section>
 
       {/* Big numbers */}
-      <section id="lp-numbers" data-cursor-scene="numbers" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-32 scroll-mt-24">
+      <section id="lp-numbers" data-cursor-scene="numbers" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
         <div style={{ borderTop: `1px solid ${C.line}` }} className="grid grid-cols-1 md:grid-cols-3">
-          {([[ENGINE_COUNT, 'analyses run on a real engine: tests, models, forecasts, causal methods and more'],
+          {([[ENGINE_COUNT, 'analyses on a real engine: tests, models, forecasts, causal methods and more'],
             [AGENT_COUNT, 'specialists who plan, do and check the work, step by step'],
-            [0, 'numbers written by AI: it writes words, plans and code, never metrics']] as const).map(([v, l], i) => (
+            [STAGE_ORDER.length, 'steps from a raw file to the final report, all in one place']] as const).map(([v, l], i) => (
             <Reveal key={l} className={`pt-14 pb-6 ${i ? 'md:pl-16' : ''} ${i < 2 ? 'md:border-r' : ''}`} style={{ borderColor: C.line }}>
-              <p data-bignum className="font-numeral leading-none" style={{ fontSize: 'clamp(72px, 9vw, 128px)', letterSpacing: '-0.03em' }}><CountUp to={v} duration={1800} /></p>
+              <p data-bignum className="font-numeral leading-none" style={{ fontSize: 'clamp(80px, 10vw, 150px)', letterSpacing: '-0.04em' }}><CountUp to={v} duration={1800} /></p>
               <p className="mt-6 max-w-[340px] text-[17px] leading-relaxed" style={{ color: C.mute }}>{l}</p>
             </Reveal>
           ))}
         </div>
       </section>
 
-      {/* The seven steps */}
-      <section id="lp-steps" data-scene="3" data-hscroll data-cursor-scene="steps" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-32 scroll-mt-24 lg:overflow-hidden" style={{ perspective: 1600 }}>
-        <Reveal as="div"><h2 className="font-semibold leading-[1.05]" style={{ fontSize: 'clamp(36px, 4.4vw, 60px)', letterSpacing: '-0.024em' }}>Seven steps, in order.</h2></Reveal>
-        <div data-track className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-5 lg:flex lg:w-max lg:pr-8">
-          {STAGE_ORDER.map((s, i) => {
-            const st = STAGES[s];
-            const Icon = st.icon;
-            return (
-              <div key={s} data-step={i + 1} className="lg:w-[360px] lg:shrink-0"><button type="button" onClick={start} className="w-full h-full lp-step lp-glass text-left rounded-[22px] p-6 flex flex-col min-h-[220px] lg:min-h-[340px]" style={{ background: C.card }}>
-                <span className="flex items-center justify-between"><span className="font-numeral text-[20px]" style={{ color: C.dim }}>0{i + 1}</span><Icon className="w-5 h-5" style={{ color: C.mute }} /></span>
-                <span className="mt-auto pt-8 block min-h-[118px]">
-                  <span className="block text-[26px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{st.label}</span>
-                  <span className="block mt-2 text-[14.5px] leading-relaxed" style={{ color: C.mute }}>{st.description}</span>
-                </span>
-              </button></div>
-            );
-          })}
-          <div className="lg:w-[360px] lg:shrink-0"><button type="button" onClick={start} className="w-full h-full lp-step rounded-[22px] p-6 flex flex-col min-h-[220px] lg:min-h-[340px] text-left bg-white text-black">
-            <span className="text-[13px] opacity-60">Start</span>
-            <span className="mt-auto pt-8 block min-h-[118px]">
-              <span className="text-[26px] font-semibold inline-flex items-center gap-2" style={{ fontFamily: 'var(--font-display)' }}>Open the studio <ArrowRight className="w-5 h-5" /></span>
-              <span className="block mt-2 text-[14.5px] opacity-60">Import a file, or try a sample.</span>
-            </span>
-          </button></div>
-        </div>
-      </section>
+      <Plans cta={cta} onStart={start} reserved={reserved} busy={planBusy} note={planNote} onReserve={reserve} onCancel={() => void sendReservation(null)} />
+      <p className="relative z-10 mt-6 text-center text-[15px]" style={{ color: C.mute }}>
+        Rather run it yourself? <a href={REPO} target="_blank" rel="noreferrer" className="lp-link underline-offset-4 hover:underline">The source is on GitHub</a>.
+      </p>
 
-      {/* Two ways to use it */}
-      <section data-scene="4" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-32 grid grid-cols-1 lg:grid-cols-2 gap-10">
-        {([
-          { title: 'Start in your browser', sub: 'Free, with nothing to install:', items: ['SQL, statistics, machine learning, dashboards and reports in one place', 'Jupyter (Python and R) and SQL notebooks, in sync with the steps', 'Every step yourself, or automated by agents', 'Your work saved and versioned in your browser', 'Your own Gemini or ARC key, if you like'], cta: 'Try for free', primary: true },
-          { title: 'Run it your way', sub: 'Source available, on your own machines:', items: ['The full source on GitHub, under the Business Source License', 'One command with Docker', 'The engine on Cloud Run, the studio anywhere', 'Notebooks that reproduce every run'], cta: 'View on GitHub', primary: false },
-        ]).map((p, i) => (
-          <div key={p.title} data-from={i ? 'right' : 'left'}><Card className="h-full p-8 sm:p-16 flex flex-col">
-            <h3 className="text-[32px] sm:text-[42px] font-semibold leading-tight">{p.title}</h3>
-            <p className="mt-3 text-[18px] sm:text-[20px]" style={{ color: '#d6d6d6' }}>{p.sub}</p>
-            <div className="my-9 h-px" style={{ background: C.line }} />
-            <ul className="space-y-4 text-[17px] sm:text-[19px]">
-              {p.items.map(t => <li key={t} className="flex items-start gap-4"><Check className="w-5 h-5 mt-1 shrink-0" style={{ color: C.dim }} />{t}</li>)}
-            </ul>
-            <div className="mt-14">
-              {p.primary
-                ? <button type="button" onClick={start} className="w-full h-[62px] rounded-full bg-white text-black text-[17px] hover:bg-white/90 transition-colors">{p.primary ? cta : p.cta}</button>
-                : <a href={REPO} target="_blank" rel="noreferrer" className="w-full h-[62px] rounded-full text-[17px] inline-flex items-center justify-center lp-outline-btn">{p.cta}</a>}
-            </div>
-          </Card></div>
-        ))}
-      </section>
+      <FinalCta cta={cta} onStart={start} onPlans={() => goTo('lp-plans')} />
 
       {/* Footer */}
       <div data-wordmark aria-hidden="true" className="relative z-10 mt-40 px-4 sm:px-6 lg:px-8 overflow-hidden">
@@ -900,13 +594,14 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               <p>Engine</p>
               <ul className="mt-4 space-y-3">
                 <li><a className="lp-foot" href={`${REPO}/blob/main/docs/ENGINE_CAPABILITIES.md`} target="_blank" rel="noreferrer">Analyses</a></li>
-                <li><button type="button" className="lp-foot" onClick={() => goTo('lp-developers')}>API</button></li>
+                <li><a className="lp-foot" href={`${REPO}#readme`} target="_blank" rel="noreferrer">API</a></li>
                 <li><a className="lp-foot" href={`${REPO}#deploy`} target="_blank" rel="noreferrer">Deploy</a></li>
               </ul>
             </div>
             <div>
               <p>Project</p>
               <ul className="mt-4 space-y-3">
+                <li><button type="button" className="lp-foot" onClick={() => goTo('lp-plans')}>Pricing</button></li>
                 <li><a className="lp-foot" href={REPO} target="_blank" rel="noreferrer">GitHub</a></li>
                 <li><a className="lp-foot" href={`${REPO}#readme`} target="_blank" rel="noreferrer">README</a></li>
                 <li><a className="lp-foot" href="https://github.com/thedeepakreddy" target="_blank" rel="noreferrer">Deepak Reddy</a></li>
