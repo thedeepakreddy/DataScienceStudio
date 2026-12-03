@@ -42,6 +42,7 @@ import AiKeySheet from './components/AiKeySheet';
 import { avatarUrl, useAvatar } from './utils/avatar';
 import AccountSheet, { describeSignInProblem, fetchSession, type SessionInfo } from './components/AccountSheet';
 import { UsageAlerts, useUnread } from './components/UsagePanel';
+import NewVersionBanner from './components/NewVersionBanner';
 import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
 import { aiKeyHeaders, getUserGeminiKey, AI_KEY_CHANGED_EVENT } from './utils/aiKey';
 import { buildAdvisoryFallback } from './utils/advisoryFallback';
@@ -1313,6 +1314,7 @@ export default function App() {
       </AnimatePresence>
 
       <UsageAlerts onOpenAccount={() => setAccountOpen(true)} />
+      <NewVersionBanner />
 
       {signInProblem && (
         <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] sm:w-auto max-w-md rounded-2xl bg-raised shadow-xl px-4 py-3 text-sm text-label flex items-start gap-3">

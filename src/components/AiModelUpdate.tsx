@@ -43,7 +43,7 @@ export default function AiModelUpdate({ models, onUpdated, compact = false }: { 
   const button = (tier: 'free' | 'latest', label: string, agent: string, primary = false) => (
     <button type="button" onClick={() => update(tier)} disabled={!!busy} data-agent={agent} className={`btn btn-sm ${primary ? 'btn-primary' : 'btn-secondary'} shrink-0`}
       title={tier === 'free' ? 'Tests the newest models with one tiny request each and keeps the newest ones your key can use for free.' : 'The newest models Google offers; they may need billing.'}>
-      {busy === tier ? <><Orb state="listening" label="Updating the model" /> {tier === 'free' ? 'Testing free models…' : 'Updating…'}</> : <><RefreshCw className="w-3.5 h-3.5" /> {label}</>}
+      {busy === tier ? <><Orb state="listening" onAccent={primary} label="Updating the model" /> {tier === 'free' ? 'Testing free models…' : 'Updating…'}</> : <><RefreshCw className="w-3.5 h-3.5" /> {label}</>}
     </button>
   );
   return (

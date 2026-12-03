@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { ThinkingOrb } from 'thinking-orbs';
 import type { OrbState } from 'thinking-orbs';
 
@@ -25,29 +25,60 @@ import type { OrbState } from 'thinking-orbs';
  *
  * Sizes are the two hand-tuned designs the package ships: 20 sits inline
  * with text and buttons, 64 is the large standalone indicator.
- * Light/dark follows the app's appearance automatically; `onAccent` forces
- * light dots for solid-colour buttons.
+ * Always black and white, like the buttons: dark dots in the light appearance, light dots in the
+ * dark one. `onAccent` is for a filled button (black in light, white in dark), so its dots are the
+ * opposite of the page's and always show on the button.
  */
+const readDark = () => typeof document !== 'undefined' && (document.documentElement.dataset.theme
+  ? document.documentElement.dataset.theme === 'dark'
+  : !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+
+function useDark() {
+  const [dark, setDark] = useState(readDark);
+  useEffect(() => {
+    const o = new MutationObserver(() => setDark(readDark()));
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'class'] });
+    const mq = window.matchMedia?.('(prefers-color-scheme: dark)');
+    const on = () => setDark(readDark());
+    mq?.addEventListener?.('change', on);
+    return () => { o.disconnect(); mq?.removeEventListener?.('change', on); };
+  }, []);
+  return dark;
+}
+
 export default function Orb({
   state,
   size = 20,
   onAccent = false,
+  ink,
   label,
   className = '',
 }: {
   state: OrbState;
   size?: 20 | 64;
   onAccent?: boolean;
+  /** Pins the dots: 'dark' dots for a light surface, 'light' dots for a dark one. */
+  ink?: 'dark' | 'light';
   label?: string;
   className?: string;
 }) {
+  const dark = useDark();
   return (
     <ThinkingOrb
       state={state}
       size={size}
-      theme={onAccent ? 'dark' : 'auto'}
+      theme={ink ? (ink === 'dark' ? 'light' : 'dark') : onAccent ? (dark ? 'light' : 'dark') : 'auto'}
       aria-label={label}
       className={`shrink-0 ${className}`}
     />
+  );
+}
+
+/** A loading line: the orb and what is happening ("Loading your runs…"). */
+export function Loading({ text = 'Loading…', state = 'connecting', className = '' }: { text?: string; state?: OrbState; className?: string }) {
+  return (
+    <p className={`flex items-center gap-2 text-sm text-label-2 ${className}`} role="status" aria-live="polite">
+      <Orb state={state} label={text} /> {text}
+    </p>
   );
 }

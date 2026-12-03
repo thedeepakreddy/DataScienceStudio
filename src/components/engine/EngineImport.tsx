@@ -58,7 +58,7 @@ function LargeUpload({ onUploaded }: { onUploaded: () => void }) {
         </div>
         <input ref={input} type="file" accept=".csv,.tsv,.txt,.json,.jsonl,.parquet,.xlsx,.xls" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = ''; }} />
         <button type="button" className="btn bg-label text-canvas hover:opacity-90 self-start" data-agent="large-upload-choose" disabled={state.phase === 'uploading'} onClick={() => input.current?.click()}>
-          {state.phase === 'uploading' ? <><Orb state="connecting" label="Uploading" /> {state.message}{state.progress != null ? ` · ${Math.round(state.progress * 100)}%` : ''}</> : 'Choose a large file'}
+          {state.phase === 'uploading' ? <><Orb state="connecting" onAccent label="Uploading" /> {state.message}{state.progress != null ? ` · ${Math.round(state.progress * 100)}%` : ''}</> : 'Choose a large file'}
         </button>
         {state.phase === 'error' && <p className="text-sm text-red" role="alert">{state.message}</p>}
         {state.phase === 'done' && state.dataset && (

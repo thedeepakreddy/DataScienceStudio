@@ -7,7 +7,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { AlertTriangle, CheckCircle2, Download, History, Lock, Upload, XCircle } from 'lucide-react';
-import Orb from './Orb';
+import Orb, { Loading } from './Orb';
 import { DatasetVersion, RunRecord, listRuns, listVersions } from '../utils/workspaceStore';
 import { requestOpenNotebook } from '../notebook/navigation';
 import TableHistory from './engine/TableHistory';
@@ -146,7 +146,7 @@ export default function HistorySheet({ onClose, datasetId, activeVersionId, onUs
           {!datasetId ? (
             <p className="mt-3 text-sm text-label-3">Import a dataset to start a history.</p>
           ) : versions === null && !error ? (
-            <p className="mt-3 text-sm text-label-3">Loading…</p>
+            <Loading className="mt-3" />
           ) : (
             <ul className="mt-3 rounded-2xl bg-well divide-y divide-separator">
               {(versions ?? []).map(v => {
@@ -181,7 +181,7 @@ export default function HistorySheet({ onClose, datasetId, activeVersionId, onUs
         <section className="mt-6">
           <h3 className="text-[15px] font-semibold text-label">Runs</h3>
           {runs === null && !error ? (
-            <p className="mt-3 text-sm text-label-3">Loading…</p>
+            <Loading className="mt-3" />
           ) : (runs ?? []).length === 0 ? (
             <p className="mt-2 text-sm text-label-3">No analyses run yet.</p>
           ) : (

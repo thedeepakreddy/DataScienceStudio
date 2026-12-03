@@ -36,6 +36,8 @@ export interface JupyterCell {
   status?: 'ok' | 'error' | 'timeout';
   ms?: number;
   ranAt?: string;
+  /** A short fingerprint of the code that produced the outputs, to tell when the code was edited since. */
+  ranHash?: string;
   /** Written by an agent; it runs only once a person approves it. */
   author?: { agent: string; approved: boolean };
 }
@@ -117,6 +119,7 @@ export function toJupyterIpynb(language: KernelLanguage, cells: JupyterCell[], o
               ...(c.status ? { status: c.status } : {}),
               ...(c.ms != null ? { ms: c.ms } : {}),
               ...(c.ranAt ? { ranAt: c.ranAt } : {}),
+              ...(c.ranHash ? { ranHash: c.ranHash } : {}),
               ...(c.author ? { author: c.author } : {}),
             },
           },
@@ -161,6 +164,7 @@ export function fromJupyterIpynb(nb: Record<string, any>): JupyterCell[] {
       ...(st.status ? { status: st.status } : {}),
       ...(st.ms != null ? { ms: st.ms } : {}),
       ...(st.ranAt ? { ranAt: st.ranAt } : {}),
+      ...(typeof st.ranHash === 'string' ? { ranHash: st.ranHash } : {}),
       ...(st.author ? { author: st.author } : {}),
     };
   });

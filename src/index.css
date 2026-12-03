@@ -1149,12 +1149,7 @@ body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe 
   animation: nb-progress 1.15s cubic-bezier(.4, 0, .2, 1) infinite;
 }
 @keyframes nb-progress { from { transform: translateX(-100%); } to { transform: translateX(300%); } }
-.nb-spinner {
-  width: 15px; height: 15px; border-radius: 9999px; border: 2px solid currentColor; border-right-color: transparent;
-  animation: nb-spin 0.7s linear infinite; display: inline-block;
-}
-@keyframes nb-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .nb-progress::after, .nb-spinner { animation-duration: 3s; } }
+@media (prefers-reduced-motion: reduce) { .nb-progress::after { animation-duration: 3s; } }
 .nb-select {
   width: 100%; height: 38px; border-radius: 12px; background: var(--fill); padding: 0 12px; font-size: 14px; color: var(--label); outline: none;
 }
@@ -1338,6 +1333,14 @@ body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe 
 .nb-prose h3 { font: 600 17px/1.3 var(--font-sans); color: var(--label); margin-top: 14px; }
 .nb-prose p, .nb-prose li { font-size: 16.5px; line-height: 1.65; color: var(--label-2); }
 .nb-prose ul { padding-left: 1.2em; list-style: disc; }
+.nb-prose ol { padding-left: 1.4em; list-style: decimal; }
+.nb-prose h4, .nb-prose h5, .nb-prose h6 { font: 600 15px/1.35 var(--font-sans); color: var(--label); margin-top: 12px; }
+.nb-prose blockquote { border-left: 3px solid var(--separator); padding-left: 12px; font-size: 16px; line-height: 1.6; color: var(--label-2); }
+.nb-prose pre { background: var(--fill); border-radius: 12px; padding: 10px 12px; overflow-x: auto; font: 13px/1.55 var(--font-mono, ui-monospace, monospace); color: var(--label); }
+.nb-prose hr { border: 0; border-top: 1px solid var(--separator); }
+.nb-prose table { border-collapse: collapse; font-size: 14px; }
+.nb-prose th, .nb-prose td { padding: 6px 10px; border-bottom: 1px solid var(--separator); text-align: left; color: var(--label-2); }
+.nb-prose th { color: var(--label); font-weight: 600; }
 .nb-prose h1:first-child, .nb-prose h2:first-child, .nb-prose h3:first-child { margin-top: 0; }
 @media (max-width: 639px) { .nb-prose h1 { font-size: 28px; } .nb-prose h2 { font-size: 22px; } .nb-prose p, .nb-prose li { font-size: 16px; } }
 .nb-prose-edit {

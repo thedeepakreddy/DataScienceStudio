@@ -7,7 +7,7 @@
 import React, { useEffect, useState } from 'react';
 import { Download, FileText, Lightbulb, Send, Trash2 } from 'lucide-react';
 import { engine, type ModelMeta, type ModelStage } from '../../engine/client';
-import Orb from '../Orb';
+import Orb, { Loading } from '../Orb';
 import { num, pct } from '../stats/methodKit';
 import { STAGE_LABELS, StageBadge, metricLabel, metricValue, modelName, modelScore, useModels, useSelectedModel } from './models';
 
@@ -169,7 +169,7 @@ export default function RegistryPanel({ onOpen }: { onOpen: (tab: 'explain' | 'p
           <h3 className="card-title">Saved models</h3>
           <p className="mt-1 text-sm text-label-2">Every model trained with AutoML, with its version, stage and scores. Promote one to production when it’s approved.</p>
         </div>
-        {loading && !models.length && <p className="text-sm text-label-2">Loading…</p>}
+        {loading && !models.length && <Loading />}
         {error && <p className="text-sm text-red">{error}</p>}
         {!loading && !models.length && !error && <p className="text-sm text-label-2">No saved models yet. Train one in the AutoML tab.</p>}
         {models.length > 0 && (

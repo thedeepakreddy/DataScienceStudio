@@ -14,6 +14,7 @@ import { AlertTriangle, Gauge, Gift, RotateCcw, Search, Users } from 'lucide-rea
 import { Btn, C, Kpi, Panel, Pill, Segmented } from './ui';
 import { usd } from './AiView';
 import type { PlanTier, TierLimits, UsageMeters, UsageOverview, UsagePolicy, UsageRow, UsageTier } from './types';
+import Orb from '../components/Orb';
 
 export type PersonChange = {
   tier?: UsageTier | null; scale?: number | null; limits?: Partial<TierLimits> | null; until?: number | null;
@@ -124,7 +125,7 @@ export function PersonLimits({ row, policy, onAct, busy }: { row: UsageRow; poli
           <label className="text-[12px]" style={{ color: C.text2 }}>Until (empty: no end)
             <input type="date" value={end} onChange={e => setEnd(e.target.value)} className={`${inBox} mt-1 !w-44`} style={{ ...boxStyle, colorScheme: 'dark' }} />
           </label>
-          <Btn kind="primary" onClick={save}>{busy ? 'Saving…' : 'Save and tell them'}</Btn>
+          <Btn kind="primary" onClick={save}>{busy ? <><Orb state="connecting" ink="dark" label="Saving" /> Saving…</> : 'Save and tell them'}</Btn>
         </div>
       </section>
 

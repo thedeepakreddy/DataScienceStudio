@@ -76,3 +76,28 @@ describe('withError', () => {
     expect(withError([{ output_type: 'stream' }], 'ok', null)).toHaveLength(1);
   });
 });
+
+describe('a run, the same on every path', () => {
+  it('keeps the error on the cell when the kernel reports it outside the outputs, and counts a timeout as a failure', async () => {
+    const { ranCell } = await import('./outputs');
+    const base = { reads: {}, writes: [], executionCount: 2, ms: 10, language: 'python' as const };
+    const failed = ranCell({ ...base, status: 'error', outputs: [], error: { ename: 'KeyError', evalue: "'x'", traceback: [] } }, 'd["x"]');
+    expect(failed.status).toBe('error');
+    expect(failed.outputs).toEqual([{ output_type: 'error', ename: 'KeyError', evalue: "'x'", traceback: [] }]);
+    const slow = ranCell({ ...base, status: 'timeout', outputs: [], error: null }, 'slow()');
+    expect(slow.status).toBe('error');
+    expect(slow.outputs[0]).toMatchObject({ output_type: 'error', ename: 'Timeout' });
+    expect(ranCell({ ...base, status: 'ok', outputs: [], error: null }, 'x').outputs).toEqual([]);
+  });
+  it('notices when the code was edited after it ran', async () => {
+    const { ranCell, editedSinceRun } = await import('./outputs');
+    const r = ranCell({ reads: {}, writes: [], executionCount: 1, ms: 1, language: 'python', status: 'ok', outputs: [], error: null }, 'x = 1\n');
+    expect(editedSinceRun({ source: 'x = 1', ...r })).toBe(false);   // trailing space doesn't count
+    expect(editedSinceRun({ source: 'x = 2', ...r })).toBe(true);
+    expect(editedSinceRun({ source: 'x = 2' })).toBe(false);          // never ran
+  });
+  it('says which packages are ready when an import fails', () => {
+    expect(explainError({ ename: 'ModuleNotFoundError', evalue: "No module named 'xgboost'", traceback: [] }).meaning).toMatch(/lightgbm/);
+    expect(explainError({ ename: 'Error', evalue: 'there is no package called ‘caret’', traceback: [] }).meaning).toMatch(/ggplot2/);
+  });
+});

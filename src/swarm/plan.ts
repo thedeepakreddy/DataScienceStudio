@@ -245,14 +245,17 @@ export function rulePlan(request: string, ds: Dataset | null, opts: { hasModel?:
 
   if (tasks.length === 0) return { tasks, reply: skipped.length ? `I couldn’t plan that: ${skipped.join('; ')}.` : '' };
   const roles = [...new Set(tasks.map(t => t.role))].length;
-  const steps = [...new Set(tasks.map(t => STEP_LABEL[CAPABILITIES[t.capability].step]))];
+  // Said the way a person would: what will happen, in order.
+  const doing = [...new Set(tasks.map(t => STEP_DOING[CAPABILITIES[t.capability].step]).filter(Boolean))];
+  const said = doing.length > 1 ? `${doing.slice(0, -1).join(', ')}, then ${doing[doing.length - 1]}` : doing[0] ?? 'get it done';
+  const team = tasks.length > 1 ? ` That’s ${tasks.length} steps${roles > 1 ? ` with ${roles} specialists on it` : ''}.` : '';
   return {
     tasks,
-    reply: `I’ve planned ${tasks.length} task${tasks.length === 1 ? '' : 's'} for ${roles} specialist${roles === 1 ? '' : 's'}${steps.length > 1 ? ` across ${steps.join(' → ')}` : ''}.${skipped.length ? ` Skipped ${skipped.join('; ')}.` : ''}`,
+    reply: `I’ll ${said}.${team}${skipped.length ? ` I’ve left out ${skipped.join('; ')}.` : ''}`,
   };
 }
 
-const STEP_LABEL: Record<string, string> = { ingest: 'Import', clean: 'Clean', eda: 'Explore', stats: 'Statistics', ml: 'Model', dashboard: 'Dashboard', reports: 'Report' };
+const STEP_DOING: Record<string, string> = { ingest: 'bring the data in', clean: 'clean the data', eda: 'explore the data', stats: 'run the statistics', ml: 'train the model', dashboard: 'build the dashboard', reports: 'write up the report' };
 const titleCase = (s: string) => s.replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 /** Names that usually mean "the outcome". */

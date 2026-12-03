@@ -7,7 +7,7 @@
 // What a cell's run means, in plain words, from facts only: the line an error points at and
 // what that kind of error usually means, a close name that may have been meant, what the run
 // made or changed in memory, and long text folded. Nothing here is guessed by a model.
-import type { KernelVariable } from './kernelClient';
+import type { ExecuteResult, KernelVariable } from './kernelClient';
 import type { JupyterOutput } from './jupyter';
 
 export const TABLE_MIME = 'application/vnd.dss.table+json';
@@ -113,12 +113,20 @@ const TITLE: Record<string, string> = {
 };
 
 /** An error in plain words. `names`: columns and variables it might have meant. */
+/** What the kernels have installed (kernel_service/requirements.txt and its Dockerfile). */
+export const PY_PACKAGES = ['pandas', 'numpy', 'scipy', 'statsmodels', 'scikit-learn (sklearn)', 'lightgbm', 'matplotlib', 'seaborn', 'plotly', 'duckdb', 'pyarrow', 'studio'];
+export const R_PACKAGES = ['ggplot2', 'dplyr', 'tidyr', 'readr', 'data.table', 'jsonlite', 'httr', 'studio'];
+
 export function explainError(o: { ename: string; evalue: string; traceback: string[] }, names: Iterable<string> = []): ExplainedError {
   let ename = o.ename || 'Error';
   let meaning = MEANING.find(([re]) => re.test(ename))?.[1] ?? '';
   if (!meaning) {
     const r = R_MEANING.find(([re]) => re.test(o.evalue));
     if (r) { ename = r[1]; meaning = r[2]; }
+  }
+  if (ename === 'ModuleNotFoundError' || ename === 'ImportError') {
+    const r = /there is no package called/.test(o.evalue);
+    meaning = `That package isn’t installed on the kernel, and packages can’t be added from a notebook here. Ready to use: ${(r ? R_PACKAGES : PY_PACKAGES).join(', ')}.`;
   }
   const missing = missingName(ename, o.evalue);
   const didYouMean = missing && ename !== 'ModuleNotFoundError' ? closest(missing, names) : null;
@@ -260,3 +268,28 @@ export function withError<T extends { output_type: string }>(
   const e = error ?? { ename: status === 'timeout' ? 'Timeout' : 'Error', evalue: status === 'timeout' ? 'The cell ran too long and was stopped.' : 'The cell stopped without saying why. Run it again, or restart the kernel.' };
   return [...list, { output_type: 'error', ename: e.ename || 'Error', evalue: e.evalue ?? '', traceback: e.traceback ?? [] } as unknown as T];
 }
+
+/**
+ * What a run leaves on its cell, the same however the cell was run (by you, Run all, an agent,
+ * a template or a scheduled re-run): a failure always carries its error, and a timeout is a failure.
+ */
+export function ranCell(r: ExecuteResult, source: string, at = new Date()) {
+  return {
+    ranHash: codeHash(source),
+    outputs: withError(r.outputs, r.status, r.error), executionCount: r.executionCount,
+    status: (r.status === 'ok' ? 'ok' : 'error') as 'ok' | 'error', ms: r.ms,
+    reads: r.reads, kept: r.kept && Object.keys(r.kept).length ? r.kept : undefined, writes: r.writes, ranAt: at.toISOString(),
+  };
+}
+
+/** A short fingerprint of a cell's code (not for security: only to notice an edit). */
+export function codeHash(source: string): string {
+  let h = 5381;
+  const t = source.replace(/\s+$/, '');
+  for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** The code was changed after the outputs on screen were made. */
+export const editedSinceRun = (c: { source: string; ranHash?: string; status?: string }) =>
+  !!c.status && !!c.ranHash && c.ranHash !== codeHash(c.source);

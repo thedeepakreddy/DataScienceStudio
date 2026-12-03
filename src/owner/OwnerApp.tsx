@@ -19,6 +19,7 @@ import { LimitsView, type PersonChange } from './LimitsView';
 import { fixPrompt } from './fixPrompt';
 import { GOOGLE_PAUSED } from '../components/SignInOptions';
 import type { AiRoute, AiSettings, AiSpend, Flag, Issue, LogRow, Overview, Reservations, Service, Suspension, UsageOverview, UsagePolicy, UsageRow, UserDetail, UserRow } from './types';
+import Orb from '../components/Orb';
 
 const REFRESH_MS = 15_000;
 const SECTIONS = NAV.map(n => n[0]);
@@ -254,7 +255,7 @@ function Dashboard({ email }: { email: string }) {
 }
 
 function Loading() {
-  return <div className="grid place-items-center py-24"><span className="w-8 h-8 rounded-full border-2 border-white/20 border-t-white" style={{ animation: 'owner-spin 0.9s linear infinite' }} /></div>;
+  return <div className="grid place-items-center py-24" role="status"><Orb state="connecting" size={64} ink="light" label="Loading" /></div>;
 }
 
 /** Asks why before suspending: the reason is kept in the owner log (never shown to the person). */
@@ -273,7 +274,7 @@ function ReasonSheet({ p, onClose, onError }: { p: Pending; onClose: () => void;
         <textarea autoFocus value={reason} onChange={e => setReason(e.target.value)} rows={3} className="mt-1.5 w-full rounded-2xl p-3 text-[14px] outline-none resize-none" style={{ background: 'rgba(255,255,255,0.06)', color: C.text }} placeholder="For example: automated sign-ups from one network" />
       </label>}
       <div className="flex gap-2">
-        <Btn kind="danger" onClick={() => { if (!working && (p.noReason || reason.trim())) void go(); }}>{working ? 'Working…' : 'Confirm'}</Btn>
+        <Btn kind="danger" onClick={() => { if (!working && (p.noReason || reason.trim())) void go(); }}>{working ? <><Orb state="working" ink="light" label="Working" /> Working…</> : 'Confirm'}</Btn>
         <Btn kind="plain" onClick={onClose}>Cancel</Btn>
       </div>
       {!p.noReason && !reason.trim() && <p className="text-[12px]" style={{ color: C.text3 }}>Write a short reason to confirm.</p>}

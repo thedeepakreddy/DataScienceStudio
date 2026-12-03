@@ -10,6 +10,7 @@ import { slug } from '../../github/client';
 import {
   AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Cpu, Download, FileUp, Keyboard, LayoutTemplate, PanelLeft, Play, Plus, RefreshCw,
   RotateCcw, Send, Square, Table as TableIcon, Trash2, Type, Workflow, Wrench, X, Code2, Variable, Save, Pencil,
+  Copy, CopyPlus, Scissors, ClipboardPaste, Eraser, Undo2, MoreHorizontal, FileCode,
 } from 'lucide-react';
 import type { Dataset } from '../../types';
 import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } from '../../engine/client';
@@ -27,7 +28,7 @@ import NotebookSide, { type RunRecord, type SideTab } from './NotebookSide';
 import CommandPalette, { ShortcutList, type Command } from './CommandPalette';
 import TemplateGallery from './TemplateGallery';
 import Sheet from '../dashboard/Sheet';
-import { chartCode, diffVariables, errorLine, withError, lastExpression, outline as outlineOf, shownVariable, stepTitle, type VariableChange } from '../../notebook/outputs';
+import { chartCode, diffVariables, editedSinceRun, errorLine, ranCell, withError, lastExpression, outline as outlineOf, shownVariable, stepTitle, type VariableChange } from '../../notebook/outputs';
 import { Dock, Inserter, Node, StoryMap, type InsertKind, type MapStep, type NodeDrag, type NodeState } from './NotebookFlow';
 import WhatChanged from './WhatChanged';
 import LineagePanel from './LineagePanel';
@@ -40,6 +41,9 @@ import { PeerChips, PeerTag } from './Presence';
 import { jupyterPinResult, outputPinTitle, pinHeadlineFor, pinnableOutputs, pinTitle } from '../../notebook/pins';
 import PinButton, { type PinInput } from '../pins/PinButton';
 import { updateNotebookPins } from '../../utils/workspaceStore';
+import Orb, { Loading } from '../Orb';
+import Markdown from './Markdown';
+import { clearOutput, copyOf, duplicate, insertAfter, remove, restore, scriptFileName, toScript, toggleKind, type Removed } from '../../notebook/cellOps';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
 /** The notebook's own origin: its saves are announced to the studio like any other screen's. */
@@ -279,6 +283,44 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
   };
   const setCell = (id: string, fn: (c: JupyterCell) => JupyterCell) => change(cs => cs.map(c => c.id === id ? fn(c) : c));
 
+  // ---- cell actions: duplicate, copy, cut, paste, delete (with undo), clear output, code ↔ text ----
+  const [trash, setTrash] = useState<Removed[]>([]);
+  /** Cells that couldn't start (too many kernels, kernel busy, kernels not set up), and why. */
+  const [notRun, setNotRun] = useState<Record<string, string>>({});
+  const [clip, setClip] = useState<JupyterCell | null>(null);
+  const [undoShown, setUndoShown] = useState(false);
+  const deleteCell = (id: string) => {
+    const { removed } = remove(cellsRef.current, id);
+    if (!removed) return;
+    change(cs => remove(cs, id).cells);
+    setTrash(t => [...t, removed].slice(-20));
+    setUndoShown(true);
+    if (selectedRef.current === id) setSelected(null);
+  };
+  const undoDelete = () => {
+    const last = trash[trash.length - 1];
+    if (!last) return;
+    change(cs => restore(cs, last));
+    setTrash(t => t.slice(0, -1));
+    setSelected(last.cell.id);
+    if (trash.length <= 1) setUndoShown(false);
+  };
+  const copyCell = (id: string) => { const c = cellsRef.current.find(x => x.id === id); if (c) { setClip(c); setNotice('Cell copied. Press V (or use ⋯ → Paste below) to paste it.'); } };
+  const cutCell = (id: string) => { const c = cellsRef.current.find(x => x.id === id); if (c) { setClip(c); deleteCell(id); } };
+  const pasteBelow = (id: string | null) => { if (!clip) return; const add = copyOf(clip); change(cs => insertAfter(cs, id, [add])); setSelected(add.id); };
+  const duplicateCell = (id: string) => change(cs => duplicate(cs, id));
+  const clearCellOutput = (id: string) => setCell(id, clearOutput);
+  const toggleCellKind = (id: string) => setCell(id, toggleKind);
+  /** The ⋯ menu of a cell. */
+  const moreFor = (cell: JupyterCell): MoreAction[] => [
+    { label: 'Duplicate', icon: CopyPlus, agent: 'jupyter-cell-duplicate', run: () => duplicateCell(cell.id) },
+    { label: 'Copy', keys: 'C', icon: Copy, agent: 'jupyter-cell-copy', run: () => copyCell(cell.id) },
+    { label: 'Cut', keys: 'X', icon: Scissors, agent: 'jupyter-cell-cut', run: () => cutCell(cell.id) },
+    ...(clip ? [{ label: 'Paste below', keys: 'V', icon: ClipboardPaste, agent: 'jupyter-cell-paste', run: () => pasteBelow(cell.id) }] : []),
+    ...(cell.kind === 'code' && (cell.outputs?.length || cell.status) ? [{ label: 'Clear output', icon: Eraser, agent: 'jupyter-cell-clear', run: () => clearCellOutput(cell.id) }] : []),
+    { label: cell.kind === 'code' ? 'Turn into text' : 'Turn into code', keys: cell.kind === 'code' ? 'M' : 'Y', icon: cell.kind === 'code' ? Type : Code2, agent: 'jupyter-cell-kind', run: () => toggleCellKind(cell.id) },
+  ];
+
   useEffect(() => {
     if (!dirty.current || save === 'conflict') return;
     const t = setTimeout(async () => {
@@ -311,6 +353,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
   // ---- running cells on the kernel ----
   const runCell = async (cell: JupyterCell, retried = false): Promise<boolean> => {
     if (cell.kind !== 'code' || !cell.source.trim()) return true;
+    setNotRun(m => { if (!(cell.id in m)) return m; const { [cell.id]: _drop, ...rest } = m; return rest; });
     setRunning(cell.id);
     setNotice(null);
     try {
@@ -323,11 +366,9 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
       const now = kernelRef.current;
       if (now.state === 'busy' && now.id === id) setKernel({ state: 'idle', id });
       // A failed run always shows why: a timeout or a stopped kernel reports its error outside the outputs.
-      const outputs = withError(r.outputs, r.status, r.error);
-      setCell(cell.id, c => ({
-        ...c, outputs, executionCount: r.executionCount, status: r.status === 'timeout' ? 'error' : r.status, ms: r.ms, ranAt: new Date().toISOString(),
-        reads: r.reads, kept: r.kept && Object.keys(r.kept).length ? r.kept : undefined, writes: r.writes,
-      }));
+      const result = ranCell(r, cell.source);
+      const { outputs } = result;
+      setCell(cell.id, c => ({ ...c, ...result }));
       if (r.writes.length || Object.keys(r.reads).length) void refreshCatalog();
       await afterRun(id, cell.id);
       // Pins of this cell on the Dashboard take the new result.
@@ -351,6 +392,9 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
       }
       if (e.code !== 'kernels_not_configured' && e.code !== 'too_many_kernels' && e.code !== 'busy') {
         setCell(cell.id, c => ({ ...c, status: 'error', outputs: [{ output_type: 'error', ename: 'Kernel', evalue: e.message, traceback: [] }] }));
+      } else {
+        // It never ran: say so on the cell, so an older result isn't taken for this code's.
+        setNotRun(m => ({ ...m, [cell.id]: e.code === 'too_many_kernels' ? 'too many kernels are running (see above)' : e.code === 'busy' ? 'the kernel is busy' : 'notebook kernels aren’t set up on this server' }));
       }
       return false;
     } finally {
@@ -539,6 +583,14 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
+  const downloadScript = () => {
+    const blob = new Blob([toScript(nb.language, nb.name, nb.cells)], { type: 'text/plain' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = scriptFileName(nb.language, nb.name);
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
   const importFile = async (file: File) => {
     try {
       const doc = JSON.parse(await file.text());
@@ -662,13 +714,17 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
       else if (e.key === 'ArrowUp' || key === 'k') { e.preventDefault(); pick(i - 1); }
       else if (key === 'a') { e.preventDefault(); insertCells(i, [{ kind: 'code', source: '' }]); }
       else if (key === 'b') { e.preventDefault(); insertCells(i + 1, [{ kind: 'code', source: '' }]); }
-      else if (key === 'm' && cell.kind === 'code') { e.preventDefault(); setCell(cell.id, c => ({ ...c, kind: 'text', outputs: undefined, executionCount: null, status: undefined })); }
+      else if (key === 'm' && cell.kind === 'code') { e.preventDefault(); setCell(cell.id, toggleKind); }
       else if (key === 'y' && cell.kind === 'text') { e.preventDefault(); setCell(cell.id, c => ({ ...c, kind: 'code' })); }
       else if (key === 'd') {
         e.preventDefault();
-        if (Date.now() - lastD.current < 600) { lastD.current = 0; change(cs => cs.filter(c => c.id !== cell.id)); pick(i < cells.length - 1 ? i + 1 : i - 1); }
+        if (Date.now() - lastD.current < 600) { lastD.current = 0; pick(i < cells.length - 1 ? i + 1 : i - 1); deleteCell(cell.id); }
         else lastD.current = Date.now();
-      } else if (e.key === 'Escape') setSelected(null);
+      } else if (key === 'c') { e.preventDefault(); copyCell(cell.id); }
+      else if (key === 'x') { e.preventDefault(); cutCell(cell.id); }
+      else if (key === 'v') { e.preventDefault(); pasteBelow(cell.id); }
+      else if (key === 'z') { e.preventDefault(); undoDelete(); }
+      else if (e.key === 'Escape') setSelected(null);
     };
     window.addEventListener('keydown', on);
     return () => window.removeEventListener('keydown', on);
@@ -705,7 +761,18 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
       { id: 'toggle-code', group: 'Notebook', label: codeShown ? 'Hide the code (results only)' : 'Show the code', icon: Code2, run: () => setCodeShown(v => !v) },
       { id: 'lineage', group: 'Notebook', label: 'Show lineage', icon: Workflow, run: () => setShowLineage(true) },
       { id: 'save', group: 'Notebook', label: 'Save now', keys: 'Mod+S', icon: Save, run: () => { dirty.current = true; setSave('unsaved'); setNb(n => ({ ...n })); } },
+      ...(sel ? [
+        { id: 'cell-duplicate', group: 'Cell', label: 'Duplicate the selected cell', icon: CopyPlus, run: () => duplicateCell(sel.id) },
+        { id: 'cell-copy', group: 'Cell', label: 'Copy the selected cell', keys: 'C', icon: Copy, run: () => copyCell(sel.id) },
+        { id: 'cell-cut', group: 'Cell', label: 'Cut the selected cell', keys: 'X', icon: Scissors, run: () => cutCell(sel.id) },
+        { id: 'cell-delete', group: 'Cell', label: 'Delete the selected cell', keys: 'D D', icon: Trash2, run: () => deleteCell(sel.id) },
+        { id: 'cell-kind', group: 'Cell', label: sel.kind === 'code' ? 'Turn the selected cell into text' : 'Turn the selected cell into code', keys: sel.kind === 'code' ? 'M' : 'Y', icon: Type, run: () => toggleCellKind(sel.id) },
+        ...(sel.kind === 'code' ? [{ id: 'cell-clear', group: 'Cell', label: 'Clear the selected cell’s output', icon: Eraser, run: () => clearCellOutput(sel.id) }] : []),
+      ] : []),
+      ...(clip ? [{ id: 'cell-paste', group: 'Cell', label: 'Paste the copied cell below', keys: 'V', icon: ClipboardPaste, run: () => pasteBelow(sel?.id ?? null) }] : []),
+      ...(trash.length ? [{ id: 'cell-undo', group: 'Cell', label: 'Undo delete', keys: 'Z', icon: Undo2, run: undoDelete }] : []),
       { id: 'download', group: 'Notebook', label: 'Download as .ipynb', icon: Download, run: download },
+      { id: 'download-script', group: 'Notebook', label: `Download as a ${nb.language === 'python' ? 'Python (.py)' : 'R (.R)'} script`, hint: 'Cells kept as # %% blocks', icon: FileCode, run: downloadScript },
       { id: 'import', group: 'Notebook', label: 'Open a .ipynb file', icon: FileUp, run: () => fileInput.current?.click() },
       { id: 'new-python', group: 'Notebook', label: 'New Python notebook', icon: Plus, run: () => void newNotebook('python') },
       { id: 'new-r', group: 'Notebook', label: 'New R notebook', icon: Plus, run: () => void newNotebook('r') },
@@ -731,6 +798,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
   const busy = running !== null || queue.length > 0;
   const stepState = (c: JupyterCell): NodeState => c.kind === 'text' ? 'idle'
     : running === c.id ? 'running' : queue.includes(c.id) ? 'queued' : c.author && !c.author.approved ? 'pending'
+    : notRun[c.id] || editedSinceRun(c) ? 'idle'
     : c.status === 'error' || c.status === 'timeout' ? 'error' : c.status === 'ok' ? 'ok' : 'idle';
   const landingIndex = (clientY: number) => {
     let to = 0;
@@ -788,7 +856,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full text-[13px] font-medium ${save === 'conflict' || save === 'error' ? 'bg-orange/10 text-orange' : 'bg-blue/10 text-blue'}`}>
-            <RefreshCw className="w-3.5 h-3.5" />
+            {save === 'saving' ? <Orb state="connecting" label="Saving" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {save === 'saving' ? 'Saving…' : save === 'unsaved' ? 'Unsaved' : save === 'conflict' ? 'Changed elsewhere' : save === 'error' ? 'Not saved' : 'In sync'}
           </span>
           <PeerChips peers={collab.peers} />
@@ -842,6 +910,13 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
           <button type="button" className="btn btn-icon w-7 h-7" aria-label="Dismiss" onClick={() => setNotice(null)}><X className="w-4 h-4" /></button>
         </div>
       )}
+      {undoShown && trash.length > 0 && (
+        <div role="status" className="rounded-2xl bg-fill px-4 py-2.5 flex items-center gap-3 text-sm" data-agent="jupyter-undo-bar">
+          <span className="flex-1 text-label">{trash.length === 1 ? 'Cell deleted.' : `${trash.length} cells deleted.`}</span>
+          <button type="button" className={PRIMARY} data-agent="jupyter-undo-delete" onClick={undoDelete}><Undo2 className="w-3.5 h-3.5" /> Undo</button>
+          <button type="button" className="btn btn-icon w-7 h-7" aria-label="Dismiss" onClick={() => setUndoShown(false)}><X className="w-4 h-4" /></button>
+        </div>
+      )}
       {save === 'conflict' && nb.id && (
         <div role="alert" className="rounded-2xl bg-orange/10 px-4 py-3 flex flex-wrap items-center gap-3 text-sm">
           <AlertTriangle className="w-4 h-4 text-orange" />
@@ -858,7 +933,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
             runs={runs} onClearRuns={() => setRuns([])} memoryMb={memoryMb} memoryLimitMb={memoryLimit}
             tables={(
               <div className="space-y-3">
-                {!catalog && <p className="text-sm text-label-2">Loading…</p>}
+                {!catalog && <Loading />}
                 {catalog?.length === 0 && <p className="text-sm text-label-2">No tables yet. Import data in the studio, or save one from a cell with {nb.language === 'python' ? 'studio.save(df, "name")' : 'studio::save(df, "name")'}.</p>}
                 <ul className="space-y-0.5" aria-label="Tables in this project">
                   {catalog?.map(d => (
@@ -927,7 +1002,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
                   <div className="nb-step-body space-y-3">
                       {cell.kind === 'text'
                       ? <TextCell cell={cell} selected={selected === cell.id} onSelect={() => setSelected(cell.id)} onChange={src => { setCell(cell.id, c => ({ ...c, source: src })); collab.sendEdit(cell.id, src); }}
-                          onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))} />
+                          onDelete={() => deleteCell(cell.id)} onMove={by => change(cs => move(cs, i, by))} more={moreFor(cell)} />
                       : <CodeCell cell={cell} language={nb.language} heads={heads}
                           running={running === cell.id} queued={queue.includes(cell.id) && running !== cell.id}
                           selected={selected === cell.id} startedAt={running === cell.id ? startedAt : null}
@@ -958,7 +1033,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
                           peers={collab.inCell(cell.id)}
                           onRun={(then = 'stay') => void runAndMove(cell, then)}
                           onApprove={() => { const approved = { ...cell, author: { ...cell.author!, approved: true } }; setCell(cell.id, () => approved); void runMany([approved]); }}
-                          onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
+                          onDelete={() => deleteCell(cell.id)} onMove={by => change(cs => move(cs, i, by))} more={moreFor(cell)} notRun={notRun[cell.id]}
                           onFix={() => assistant({ fix: { code: cell.source, error: errorText(cell) } })}
                           onApplyFix={code => { const next = { ...cell, source: code }; setCell(cell.id, () => next); void runMany([next]); }}
                           onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })}
@@ -997,7 +1072,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
               placeholder={`Describe code to write in ${k.label}, for example: a histogram of amount by region`}
               className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-label placeholder:text-label-3" />
             <button type="submit" className={`${PRIMARY} w-9 h-9 !p-0 !min-h-0`} disabled={asking || !ask.trim()} aria-label="Send" aria-busy={asking}>
-              {asking ? <span className="nb-spinner" aria-label="Writing" /> : <Send className="w-4 h-4" />}
+              {asking ? <Orb state="composing" onAccent label="Writing" /> : <Send className="w-4 h-4" />}
             </button>
           </form>
           {askError && <p className="text-sm text-red px-2">{askError}</p>}
@@ -1039,9 +1114,45 @@ function move(cells: JupyterCell[], i: number, by: -1 | 1): JupyterCell[] {
   return out;
 }
 
-function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete: () => void }) {
+type MoreAction = { label: string; icon: React.ComponentType<{ className?: string }>; run: () => void; keys?: string; agent: string };
+
+/** A cell's ⋯ menu: duplicate, copy, cut, paste, clear output, code ↔ text. */
+function MoreMenu({ items }: { items: MoreAction[] }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent | KeyboardEvent) => {
+      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    document.addEventListener('mousedown', close);
+    document.addEventListener('keydown', close);
+    return () => { document.removeEventListener('mousedown', close); document.removeEventListener('keydown', close); };
+  }, [open]);
+  return (
+    <span ref={ref} className="relative">
+      <button type="button" className="btn btn-icon w-8 h-8" aria-label="More cell actions" aria-haspopup="menu" aria-expanded={open} data-agent="jupyter-cell-more" onClick={() => setOpen(o => !o)}>
+        <MoreHorizontal className="w-4 h-4" />
+      </button>
+      {open && (
+        <span role="menu" className="absolute right-0 top-9 z-20 min-w-[200px] rounded-2xl bg-raised shadow-xl p-1.5 flex flex-col">
+          {items.map(it => (
+            <button key={it.label} type="button" role="menuitem" data-agent={it.agent} className="flex items-center gap-2.5 px-3 h-9 rounded-xl text-left text-[14px] text-label hover:bg-fill"
+              onClick={() => { setOpen(false); it.run(); }}>
+              <it.icon className="w-4 h-4 text-label-2" /><span className="flex-1">{it.label}</span>
+              {it.keys && <kbd className="text-[11px] text-label-3 font-sans">{it.keys}</kbd>}
+            </button>
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function CellMenu({ onMove, onDelete, more }: { onMove: (by: -1 | 1) => void; onDelete: () => void; more?: MoreAction[] }) {
   return (
     <span className="flex">
+      {more && more.length > 0 && <MoreMenu items={more} />}
       <button type="button" className="btn btn-icon w-8 h-8" aria-label="Move up" onClick={() => onMove(-1)}><ArrowUp className="w-4 h-4" /></button>
       <button type="button" className="btn btn-icon w-8 h-8" aria-label="Move down" onClick={() => onMove(1)}><ArrowDown className="w-4 h-4" /></button>
       <button type="button" className="btn btn-icon w-8 h-8" aria-label="Delete cell" onClick={onDelete}><Trash2 className="w-4 h-4" /></button>
@@ -1057,7 +1168,7 @@ function Elapsed({ since }: { since: number }) {
 }
 
 function CodeCell({ cell, language, heads, running, queued, selected, startedAt, tables, kernel, changes, outputCtx, codeShown, onSelect, onFocus, onChange, onRun, onEscape, onSlash,
-  onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom, pin, peers }: {
+  onApprove, onDelete, onMove, more, notRun, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom, pin, peers }: {
   key?: React.Key; cell: JupyterCell; language: KernelLanguage; heads: Record<string, number>; running: boolean; queued: boolean;
   /** Picked for the keyboard (after Escape). */
   selected: boolean; startedAt: number | null;
@@ -1069,7 +1180,9 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
   codeShown: boolean;
   onSelect: () => void; onFocus: () => void; onChange: (s: string) => void; onRun: (then?: 'next' | 'stay' | 'insert') => void;
   onEscape: () => void; onSlash: () => void; onApprove: () => void;
-  onDelete: () => void; onMove: (by: -1 | 1) => void;
+  onDelete: () => void; onMove: (by: -1 | 1) => void; more?: MoreAction[];
+  /** Why the last try to run this cell never started. */
+  notRun?: string;
   onFix: () => Promise<{ code: string; explanation: string }>; onApplyFix: (code: string) => void;
   onWhatChanged: (s: Staleness) => void;
   onMerge: (table: string) => void; replayFrom: (table: string) => number | null;
@@ -1085,8 +1198,9 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
   const [fixError, setFixError] = useState<string | null>(null);
   const [fixes, setFixes] = useState(0);
   const failed = !running && (cell.status === 'error' || cell.status === 'timeout');
+  const edited = !running && editedSinceRun(cell);
   // A saved cell that failed always shows an error card, even if its error wasn't kept in the outputs.
-  const shownOutputs = !running && cell.status === 'error' ? withError(cell.outputs, 'error', null) : (cell.outputs ?? []);
+  const shownOutputs = failed ? withError(cell.outputs, cell.status ?? 'error', null) : (cell.outputs ?? []);
   const err = shownOutputs.find(o => o.output_type === 'error') as { traceback: string[] } | undefined;
   const line = failed && err ? errorLine(err.traceback) : null;
   const ref = useRef<HTMLElement>(null);
@@ -1107,7 +1221,7 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
   };
   const fixButton = !fix && fixes < MAX_FIXES && !saveConflict(cell)
     ? <button type="button" className="btn btn-sm btn-secondary" onClick={askFix} disabled={fixing} aria-busy={fixing} data-agent="jupyter-fix">
-        <Wrench className="w-3.5 h-3.5" /> {fixing ? 'Looking for a fix…' : 'Suggest a fix'}
+        {fixing ? <><Orb state="searching" label="Looking for a fix" /> Looking for a fix…</> : <><Wrench className="w-3.5 h-3.5" /> Suggest a fix</>}
       </button>
     : null;
 
@@ -1139,7 +1253,9 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
             {pending && <span className="text-orange font-medium">Written by the {cell.author!.agent}. Read it, then approve.</span>}
             {!pending && running && startedAt && <span className="text-blue font-medium">Running · <Elapsed since={startedAt} /></span>}
             {!pending && queued && <span className="text-blue">Waiting for the steps above</span>}
-            {!pending && !running && !queued && failed && <span className="text-red font-medium">{cell.status === 'timeout' ? 'Stopped at the time limit' : line ? `Stopped at line ${line}` : 'Stopped with an error'}</span>}
+            {!pending && !running && !queued && notRun && <span className="text-orange font-medium" data-agent="jupyter-not-run">Didn’t run: {notRun}</span>}
+            {!pending && !running && !queued && !notRun && failed && <span className="text-red font-medium">{cell.status === 'timeout' ? 'Stopped at the time limit' : line ? `Stopped at line ${line}` : 'Stopped with an error'}{edited ? ' · edited since' : ''}</span>}
+            {!pending && !running && !queued && !notRun && !failed && edited && <span className="text-label-2" data-agent="jupyter-edited">Edited since it ran: run it to update the result</span>}
           </span>
         </span>
         {pending && <button type="button" className={PRIMARY} data-agent="jupyter-approve" onClick={onApprove}>Approve and run</button>}
@@ -1150,7 +1266,7 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
               {showCode ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
             </button>
           )}
-          <CellMenu onMove={onMove} onDelete={onDelete} />
+          <CellMenu onMove={onMove} onDelete={onDelete} more={more} />
         </span>
       </header>
       {showCode
@@ -1165,9 +1281,9 @@ function CodeCell({ cell, language, heads, running, queued, selected, startedAt,
             <span className="shrink-0 font-sans text-[12px] text-label-3">{lines} line{lines === 1 ? '' : 's'}</span>
           </button>}
 
-      {((!running && (cell.status === 'ok' || cell.status === 'error')) || (cell.outputs?.length ?? 0) > 0) && (
+      {((!running && (cell.status === 'ok' || failed)) || (cell.outputs?.length ?? 0) > 0) && (
         <div className={`nb-code-out space-y-3 ${running ? 'opacity-50' : ''} transition-opacity`} aria-label="Output">
-          {!running && cell.status === 'ok' && <RunFacts ms={cell.ms} reads={cell.reads} kept={cell.kept} writes={cell.writes} changes={changes} />}
+          {!running && cell.status === 'ok' && !edited && !notRun && <RunFacts ms={cell.ms} reads={cell.reads} kept={cell.kept} writes={cell.writes} changes={changes} />}
           {(shownOutputs.length > 0) && <CellOutputs outputs={shownOutputs} ctx={{ ...outputCtx, onShowLine: n => { setOwnCode(true); setTimeout(() => focusLine(ref.current, n), 30); }, fix: failed ? fixButton : null }} />}
           {pin && !running && <div className="flex justify-end"><PinButton pin={pin} agent="jupyter-pin" label={pinnableOutputs(cell.outputs).length > 1 ? 'Pin the whole step' : 'Pin to Dashboard'} /></div>}
         </div>
@@ -1216,14 +1332,14 @@ function focusLine(cell: HTMLElement | null, line: number) {
   focusEditor(cell, 'end');
 }
 
-function TextCell({ cell, selected, onSelect, onChange, onDelete, onMove }: { key?: React.Key; cell: JupyterCell; selected: boolean; onSelect: () => void; onChange: (s: string) => void; onDelete: () => void; onMove: (by: -1 | 1) => void }) {
+function TextCell({ cell, selected, onSelect, onChange, onDelete, onMove, more }: { key?: React.Key; more?: MoreAction[]; cell: JupyterCell; selected: boolean; onSelect: () => void; onChange: (s: string) => void; onDelete: () => void; onMove: (by: -1 | 1) => void }) {
   const [editing, setEditing] = useState(!cell.source);
   const done = (el: HTMLElement) => { if (cell.source.trim()) setEditing(false); el.blur(); };
   return (
     <section id={`cell-${cell.id}`} data-cell={cell.id} onMouseDown={onSelect} className={`nb-cell group relative rounded-[18px] ${selected && !editing ? 'nb-cell-selected' : ''}`} aria-label="Text cell">
       <span className="nb-cell-actions absolute right-0 top-0 z-[1] rounded-full bg-canvas/80">
         {!editing && <button type="button" className="btn btn-icon w-8 h-8" aria-label="Edit text" title="Edit" onClick={() => setEditing(true)}><Pencil className="w-4 h-4" /></button>}
-        <CellMenu onMove={onMove} onDelete={onDelete} />
+        <CellMenu onMove={onMove} onDelete={onDelete} more={more} />
       </span>
       {editing
         ? <div className="space-y-1.5 pt-1.5">
@@ -1233,25 +1349,8 @@ function TextCell({ cell, selected, onSelect, onChange, onDelete, onMove }: { ke
               aria-label="Text" className="nb-prose-edit" />
             <p className="px-1 text-[12px] text-label-3"># heading · ## smaller heading · **bold** · `code` · - list. Shift+Enter to finish.</p>
           </div>
-        : <button type="button" className="nb-prose w-full text-left block" data-edit-text onClick={() => setEditing(true)} aria-label="Edit text">{renderText(cell.source)}</button>}
+        : <button type="button" className="nb-prose w-full text-left block" data-edit-text onClick={() => setEditing(true)} aria-label="Edit text"><Markdown source={cell.source} /></button>}
     </section>
   );
 }
 
-/** A small, safe subset of Markdown: headings, bold, inline code, lists and paragraphs. */
-function renderText(src: string) {
-  const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, j) => part.startsWith('**') && part.endsWith('**') && part.length > 4
-    ? <b key={j} className="text-label font-semibold">{part.slice(2, -2)}</b>
-    : part.startsWith('`') && part.endsWith('`') && part.length > 1 ? <code key={j} className="font-mono text-[0.88em] bg-fill rounded-md px-1.5 py-0.5">{part.slice(1, -1)}</code>
-    : <React.Fragment key={j}>{part}</React.Fragment>);
-  return src.replace(/^(#{1,3}\s.*)$/gm, '\n$1\n').split(/\n{2,}/).map(b => b.trim()).filter(Boolean).map((block, i) => {
-    const h = block.match(/^(#{1,3})\s+(.*)$/);
-    if (h) {
-      const Tag = (['h1', 'h2', 'h3'] as const)[h[1].length - 1];
-      return <Tag key={i}>{inline(h[2])}</Tag>;
-    }
-    const items = block.split('\n');
-    if (items.every(l => /^\s*[-*]\s+/.test(l))) return <ul key={i}>{items.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*]\s+/, ''))}</li>)}</ul>;
-    return <p key={i} className="whitespace-pre-wrap">{inline(block)}</p>;
-  });
-}

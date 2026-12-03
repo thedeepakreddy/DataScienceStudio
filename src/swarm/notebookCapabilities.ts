@@ -8,6 +8,7 @@ import { EngineApiError, engine, type CatalogDataset, type CatalogVersion, type 
 import { ORIGIN, activeCatalogName, expectRemoteVersion, getSyncState } from '../engine/catalogSync';
 import { mergeOntoLatest } from '../engine/mergeLatest';
 import { kernels, type ExecuteResult } from '../notebook/kernelClient';
+import { ranCell } from '../notebook/outputs';
 import {
   fromJupyterIpynb, languageOf, newJupyterCell, toJupyterIpynb, errorText, type JupyterCell, type KernelLanguage,
 } from '../notebook/jupyter';
@@ -141,7 +142,7 @@ export async function rerunNotebook(meta: StoredNotebookMeta, signal: AbortSigna
   for (const c of cells) {
     const r = results[c.id];
     if (!r) continue;
-    Object.assign(c, { outputs: r.outputs, executionCount: r.executionCount, status: r.status, ms: r.ms, reads: r.reads, kept: r.kept, writes: r.writes, ranAt: new Date().toISOString() });
+    Object.assign(c, ranCell(r, c.source));
     saves += r.writes.length;
   }
   await saveOutputs(meta, lang, got.revision, cells);
@@ -203,7 +204,7 @@ const codeCapability = (lang: KernelLanguage): Capability => ({
     // The cell's id is known first, so tables it saves record the notebook cell that made them.
     const nbId = await appendToAgentsNotebook(lang, () => []);
     const r = (await runInKernel(lang, [cell], nbId, signal))[cell.id];
-    const ran: JupyterCell = { ...cell, outputs: r.outputs, executionCount: r.executionCount, status: r.status, ms: r.ms, reads: r.reads, kept: r.kept, writes: r.writes, ranAt: new Date().toISOString(), author: { agent: agentName('code_specialist'), approved: true } };
+    const ran: JupyterCell = { ...cell, ...ranCell(r, cell.source), author: { agent: agentName('code_specialist'), approved: true } };
     await appendToAgentsNotebook(lang, () => [ran]);
     if (r.status !== 'ok') throw new Error(`${describeRun(r)} ${errorText(ran).split('\n').slice(-1)[0]}`);
     return { summary: describeRun(r), data: { notebookId: nbId, cellId: cell.id, code, reads: r.reads, writes: r.writes, outputs: r.outputs.slice(0, 4) } };
@@ -239,7 +240,7 @@ const templateCapability: Capability = {
     const who = { agent: agentName('code_specialist'), approved: true };
     const ran: JupyterCell[] = cells.map(c => {
       const r = results[c.id];
-      return r ? { ...c, outputs: r.outputs, executionCount: r.executionCount, status: r.status, ms: r.ms, reads: r.reads, kept: r.kept, writes: r.writes, ranAt: new Date().toISOString(), author: who } : c.kind === 'code' ? { ...c, author: who } : c;
+      return r ? { ...c, ...ranCell(r, c.source), author: who } : c.kind === 'code' ? { ...c, author: who } : c;
     });
     await appendToAgentsNotebook(lang, () => ran);
     const failed = code.find(c => results[c.id] && results[c.id].status !== 'ok');
