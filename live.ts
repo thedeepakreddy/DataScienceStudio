@@ -96,6 +96,13 @@ export class LiveHub {
     return n;
   }
 
+  /** A passing signal to every open tab on this server (it carries no one's data). */
+  toEveryone(type: string, data: unknown) {
+    let n = 0;
+    for (const room of this.rooms.values()) for (const sub of room.subs.values()) { sub.send({ type, data }); n++; }
+    return n;
+  }
+
   /** Who is connected in a workspace (tab ids). */
   connected(workspace: string): string[] {
     return [...(this.rooms.get(workspace)?.subs.keys() ?? [])];

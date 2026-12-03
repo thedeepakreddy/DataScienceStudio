@@ -16,6 +16,7 @@ import SignInOptions from './SignInOptions';
 import AboutYouPanel from './auth/AboutYouPanel';
 import { type PersonProfile } from '../engine/client';
 import { ConnectGitHub } from './github/GitHubDialog';
+import { UsageSection } from './UsagePanel';
 
 /** What /api/auth/me says about this browser's session. */
 export type SessionInfo = {
@@ -165,6 +166,8 @@ export default function AccountSheet({ session, onClose, onSignedOut, settings }
             </>
           )}
         </div>
+
+        <UsageSection />
 
         <AvatarPicker />
         {session?.signedIn && <AboutYouRow onSignedOut={signOut} />}

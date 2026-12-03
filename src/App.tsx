@@ -41,6 +41,7 @@ import AboutCreator from './components/AboutCreator';
 import AiKeySheet from './components/AiKeySheet';
 import { avatarUrl, useAvatar } from './utils/avatar';
 import AccountSheet, { describeSignInProblem, fetchSession, type SessionInfo } from './components/AccountSheet';
+import { UsageAlerts, useUnread } from './components/UsagePanel';
 import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
 import { aiKeyHeaders, getUserGeminiKey, AI_KEY_CHANGED_EVENT } from './utils/aiKey';
 import { buildAdvisoryFallback } from './utils/advisoryFallback';
@@ -256,6 +257,7 @@ export default function App() {
     return () => { live = false; };
   }, [session?.signedIn, session?.user?.email]);
   const [accountOpen, setAccountOpen] = useState(false);
+  const unreadNotices = useUnread();
   const avatar = useAvatar();
   // The notebooks (switches beside the step bar) open in place of the step content; the
   // steps stay mounted underneath, and each notebook stays mounted once opened.
@@ -891,7 +893,8 @@ export default function App() {
               title={session?.signedIn ? `Signed in as ${session.user?.email ?? 'you'}` : 'Account, sign-in and settings'}
             >
               <img src={avatarUrl(avatar)} alt="" className="w-7 h-7 rounded-full object-cover" aria-hidden="true" />
-              {hasOwnKey && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-green ring-2 ring-canvas" aria-hidden="true" />}
+              {unreadNotices > 0 ? <span className="absolute top-1 right-1 min-w-[16px] h-4 px-1 rounded-full bg-red text-white text-[10px] font-semibold leading-4 text-center ring-2 ring-canvas" aria-label={`${unreadNotices} new notification${unreadNotices === 1 ? '' : 's'}`}>{unreadNotices}</span>
+                : hasOwnKey && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-green ring-2 ring-canvas" aria-hidden="true" />}
             </button>
           </div>
         </div>
@@ -1308,6 +1311,8 @@ export default function App() {
               onOpenAiKeys: () => { setAccountOpen(false); setAiKeySheetOpen(true); } }} />
         )}
       </AnimatePresence>
+
+      <UsageAlerts onOpenAccount={() => setAccountOpen(true)} />
 
       {signInProblem && (
         <div role="alert" className="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 w-[calc(100%-32px)] sm:w-auto max-w-md rounded-2xl bg-raised shadow-xl px-4 py-3 text-sm text-label flex items-start gap-3">

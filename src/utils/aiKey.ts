@@ -57,11 +57,12 @@ const write = (k: string, v: string | null) => {
   try { if (v) localStorage.setItem(k, v); else localStorage.removeItem(k); } catch { /* storage blocked - it just won't persist */ }
 };
 
-/** The visitor's own keys. An ARC key saved by an older version (in the Gemini slot) counts as the ARC key. */
+/** The visitor's own key: ARC only. An ARC key saved by an older version (in the Gemini slot) counts. */
 export function getUserKeys(): { arc: string | null; gemini: string | null } {
   const g = read(STORAGE_KEY);
   const a = read(ARC_STORAGE_KEY);
-  const gemini = g && looksLikeGeminiKey(g) && !isArcKey(g) ? cleanGeminiKey(g) : null;
+  // Own keys go through ARC only (ARC holds the person's provider keys); a saved Gemini key is no longer sent.
+  const gemini = null as string | null;
   const legacyArc = g && isArcKey(g) ? cleanGeminiKey(g) : null;
   const arc = a && isArcKey(a) ? cleanGeminiKey(a) : legacyArc;
   return { arc, gemini };

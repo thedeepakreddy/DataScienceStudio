@@ -39,12 +39,12 @@ describe('two optional keys and the choice of AI', () => {
   (globalThis as any).window = { dispatchEvent: () => true };
   const arc = 'ARC_DEE_' + 'a'.repeat(17) + '_PAK_' + 'b'.repeat(43);
   const gem = 'AIza' + 'c'.repeat(35);
-  it('keeps an ARC key and a Gemini key side by side and sends both, with the chosen source', async () => {
+  it('sends only the ARC key (own keys go through ARC), with the chosen source', async () => {
     const m = await import('./aiKey');
     store.clear();
     m.setUserKey('arc', arc); m.setUserKey('gemini', gem);
-    expect(m.getUserKeys()).toEqual({ arc, gemini: gem });
-    expect(m.aiKeyHeaders()).toEqual({ 'X-Gemini-Api-Key': gem, 'X-Arc-Api-Key': arc });
+    expect(m.getUserKeys()).toEqual({ arc, gemini: null });
+    expect(m.aiKeyHeaders()).toEqual({ 'X-Arc-Api-Key': arc });
     m.setAiSource('mine');
     expect(m.aiKeyHeaders()['X-AI-Source']).toBe('mine');
     m.setUserKey('arc', null); m.setUserKey('gemini', null);

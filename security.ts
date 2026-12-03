@@ -71,14 +71,14 @@ export function limitsFromEnv(env: NodeJS.ProcessEnv = process.env) {
   };
 }
 
-export function rateLimitMiddleware(limits = limitsFromEnv(), clock: () => number = Date.now) {
+export function rateLimitMiddleware(limits = limitsFromEnv(), clock: () => number = Date.now, exempt?: (req: Request) => boolean) {
   const api = new RateLimiter(limits.api, clock);
   const ai = new RateLimiter(limits.ai, clock);
   const heavy = new RateLimiter(limits.heavy, clock);
   const live = new RateLimiter(limits.live ?? 1200, clock);
   setInterval(() => { api.sweep(); ai.sweep(); heavy.sweep(); live.sweep(); }, 5 * 60_000).unref?.();
   return (req: Request, res: Response, next: NextFunction) => {
-    if (!limits.enabled || !req.path.startsWith('/api/') || EXEMPT.some(r => r.test(req.path))) return next();
+    if (!limits.enabled || !req.path.startsWith('/api/') || EXEMPT.some(r => r.test(req.path)) || exempt?.(req)) return next();
     const s = req.session;
     const who = s?.kind === 'user' ? `u:${s.iss}|${s.sub}` : `ip:${req.ip}`;
     // Live signals (presence, typing in a shared cell) are small and frequent: their own bucket.

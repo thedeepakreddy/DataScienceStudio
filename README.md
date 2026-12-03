@@ -872,3 +872,20 @@ The studio is **proprietary**: © 2026 Gorisi Deepak Reddy, all rights reserved 
 - Third-party packages, fonts and images keep their own licenses.
 - Versions published before this change keep the license they were published under (MIT before 29 November 2026, then BUSL-1.1).
 
+
+## Usage limits
+
+Like Claude's plans, each person has two meters, **AI** (dollars the studio pays) and **Studio** (work units: an analysis is 1, a forecast 3, training 5, AutoML 10). Each meter has a 5-hour window and a weekly window, and both start at first use.
+
+| Plan | AI / 5 h | AI / week | Studio / 5 h | Studio / week | Notebooks | Upload | Schedules |
+|---|---|---|---|---|---|---|---|
+| Guest | none | none | 15 | 30 | 0 | 10 MB | 0 |
+| Free | $0.10 | $0.50 | 100 | 400 | 2 | 100 MB | 0 |
+| Pro | $1.20 | $5.00 | 800 | 4000 | 6 | 1 GB | 10 |
+| Team | $2.00 | $8.00 | 1200 | 6000 | 10 | 2 GB | 20 |
+
+- **Owner dashboard → Limits:** edit every plan and the work weights. For one person you can change their plan, apply a multiplier, set their own numbers, set an end date, reset their windows or give them extra usage. You can also reset everyone. Each change sends the person a notification in the studio.
+- **Own AI keys:** ARC keys only. Add any provider's keys in ARC and ARC routes them. Own keys are for Pro and Team (the owner can change this). Calls made with your own key count 10× less on the AI meter (the owner can change the factor), so they aren't unlimited.
+- **Owners** (`OWNER_EMAILS`) have no limits: no meters, no rate limits and no daily AI caps.
+- **Anti-bypass:** every limit is checked on the server before the work starts. Charges are reserved first and then settled. Gmail dots and `+tags` count as one person. Throwaway email domains get the Guest plan. Guest and Free use is also counted per device and per network. Notebook cell time is capped. Uploads are capped, including signed upload URLs. The record is shared through the engine, and if that record can't be loaded, work is blocked rather than allowed.
+- Endpoints: `GET /api/usage` and `POST /api/notices/read`. The engine side is `/v2/owner/usage*` and `/v2/owner/notices*`.

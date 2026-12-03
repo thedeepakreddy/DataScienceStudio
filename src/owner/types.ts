@@ -58,3 +58,23 @@ export type Reservations = {
   series: { day: string; reserved: number }[];
   rows: { acct: string; plan: 'pro' | 'team'; at: number; first: number; name?: string | null; email?: string | null; country?: string | null }[];
 };
+
+/** Usage limits per plan (the engine's usage.py; the studio's usage.ts). */
+export type PlanTier = 'guest' | 'free' | 'pro' | 'team';
+export type UsageTier = PlanTier | 'unlimited';
+export type TierLimits = { ai5h: number; aiWeek: number; studio5h: number; studioWeek: number; notebooks: number; uploadMb: number; schedules: number };
+export type UsageRule = { tier?: UsageTier; scale?: number; limits?: Partial<TierLimits>; until?: number; at?: number; by?: string };
+export type UsagePolicy = {
+  tiers: Record<PlanTier, TierLimits>; units: Record<string, number>; aiCallUsd: number;
+  deviceFactor: number; networkFactor: number; guestNetworkFactor: number; ownKeyFactor: number; ownKeyTiers: PlanTier[]; people: Record<string, UsageRule>;
+};
+export type UsageWindow = { pct: number; resetsAt: number | null; used?: number; limit?: number | null };
+export type UsageMeters = Record<'ai' | 'studio', { s: UsageWindow; w: UsageWindow; extra: number | null }>;
+export type UsageRow = {
+  key: string; acct: string; accts: string[]; name?: string | null; email?: string | null; tier: UsageTier; base: PlanTier;
+  rule: UsageRule | null; limits: TierLimits | null; meters: UsageMeters; top: number; last: number | null;
+};
+export type UsageOverview = {
+  policy: UsagePolicy; rows: UsageRow[]; total: number; near: number; atLimit: number; globalReset: number | null;
+  shared: { key: string; kind: 'device' | 'network'; tier: PlanTier; factor: number; meters: UsageMeters; top: number }[];
+};
