@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { Check, Copy, Download, Info } from 'lucide-react';
 import { engine, type Manifest } from '../../engine/client';
+import { Loading } from '../Orb';
 
 /**
  * "How this was computed": every engine result says which method ran, on which
@@ -40,7 +41,7 @@ export default function Provenance({ manifest, runId, notes }: { manifest: Manif
       {open && (
         <div className="mt-2 rounded-xl bg-fill px-3 py-3 space-y-2 text-label-2 animate-fade-in">
           {methods && <p className="text-sm text-label leading-relaxed">{methods.text}</p>}
-          {!methods && !error && runId && <p>Loading the methods…</p>}
+          {!methods && !error && runId && <Loading text="Loading the methods…" />}
           {error && <p className="text-red">{error}</p>}
           {methods?.references.length ? (
             <ul className="list-disc pl-4 space-y-0.5">{methods.references.map(r => <li key={r}>{r}</li>)}</ul>

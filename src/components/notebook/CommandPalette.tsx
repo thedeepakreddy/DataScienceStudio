@@ -116,7 +116,7 @@ export const SHORTCUTS: Array<{ group: string; items: Array<[string, string]> }>
   { group: 'Typing in a cell', items: [['Shift+Enter', 'Run, then go to the next cell'], ['Mod+Enter', 'Run and stay'], ['Alt+Enter', 'Run, then add a cell below'],
     ['Tab', 'Complete a name (or indent)'], ['Shift+Tab', 'Help for the name before the cursor'], ['Mod+/', 'Comment or uncomment lines'], ['Mod+F', 'Find in the cell'], ['/', 'Insert menu (in an empty cell)'], ['Escape', 'Leave the cell (to move between cells)']] },
   { group: 'Moving between cells (after Escape)', items: [['Enter', 'Edit the selected cell'], ['↑ ↓  or  K J', 'Select the cell above or below'], ['A  /  B', 'Add a cell above / below'],
-    ['D D', 'Delete the selected cell'], ['M  /  Y', 'Make it a text / code cell'], ['Shift+Enter', 'Run the selected cell']] },
+    ['D D', 'Delete the selected cell'], ['Z', 'Undo delete'], ['C  /  X  /  V', 'Copy / cut / paste a cell below'], ['M  /  Y', 'Make it a text / code cell'], ['Shift+Enter', 'Run the selected cell']] },
 ];
 
 export function ShortcutList() {

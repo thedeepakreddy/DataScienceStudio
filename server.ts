@@ -3250,8 +3250,16 @@ async function start() {
   } else {
     // Production serving from dist/
     const distPath = path.join(process.cwd(), 'dist');
-    app.use(express.static(distPath));
+    // Hashed assets never change, so they're kept for a year; the page itself is always checked
+    // again, so a new deploy reaches people on their next load.
+    app.use(express.static(distPath, {
+      setHeaders: (res, file) => {
+        if (/[\\/]assets[\\/]/.test(file)) res.setHeader('Cache-Control', 'public, max-age=31536000, immutable');
+        else if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache');
+      },
+    }));
     app.get('*', (req, res) => {
+      res.set('Cache-Control', 'no-cache');
       res.sendFile(path.join(distPath, 'index.html'));
     });
   }

@@ -12,7 +12,7 @@ import { syncDataset } from '../../engine/datasetSync';
 import { useLogRun } from '../../contexts/WorkspaceContext';
 import { DataTable, num } from '../stats/methodKit';
 import Provenance from './Provenance';
-import Orb from '../Orb';
+import Orb, { Loading } from '../Orb';
 
 type Tab = 'runs' | 'jobs' | 'experiments' | 'tools' | 'audit' | 'about';
 const TABS: { id: Tab; label: string; hint: string }[] = [
@@ -86,7 +86,7 @@ function Runs() {
           <p className="text-xs text-label-3">Only settings that differ are shown.</p>
         </div>
       )}
-      {!runs && <p className="text-sm text-label-2">Loading…</p>}
+      {!runs && <Loading />}
       {runs && !runs.length && <p className="text-sm text-label-2">No engine runs yet.</p>}
       <ul className="divide-y divide-separator">
         {(runs ?? []).slice(0, shown).map(r => (
@@ -150,7 +150,7 @@ function Jobs() {
 function Experiments() {
   const [rows, setRows] = useState<any[] | null>(null);
   useEffect(() => { engine.experiments().then(setRows).catch(() => setRows([])); }, []);
-  if (!rows) return <p className="text-sm text-label-2">Loading…</p>;
+  if (!rows) return <Loading />;
   if (!rows.length) return <p className="text-sm text-label-2">No experiments yet. Runs started with an experiment name are grouped here.</p>;
   return <DataTable rows={rows} columns={[{ key: 'experiment', label: 'Experiment' }, { key: 'runs', label: 'Runs' }, { key: 'capabilities', label: 'What ran', format: (c: string[]) => c.join(', ') }, { key: 'lastRunAt', label: 'Last run', format: (v: string) => new Date(v).toLocaleString() }]} />;
 }
@@ -176,7 +176,7 @@ function About() {
     engine.textModels().then(setModels).catch(() => {});
   }, []);
   if (error) return <p className="text-sm text-red">{error}</p>;
-  if (!info) return <p className="text-sm text-label-2">Loading…</p>;
+  if (!info) return <Loading />;
   return (
     <div className="space-y-4">
       <p className="text-sm text-label">Engine {info.engineVersion} · {info.capabilities} capabilities in {info.areas.length} areas ({info.areas.join(', ')}) · storage: {info.storage === 'gcs' ? 'Google Cloud Storage' : 'local disk'} · uploads up to {info.maxUploadMb.toLocaleString()} MB.</p>
@@ -249,7 +249,7 @@ function Tools({ dataset }: { dataset: Dataset }) {
   };
 
   if (error && !caps) return <p className="text-sm text-red">{error}</p>;
-  if (!caps) return <p className="text-sm text-label-2">Loading the engine’s capabilities…</p>;
+  if (!caps) return <Loading text="Loading the engine’s capabilities…" />;
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

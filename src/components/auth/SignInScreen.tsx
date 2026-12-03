@@ -16,6 +16,7 @@ import AuthCharacters, { type Mood } from './AuthCharacters';
 import type { SessionInfo } from '../AccountSheet';
 import { GOOGLE_PAUSED, GoogleG } from '../SignInOptions';
 import { useDark } from '../import/studioGlass';
+import Orb from '../Orb';
 
 type Mode = 'signin' | 'signup';
 const EMAIL_RE = /^[^\s@<>()",;:]{1,64}@[A-Za-z0-9.-]{1,253}\.[A-Za-z]{2,63}$/;
@@ -146,7 +147,7 @@ export function MorphButton({ state, label }: { state: 'idle' | 'sending' | 'sen
         <AnimatePresence mode="wait" initial={false}>
           {state === 'idle' && <motion.span key="l" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="inline-flex items-center gap-2 whitespace-nowrap">{label} <ArrowRight className="w-4 h-4" /></motion.span>}
           {state === 'sending' && <motion.span key="s" initial={{ opacity: 0, scale: 0.6 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }}
-            className="block w-5 h-5 rounded-full border-[2.5px] border-current border-t-transparent animate-spin" />}
+            className="inline-flex"><Orb state="connecting" onAccent label="Signing in" /></motion.span>}
           {state === 'sent' && <motion.span key="c" initial={{ opacity: 0, scale: 0.4 }} animate={{ opacity: 1, scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 16 }}><Check className="w-6 h-6" strokeWidth={3} /></motion.span>}
         </AnimatePresence>
       </motion.button>

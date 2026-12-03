@@ -7,7 +7,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { CalendarClock, Play, RotateCw, Trash2 } from 'lucide-react';
 import { CAPABILITIES, engine, type CapabilityName, type EngineJob, type PipelineStep, type RunRecord, type Schedule } from '../../engine/client';
-import Orb from '../Orb';
+import Orb, { Loading } from '../Orb';
 import type { Dataset } from '../../types';
 import RetrainPanel from './RetrainPanel';
 
@@ -73,7 +73,7 @@ export default function AutomatePanel({ dataset = null }: { dataset?: Dataset | 
           <p className="mt-1 text-sm text-label-2">Pick analyses the engine has already run. Run them again now as one pipeline, or schedule them — a daily drift check, a weekly forecast, data rules every hour. Each run is saved in the history.</p>
         </div>
         {error && <p className="text-sm text-red" role="alert">{error}</p>}
-        {!runs && <p className="text-sm text-label-2">Loading…</p>}
+        {!runs && <Loading />}
         {runs && !runs.length && <p className="text-sm text-label-2">No engine analyses yet. Run one in Statistics, Explore or Model first.</p>}
         {runs && runs.length > 0 && (
           <ul className="max-h-80 overflow-y-auto divide-y divide-separator rounded-xl border border-separator">

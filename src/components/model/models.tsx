@@ -8,6 +8,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import { RotateCw } from 'lucide-react';
 import { engine, type ModelMeta } from '../../engine/client';
 import { num } from '../stats/methodKit';
+import Orb from '../Orb';
 
 // ------------------------------------------------------------------ names for metrics
 export const METRIC_LABELS: Record<string, string> = {
@@ -95,7 +96,7 @@ export function ModelPicker({ id, label = 'Model', filter }: { id: string; label
           ))}
         </select>
         <button type="button" className="btn btn-icon w-9 h-9 shrink-0" aria-label="Reload saved models" onClick={refresh} title="Reload saved models">
-          <RotateCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+          {loading ? <Orb state="connecting" label="Loading models" /> : <RotateCw className="w-4 h-4" />}
         </button>
       </div>
       {error && <p className="mt-1 text-xs text-red">{error}</p>}

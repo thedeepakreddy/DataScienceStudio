@@ -12,6 +12,7 @@ import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxi
 import { ArrowDown, ArrowUp, Brain, CircleDollarSign, Database, Gauge, Zap } from 'lucide-react';
 import { Btn, C, Kpi, Panel, Pill, Segmented } from './ui';
 import type { AiRoute, AiSettings, AiSpend } from './types';
+import Orb from '../components/Orb';
 
 export const ROUTE_INFO: Record<AiRoute, { name: string; detail: string; tint: string }> = {
   claude: { name: 'Claude', detail: 'Anthropic API, paid per token', tint: '#D97757' },
@@ -128,7 +129,7 @@ export function AiView({ data, keys, onSave, saving }: {
           </div>
           <p className="mt-3 text-[12px]" style={{ color: C.text3 }}>At a limit, the next route in the list answers (ARC and Gemini cost nothing here); with none, features use their built-in versions.</p>
           <div className="mt-4 flex items-center gap-3">
-            <Btn kind="primary" onClick={() => dirty && !saving && onSave({ routes, model, effort, dailyUsd: fromBox(daily), userDailyUsd: fromBox(perUser) })}>{saving ? 'Saving…' : dirty ? 'Save' : 'Saved'}</Btn>
+            <Btn kind="primary" onClick={() => dirty && !saving && onSave({ routes, model, effort, dailyUsd: fromBox(daily), userDailyUsd: fromBox(perUser) })}>{saving ? <><Orb state="connecting" ink="dark" label="Saving" /> Saving…</> : dirty ? 'Save' : 'Saved'}</Btn>
             {s.at && <span className="text-[12px]" style={{ color: C.text3 }}>Last changed by {s.by} · {new Date(s.at).toLocaleString()}</span>}
           </div>
         </Panel>

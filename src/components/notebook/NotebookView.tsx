@@ -26,6 +26,7 @@ import { updateNotebookPins } from '../../utils/workspaceStore';
 import LineagePanel from './LineagePanel';
 import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
+import Markdown from './Markdown';
 
 const PRIMARY = 'btn btn-sm bg-label text-canvas hover:opacity-90';
 /** The notebook's own origin: its saves are announced to the studio like any other screen's. */
@@ -376,7 +377,7 @@ export default function NotebookView({ dataset, active = true }: { dataset: Data
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <span className={`inline-flex items-center gap-1.5 h-[30px] px-3 rounded-full text-[13px] font-medium ${save === 'conflict' || save === 'error' ? 'bg-orange/10 text-orange' : 'bg-blue/10 text-blue'}`}>
-            <RefreshCw className="w-3.5 h-3.5" />
+            {save === 'saving' ? <Orb state="connecting" label="Saving" /> : <RefreshCw className="w-3.5 h-3.5" />}
             {save === 'saving' ? 'Saving…' : save === 'unsaved' ? 'Unsaved' : save === 'conflict' ? 'Changed elsewhere' : save === 'error' ? 'Not saved' : 'In sync'}
           </span>
           <PeerChips peers={collab.peers} />
@@ -725,23 +726,11 @@ function TextCell({ cell, onChange, onDelete, onMove }: { key?: React.Key; cell:
         ? <textarea autoFocus value={cell.source} onChange={e => onChange(e.target.value)} onBlur={() => cell.source && setEditing(false)}
             rows={Math.max(2, cell.source.split('\n').length)} placeholder="# A heading, or notes about the analysis"
             aria-label="Text" className="w-full card !rounded-[18px] px-4 py-3 text-[15px] leading-relaxed text-label outline-none resize-y" />
-        : <button type="button" className="w-full text-left space-y-1.5" onClick={() => setEditing(true)} aria-label="Edit text">{renderText(cell.source)}</button>}
+        : <button type="button" className="nb-prose !max-w-none !p-0 w-full text-left block" onClick={() => setEditing(true)} aria-label="Edit text"><Markdown source={cell.source} /></button>}
     </section>
   );
 }
 
-/** A small, safe subset of Markdown: headings, bold, and paragraphs. */
-function renderText(src: string) {
-  return src.split(/\n{2,}/).map((block, i) => {
-    const h = block.match(/^(#{1,3})\s+(.*)$/);
-    const inline = (t: string) => t.split(/(\*\*[^*]+\*\*)/g).map((part, j) => part.startsWith('**') && part.endsWith('**') ? <b key={j}>{part.slice(2, -2)}</b> : <React.Fragment key={j}>{part}</React.Fragment>);
-    if (h) {
-      const size = h[1].length === 1 ? 'text-[26px]' : h[1].length === 2 ? 'text-[21px]' : 'text-[17px]';
-      return <p key={i} className={`font-display font-semibold ${size} text-label`}>{inline(h[2])}</p>;
-    }
-    return <p key={i} className="text-[15px] leading-relaxed text-label-2 whitespace-pre-wrap">{inline(block)}</p>;
-  });
-}
 
 function fmt(v: unknown): string {
   if (v === null || v === undefined) return '—';

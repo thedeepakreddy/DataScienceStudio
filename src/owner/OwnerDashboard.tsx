@@ -22,6 +22,7 @@ import { avatarUrl, getAvatar } from '../utils/avatar';
 import Pulse from './Pulse';
 import { Backdrop, Btn, C, FONT, Flag, Glass, Kpi, Panel, Pill, Segmented, levelTint } from './ui';
 import type { Flag as FlagT, Issue, LogRow, Overview, Reservations, Service, UsagePolicy, UsageRow, UserDetail, UserRow } from './types';
+import Orb from '../components/Orb';
 
 export type Section = 'overview' | 'users' | 'errors' | 'abuse' | 'ai' | 'limits' | 'sales' | 'usage' | 'health' | 'settings';
 export const NAV: [Section, string, React.ComponentType<{ className?: string }>][] = [
@@ -412,7 +413,7 @@ export function AbuseView({ flags, rules, heaviest, suspendedCount, onAct }: {
 // ------------------------------------------------------------------ sales, usage, health, settings
 /** Sales: before payments exist, the plans people reserved on the front page (one per person). */
 export function SalesView({ data }: { data: Reservations | null }) {
-  if (!data) return <Panel><p className="py-10 text-center text-[15px]" style={{ color: C.text2 }}>Loading reservations…</p></Panel>;
+  if (!data) return <Panel><p className="py-10 flex items-center justify-center gap-2 text-[15px]" style={{ color: C.text2 }} role="status"><Orb state="connecting" ink="light" label="Loading reservations" /> Loading reservations…</p></Panel>;
   const planName = { pro: 'Pro', team: 'Team' } as const;
   return (
     <div className="space-y-5">
