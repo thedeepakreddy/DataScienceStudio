@@ -125,6 +125,39 @@ async def execute(sid: str, body: ExecuteBody, request: Request) -> dict[str, An
                                    {"notebook": body.notebook, "cell": body.cell})
 
 
+class CursorBody(BaseModel):
+    code: str = Field(..., max_length=200_000)
+    cursor: int = Field(..., ge=0)
+
+
+@app.post("/sessions/{sid}/complete")
+async def complete(sid: str, body: CursorBody, request: Request) -> dict[str, Any]:
+    return await run_in_threadpool(get_pool().complete, request.state.tenant, sid, body.code, body.cursor)
+
+
+@app.post("/sessions/{sid}/inspect")
+async def inspect(sid: str, body: CursorBody, request: Request) -> dict[str, Any]:
+    return await run_in_threadpool(get_pool().inspect, request.state.tenant, sid, body.code, body.cursor)
+
+
+@app.get("/sessions/{sid}/variables")
+async def variables(sid: str, request: Request) -> dict[str, Any]:
+    return await run_in_threadpool(get_pool().ide, request.state.tenant, sid, "variables")
+
+
+NAME_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,99}$")
+
+
+@app.get("/sessions/{sid}/frame")
+async def frame(sid: str, request: Request, name: str, offset: int = 0, limit: int = 100, sort: str | None = None,
+                desc: bool = False, search: str | None = None) -> dict[str, Any]:
+    if not NAME_RE.match(name):
+        raise KernelError("That isn't a variable name.", 400, "bad_request")
+    return await run_in_threadpool(get_pool().ide, request.state.tenant, sid, "frame", name=name, offset=max(0, offset),
+                                   limit=max(1, min(limit, 1000)), sort=(sort or None) and sort[:200], desc=desc,
+                                   search=(search or None) and search[:200])
+
+
 @app.post("/sessions/{sid}/interrupt")
 def interrupt(sid: str, request: Request) -> dict[str, Any]:
     get_pool().interrupt(request.state.tenant, sid)

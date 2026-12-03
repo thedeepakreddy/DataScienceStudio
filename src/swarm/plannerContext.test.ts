@@ -14,6 +14,7 @@ describe('the AI planner gets a small, focused request', () => {
       ['build a dashboard of revenue by region and write a report', ['dashboard.design', 'report.build']],
       ['did the campaign cause more sales? use a proper causal method', ['analysis.propensity', 'analysis.did']],
       ['clean the data and fix the missing values', ['quality.check']],
+      ['show cohort retention for our customers', ['notebook.template']],
     ];
     const full = catalogForPlanner().length;
     for (const [q, need] of cases) {

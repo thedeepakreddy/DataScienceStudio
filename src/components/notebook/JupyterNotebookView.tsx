@@ -4,23 +4,30 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import AiIcon from '../AiIcon';
 import GitHubMenu from '../github/GitHubMenu';
 import { slug } from '../../github/client';
 import {
-  AlertTriangle, ArrowDown, ArrowUp, Check, ChevronDown, ChevronRight, Cpu, Download, FileUp, Play, Plus, RefreshCw, RotateCcw, Send, Square,
-  Table as TableIcon, Trash2, Workflow, X,
+  AlertTriangle, ArrowDown, ArrowUp, ChevronDown, ChevronRight, Cpu, Download, FileUp, Keyboard, LayoutTemplate, PanelLeft, Play, Plus, RefreshCw,
+  RotateCcw, Send, Square, Table as TableIcon, Trash2, Type, Workflow, Wrench, X, Code2, Variable, Save, Pencil,
 } from 'lucide-react';
 import type { Dataset } from '../../types';
 import { EngineApiError, engine, type CatalogDataset, type StoredNotebookMeta } from '../../engine/client';
 import { ORIGIN, activeCatalogName } from '../../engine/catalogSync';
 import { apiFetch } from '../../utils/api';
 import {
-  KERNELS, cellsToReplay, errorText, fromJupyterIpynb, reactiveOf, saveConflict, languageOf, loadLine, newJupyterCell, staleCell, starterCells, stripAnsi, toJupyterIpynb,
-  type JupyterCell, type JupyterOutput, type KernelLanguage, type Staleness,
+  KERNELS, cellsToReplay, errorText, fromJupyterIpynb, reactiveOf, saveConflict, languageOf, loadLine, newJupyterCell, staleCell, starterCells, toJupyterIpynb,
+  type JupyterCell, type KernelLanguage, type Staleness,
 } from '../../notebook/jupyter';
-import { KernelApiError, kernels } from '../../notebook/kernelClient';
-import Orb from '../Orb';
+import { KernelApiError, kernels, type FramePage, type KernelVariable } from '../../notebook/kernelClient';
+import CodeEditor, { focusEditor, insertAtCursor, type EditorKernel } from './CodeEditor';
+import CellOutputs, { RunFacts, fmtMs, type OutputContext } from './CellOutput';
+import DataTable from './DataTable';
+import NotebookSide, { type RunRecord, type SideTab } from './NotebookSide';
+import CommandPalette, { ShortcutList, type Command } from './CommandPalette';
+import TemplateGallery from './TemplateGallery';
+import Sheet from '../dashboard/Sheet';
+import { chartCode, diffVariables, errorLine, lastExpression, outline as outlineOf, shownVariable, stepTitle, type VariableChange } from '../../notebook/outputs';
+import { Dock, Inserter, Node, StoryMap, type InsertKind, type MapStep, type NodeDrag, type NodeState } from './NotebookFlow';
 import WhatChanged from './WhatChanged';
 import LineagePanel from './LineagePanel';
 import { OPEN_NOTEBOOK_EVENT, takeOpenRequest } from '../../notebook/navigation';
@@ -29,7 +36,7 @@ import { changedElsewhere, dependentCells } from '../../notebook/reactive';
 import { mergeCells } from '../../notebook/merge';
 import { useCollab, type Peer, peerColor } from '../../notebook/useCollab';
 import { PeerChips, PeerTag } from './Presence';
-import { jupyterPinResult, pinHeadlineFor, pinTitle } from '../../notebook/pins';
+import { jupyterPinResult, outputPinTitle, pinHeadlineFor, pinnableOutputs, pinTitle } from '../../notebook/pins';
 import PinButton, { type PinInput } from '../pins/PinButton';
 import { updateNotebookPins } from '../../utils/workspaceStore';
 
@@ -77,6 +84,32 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
   const [showLineage, setShowLineage] = useState(false);
   const [changes, setChanges] = useState<{ name: string; from: number | null; to?: number; cell: string | null } | null>(null);
   const dirty = useRef(false);
+  // The notebook as a workspace: side panel, memory, runs, keyboard and menus.
+  const [sideTab, setSideTab] = useState<SideTab>('outline');
+  const [sideOpen, setSideOpen] = useState(true);
+  const [variables, setVariables] = useState<KernelVariable[] | null>(null);
+  const [varsNote, setVarsNote] = useState<string | null>(null);
+  const [cellChanges, setCellChanges] = useState<Record<string, VariableChange[]>>({});
+  const [runs, setRuns] = useState<RunRecord[]>([]);
+  const [memoryMb, setMemoryMb] = useState<number | null>(null);
+  const [memoryLimit, setMemoryLimit] = useState<number | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  /** ⌘K (every action), or the insert menu at a position (replacing an empty cell when it came from "/"). */
+  const [palette, setPalette] = useState<null | { mode: 'all' } | { mode: 'insert'; at: number; replace?: string; tables?: boolean }>(null);
+  const [codeShown, setCodeShown] = useState(true);
+  // A step being pulled along the thread: where it was, and where it would land (insert before that index).
+  const [dragging, setDragging] = useState<{ from: number; to: number } | null>(null);
+  const flowRef = useRef<HTMLDivElement>(null);
+  const dragScroll = useRef<{ y: number; timer: ReturnType<typeof setInterval> } | null>(null);
+  useEffect(() => () => { if (dragScroll.current) clearInterval(dragScroll.current.timer); }, []);
+  const [shortcuts, setShortcuts] = useState(false);
+  const [templatesAt, setTemplatesAt] = useState<{ at: number; replace?: string } | null>(null);
+  const [viewer, setViewer] = useState<{ name: string | null; page: FramePage } | null>(null);
+  const varsRef = useRef<KernelVariable[] | null>(null);
+  /** The kernel each cell last ran on: its table output pages from that kernel only. */
+  const [ranOn, setRanOn] = useState<Record<string, string>>({});
+  const rootRef = useRef<HTMLDivElement>(null);
   // Working together: what a merge starts from, the latest cells and the cell this person is in.
   const baseRef = useRef<JupyterCell[]>([]);
   const cellsRef = useRef<JupyterCell[]>([]);
@@ -118,6 +151,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
       setKernel({ state: 'none' });
       await kernels.stop(cur.id).catch(() => undefined);
     }
+    varsRef.current = null; setVariables(null); setMemoryMb(null); setCellChanges({});
   };
 
   const ensureKernel = async (language: KernelLanguage, notebookId: string | null): Promise<string> => {
@@ -126,6 +160,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
     setKernel({ state: 'starting' });
     try {
       const s = await kernels.start(language);
+      varsRef.current = []; setVariables([]); setCellChanges({});   // a new kernel holds nothing yet
       setKernel({ state: 'idle', id: s.id });
       if (notebookId) ssSet(KERNEL_KEY + notebookId, s.id);
       return s.id;
@@ -161,7 +196,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
     const prev = ssGet(KERNEL_KEY + id);
     if (prev) {
       const alive = await kernels.list().then(l => l.find(s => s.id === prev)).catch(() => undefined);
-      if (alive) setKernel({ state: alive.status, id: alive.id });
+      if (alive) { setKernel({ state: alive.status, id: alive.id }); setMemoryMb(alive.memoryMb ?? null); void refreshVariables(alive.id, language); }
       else forgetKernel(id);
     }
     return cells;
@@ -280,7 +315,10 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
     try {
       const id = await ensureKernel(langRef.current, nbIdRef.current);
       setKernel({ state: 'busy', id });
+      setStartedAt(Date.now());
       const r = await kernels.execute(id, cell.source, { notebook: nbIdRef.current, cell: cell.id });
+      setRanOn(m => ({ ...m, [cell.id]: id }));
+      setRuns(list => [...list, { cellId: cell.id, no: r.executionCount ?? '?', ms: r.ms, status: r.status, at: Date.now() }].slice(-200));
       const now = kernelRef.current;
       if (now.state === 'busy' && now.id === id) setKernel({ state: 'idle', id });
       setCell(cell.id, c => ({
@@ -288,11 +326,15 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
         reads: r.reads, kept: r.kept && Object.keys(r.kept).length ? r.kept : undefined, writes: r.writes,
       }));
       if (r.writes.length || Object.keys(r.reads).length) void refreshCatalog();
+      await afterRun(id, cell.id);
       // Pins of this cell on the Dashboard take the new result.
       if (r.status === 'ok') {
         const ran = { ...cell, outputs: r.outputs, executionCount: r.executionCount, reads: r.reads, kept: r.kept, ranAt: new Date().toISOString() };
         const res = jupyterPinResult(ran, langRef.current, nbNameRef.current);
-        void updateNotebookPins(nbIdRef.current, cell.id, res, pinHeadlineFor(res)).catch(() => undefined);
+        void updateNotebookPins(nbIdRef.current, cell.id, res, pinHeadlineFor(res), i => {
+          const one = jupyterPinResult(ran, langRef.current, nbNameRef.current, i);
+          return one.outputs.length ? { result: one, headline: pinHeadlineFor(one) } : null;
+        }).catch(() => undefined);
       }
       return r.status === 'ok';
     } catch (err) {
@@ -310,7 +352,36 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
       return false;
     } finally {
       setRunning(null);
+      setStartedAt(null);
     }
+  };
+
+  /** After a run: the kernel's memory, and what the run made or changed (the kernel's own variable list, before and after). */
+  const afterRun = async (kid: string, cellId: string) => {
+    const [list, vars] = await Promise.all([
+      kernels.list().catch(() => null),
+      langRef.current === 'python' ? kernels.variables(kid).catch(() => null) : Promise.resolve(null),
+    ]);
+    const me = list?.find(x => x.id === kid);
+    if (me?.memoryMb != null) setMemoryMb(me.memoryMb);
+    if (langRef.current !== 'python') { setVarsNote('The variables list shows Python variables; it comes to R notebooks next.'); return; }
+    if (vars && vars.ok) {
+      const d = diffVariables(varsRef.current, vars.variables);
+      varsRef.current = vars.variables;
+      setVariables(vars.variables);
+      setVarsNote(null);
+      setCellChanges(c => ({ ...c, [cellId]: d }));
+    }
+  };
+
+  const refreshVariables = async (kid?: string, language: KernelLanguage = langRef.current) => {
+    const k = kernelRef.current;
+    const id = kid ?? (k.state === 'idle' || k.state === 'busy' ? k.id : null);
+    if (!id) { setVarsNote('The kernel starts when you run a cell; its variables appear here.'); return; }
+    if (language !== 'python') { setVarsNote('The variables list shows Python variables; it comes to R notebooks next.'); return; }
+    const r = await kernels.variables(id).catch(() => null);
+    if (r?.ok) { varsRef.current = r.variables; setVariables(r.variables); setVarsNote(null); }
+    else if (r && 'busy' in r && r.busy) setVarsNote('A cell is running; the list updates when it finishes.');
   };
 
   /** Runs cells in order; true when every one ran without an error. */
@@ -404,6 +475,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
     setKernel({ state: 'starting' });
     try {
       const s = await kernels.restart(cur.id);
+      varsRef.current = []; setVariables([]); setCellChanges({}); setMemoryMb(s.memoryMb ?? null);
       setKernel({ state: 'idle', id: s.id });
       setNotice('Kernel restarted: every variable was cleared.');
     } catch (err) {
@@ -486,6 +558,162 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
     }
   };
 
+  // ---- the editor's helpers: completions and help from the kernel, the project's tables and columns ----
+  const editorKernel: EditorKernel = useMemo(() => ({
+    complete: async (code, cursor) => {
+      const cur = kernelRef.current;
+      return cur.state === 'idle' ? kernels.complete(cur.id, code, cursor) : { matches: [], from: cursor, to: cursor };
+    },
+    inspect: async (code, cursor) => {
+      const cur = kernelRef.current;
+      return cur.state === 'idle' ? kernels.inspect(cur.id, code, cursor) : { found: false, text: '' };
+    },
+  }), []);
+  useEffect(() => { for (const d of (catalog ?? []).slice(0, 40)) void loadColumns(d); /* for completions */ // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catalog]);
+  const editorTables = useMemo(() => Object.fromEntries((catalog ?? []).map(d => [d.name, columns[d.name] ?? []])), [catalog, columns]);
+  const knownNames = useMemo(() => [...new Set([...Object.values(editorTables).flat(), ...(variables ?? []).map(v => v.name), ...(catalog ?? []).map(d => d.name)])], [editorTables, variables, catalog]);
+  const columnsOf = useCallback(async (name: string) => {
+    if (columns[name]) return columns[name];
+    const d = catalog?.find(x => x.name === name);
+    if (!d?.current) return [];
+    try { const meta = await engine.datasets.get(d.current.datasetId); const cols = meta.columns.map(c => c.name); setColumns(c => ({ ...c, [name]: cols })); return cols; } catch { return []; }
+  }, [catalog, columns]);
+
+  // ---- cells: insert, move between, convert ----
+  const focusCell = (id: string) => setTimeout(() => {
+    const el = document.getElementById(`cell-${id}`);
+    el?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (el?.querySelector('.cm-content')) focusEditor(el);
+    else (el?.querySelector('[data-edit-text]') as HTMLElement | null)?.click();
+  }, 40);
+  const insertCells = (at: number, cells: Array<{ kind: 'code' | 'text'; source: string }>, replace?: string) => {
+    const made = cells.map(c => newJupyterCell(c.kind, c.source));
+    change(cs => {
+      const out = replace ? cs.filter(c => c.id !== replace) : cs.slice();
+      const i = replace ? Math.min(at, out.length) : Math.min(at, out.length);
+      out.splice(i, 0, ...made);
+      return out;
+    });
+    if (made[0]) { setSelected(made[0].id); if (made.length === 1) focusCell(made[0].id); else setTimeout(() => document.getElementById(`cell-${made[0].id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60); }
+    return made;
+  };
+  const indexOf = (id: string | null) => (id ? cellsRef.current.findIndex(c => c.id === id) : -1);
+  const runAndMove = async (cell: JupyterCell, then: 'next' | 'stay' | 'insert') => {
+    const i = indexOf(cell.id);
+    if (then === 'insert') insertCells(i + 1, [{ kind: 'code', source: '' }]);
+    else if (then === 'next') {
+      const next = cellsRef.current[i + 1];
+      if (next) { setSelected(next.id); if (next.kind === 'code') focusCell(next.id); } else insertCells(i + 1, [{ kind: 'code', source: '' }]);
+    }
+    await runMany([cell]);
+  };
+  const chartInto = (cell: JupyterCell) => (x: { name: string; kind: 'number' | 'text' | 'date' | 'boolean' }, y: { name: string; kind: 'number' | 'text' | 'date' | 'boolean' } | null) => {
+    const frame = shownVariable(cell.source) ?? 'df';
+    insertCells(indexOf(cell.id) + 1, [{ kind: 'code', source: `# Chart of ${frame}\n${chartCode(frame, x, y)}` }]);
+  };
+  const fetchFor = (cell: JupyterCell) => {
+    const name = shownVariable(cell.source);
+    const cur = kernel;
+    if (!name || nb.language !== 'python' || !(cur.state === 'idle' || cur.state === 'busy') || ranOn[cell.id] !== cur.id) return null;
+    const kid = cur.id;
+    return async (o: { offset: number; limit: number; sort: string | null; desc: boolean; search: string }) => {
+      const r = await kernels.frame(kid, name, o).catch(() => null);
+      return r && r.ok ? r : null;
+    };
+  };
+  const openVariable = async (name: string) => {
+    const cur = kernelRef.current;
+    if (!(cur.state === 'idle' || cur.state === 'busy')) return;
+    const r = await kernels.frame(cur.id, name, { limit: 100 }).catch(() => null);
+    if (r?.ok) setViewer({ name, page: r });
+    else setNotice(r && !r.ok ? r.error : 'The kernel didn’t answer.');
+  };
+  const insertName = (name: string) => {
+    const target = selected ?? focused;
+    if (!target || !insertAtCursor(document.getElementById(`cell-${target}`), name)) void navigator.clipboard?.writeText(name).then(() => setNotice(`Copied ${name}.`));
+  };
+
+  // ---- the keyboard: ⌘K anywhere, Jupyter's keys between cells ----
+  const lastD = useRef(0);
+  useEffect(() => {
+    if (!active) return;
+    const on = (e: KeyboardEvent) => {
+      if (!rootRef.current || rootRef.current.offsetParent === null) return;   // this notebook isn't on screen
+      const mod = e.metaKey || e.ctrlKey;
+      const key = e.key.toLowerCase();
+      if (mod && key === 'k') { e.preventDefault(); setPalette(p => (p ? null : { mode: 'all' })); return; }
+      if (mod && e.shiftKey && e.key === 'Enter') { e.preventDefault(); void runMany(cellsRef.current); return; }
+      if (mod && key === 's') { e.preventDefault(); dirty.current = true; setSave('unsaved'); setNb(n => ({ ...n })); return; }
+      const t = e.target as HTMLElement | null;
+      if (mod || e.altKey || t?.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="listbox"]')) return;
+      if (e.key === '?') { e.preventDefault(); setShortcuts(true); return; }
+      const cells = cellsRef.current;
+      const i = indexOf(selectedRef.current);
+      if (i < 0) return;
+      const cell = cells[i];
+      const pick = (j: number) => { const c = cells[Math.max(0, Math.min(cells.length - 1, j))]; if (c) { setSelected(c.id); document.getElementById(`cell-${c.id}`)?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); } };
+      if (e.key === 'Enter' && e.shiftKey) { e.preventDefault(); pick(i + 1); void runMany([cell]); }
+      else if (e.key === 'Enter') { e.preventDefault(); focusCell(cell.id); }
+      else if (e.key === 'ArrowDown' || key === 'j') { e.preventDefault(); pick(i + 1); }
+      else if (e.key === 'ArrowUp' || key === 'k') { e.preventDefault(); pick(i - 1); }
+      else if (key === 'a') { e.preventDefault(); insertCells(i, [{ kind: 'code', source: '' }]); }
+      else if (key === 'b') { e.preventDefault(); insertCells(i + 1, [{ kind: 'code', source: '' }]); }
+      else if (key === 'm' && cell.kind === 'code') { e.preventDefault(); setCell(cell.id, c => ({ ...c, kind: 'text', outputs: undefined, executionCount: null, status: undefined })); }
+      else if (key === 'y' && cell.kind === 'text') { e.preventDefault(); setCell(cell.id, c => ({ ...c, kind: 'code' })); }
+      else if (key === 'd') {
+        e.preventDefault();
+        if (Date.now() - lastD.current < 600) { lastD.current = 0; change(cs => cs.filter(c => c.id !== cell.id)); pick(i < cells.length - 1 ? i + 1 : i - 1); }
+        else lastD.current = Date.now();
+      } else if (e.key === 'Escape') setSelected(null);
+    };
+    window.addEventListener('keydown', on);
+    return () => window.removeEventListener('keydown', on);
+  });
+  const selectedRef = useRef<string | null>(null);
+  useEffect(() => { selectedRef.current = selected; });
+
+  // ---- every action, for ⌘K; the insert actions, for "/" and "+" ----
+  const insertCommands = (at: number, replace?: string): Command[] => [
+    { id: 'insert-code', group: 'Insert', label: 'Code cell', hint: k.label, icon: Code2, run: () => insertCells(at, [{ kind: 'code', source: '' }], replace) },
+    { id: 'insert-text', group: 'Insert', label: 'Text cell', hint: 'Headings and notes', icon: Type, run: () => insertCells(at, [{ kind: 'text', source: '' }], replace) },
+    { id: 'insert-template', group: 'Insert', label: 'From a template…', hint: 'Explore, predict, A/B test, forecast, cohorts, segments…', icon: LayoutTemplate, run: () => setTemplatesAt({ at, replace }) },
+    ...(catalog ?? []).map(d => ({ id: `insert-load-${d.name}`, group: 'Load a table', label: d.name, hint: `${d.current?.rows != null ? `${d.current.rows.toLocaleString()} rows · ` : ''}version ${d.head}`, icon: TableIcon,
+      run: () => insertCells(at, [{ kind: 'code' as const, source: nb.language === 'python' && !cellsRef.current.some(c => /import studio/.test(c.source)) ? `import studio\n${loadLine(nb.language, d.name)}` : loadLine(nb.language, d.name) }], replace) })),
+  ];
+  const allCommands = (): Command[] => {
+    const at = selected ? indexOf(selected) + 1 : nb.cells.length;
+    const sel = nb.cells.find(c => c.id === selected);
+    return [
+      { id: 'run-all', group: 'Run', label: 'Run all cells', keys: 'Mod+Shift+Enter', icon: Play, run: () => void runMany(nb.cells) },
+      ...(sel?.kind === 'code' ? [{ id: 'run-selected', group: 'Run', label: 'Run the selected cell', keys: 'Shift+Enter', icon: Play, run: () => void runMany([sel]) },
+        { id: 'run-above', group: 'Run', label: 'Run every cell above the selected one', icon: Play, run: () => void runMany(nb.cells.slice(0, indexOf(sel.id))) },
+        { id: 'run-below', group: 'Run', label: 'Run the selected cell and every cell below', icon: Play, run: () => void runMany(nb.cells.slice(indexOf(sel.id))) }] : []),
+      { id: 'stop', group: 'Run', label: 'Stop running', icon: Square, run: () => void interrupt() },
+      { id: 'restart', group: 'Run', label: 'Restart the kernel', hint: 'Clears every variable', icon: RotateCcw, run: () => void restart() },
+      { id: 'restart-run', group: 'Run', label: 'Restart the kernel and run all', icon: RotateCcw, run: () => void restart().then(() => runMany(cellsRef.current)) },
+      { id: 'clear-outputs', group: 'Run', label: 'Clear every output', icon: X, run: () => change(cs => cs.map(c => ({ ...c, outputs: undefined, status: undefined, executionCount: null }))) },
+      ...insertCommands(at).map(c => ({ ...c, id: `add-${c.id}` })),
+      { id: 'show-outline', group: 'Panel', label: 'Show the outline', icon: PanelLeft, run: () => { setSideOpen(true); setSideTab('outline'); } },
+      { id: 'show-variables', group: 'Panel', label: 'Show the variables', icon: Variable, run: () => { setSideOpen(true); setSideTab('variables'); void refreshVariables(); } },
+      { id: 'show-tables', group: 'Panel', label: 'Show the tables', icon: TableIcon, run: () => { setSideOpen(true); setSideTab('tables'); } },
+      { id: 'show-runs', group: 'Panel', label: 'Show the run timeline', icon: PanelLeft, run: () => { setSideOpen(true); setSideTab('runs'); } },
+      ...(variables ?? []).filter(v => v.kind === 'table').map(v => ({ id: `view-${v.name}`, group: 'Open in the data viewer', label: v.name, hint: v.shape ? `${v.shape[0].toLocaleString()} rows × ${v.shape[1]}` : v.type, icon: TableIcon, run: () => void openVariable(v.name) })),
+      { id: 'toggle-code', group: 'Notebook', label: codeShown ? 'Hide the code (results only)' : 'Show the code', icon: Code2, run: () => setCodeShown(v => !v) },
+      { id: 'lineage', group: 'Notebook', label: 'Show lineage', icon: Workflow, run: () => setShowLineage(true) },
+      { id: 'save', group: 'Notebook', label: 'Save now', keys: 'Mod+S', icon: Save, run: () => { dirty.current = true; setSave('unsaved'); setNb(n => ({ ...n })); } },
+      { id: 'download', group: 'Notebook', label: 'Download as .ipynb', icon: Download, run: download },
+      { id: 'import', group: 'Notebook', label: 'Open a .ipynb file', icon: FileUp, run: () => fileInput.current?.click() },
+      { id: 'new-python', group: 'Notebook', label: 'New Python notebook', icon: Plus, run: () => void newNotebook('python') },
+      { id: 'new-r', group: 'Notebook', label: 'New R notebook', icon: Plus, run: () => void newNotebook('r') },
+      ...notebooks.filter(n => n.id !== nb.id).map(n => ({ id: `open-${n.id}`, group: 'Open a notebook', label: n.name, hint: n.language === 'r' ? 'R' : 'Python', icon: FileUp, run: () => void openNotebook(n.id) })),
+      { id: 'shortcuts', group: 'Help', label: 'Keyboard shortcuts', keys: '?', icon: Keyboard, run: () => setShortcuts(true) },
+    ];
+  };
+  useEffect(() => { void kernels.info().then(i => setMemoryLimit(i.limits?.memoryMb ?? null)).catch(() => undefined); }, []);
+  const nbOutline = useMemo(() => outlineOf(nb.cells), [nb.cells]);
+  const jump = (id: string) => { setSelected(id); document.getElementById(`cell-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+
   if (engineError && !catalog) {
     return (
       <div className="card p-8 text-center space-y-3">
@@ -498,11 +726,52 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
   }
 
   const busy = running !== null || queue.length > 0;
+  const stepState = (c: JupyterCell): NodeState => c.kind === 'text' ? 'idle'
+    : running === c.id ? 'running' : queue.includes(c.id) ? 'queued' : c.author && !c.author.approved ? 'pending'
+    : c.status === 'error' || c.status === 'timeout' ? 'error' : c.status === 'ok' ? 'ok' : 'idle';
+  const landingIndex = (clientY: number) => {
+    let to = 0;
+    flowRef.current?.querySelectorAll(':scope > .nb-step').forEach((el, j) => { const r = el.getBoundingClientRect(); if (r.top + r.height / 2 < clientY) to = j + 1; });
+    return to;
+  };
+  // While a step is pulled near the top or bottom of the window, the page scrolls so any place can be reached.
+  const stopDragScroll = () => { if (dragScroll.current) clearInterval(dragScroll.current.timer); dragScroll.current = null; };
+  const dragFor = (from: number): NodeDrag => ({
+    start: () => {
+      setDragging({ from, to: from });
+      stopDragScroll();
+      const state = { y: -1, timer: setInterval(() => {
+        const y = state.y, edge = 90;
+        const by = y < 0 ? 0 : y < edge ? -(edge - y) / 4 : y > window.innerHeight - edge ? (y - window.innerHeight + edge) / 4 : 0;
+        if (by) { window.scrollBy(0, by); const to = landingIndex(y); setDragging(d => (d && d.to !== to ? { ...d, to } : d)); }
+      }, 16) };
+      dragScroll.current = state;
+    },
+    move: y => { if (dragScroll.current) dragScroll.current.y = y; const to = landingIndex(y); setDragging(d => (d && d.to !== to ? { ...d, to } : d)); },
+    end: y => {
+      stopDragScroll();
+      const to = landingIndex(y);
+      setDragging(null);
+      if (to !== from && to !== from + 1) change(cs => { const out = cs.slice(); const [c] = out.splice(from, 1); out.splice(to > from ? to - 1 : to, 0, c); return out; });
+    },
+    cancel: () => { stopDragScroll(); setDragging(null); },
+  });
+  const landsAt = (at: number) => !!dragging && dragging.to === at && at !== dragging.from && at !== dragging.from + 1;
+  const mapSteps: MapStep[] = nb.cells.filter(c => c.kind === 'code').map(c => {
+    const st = stepState(c);
+    const err = st === 'error' ? c.outputs?.find(o => o.output_type === 'error') as { traceback: string[] } | undefined : undefined;
+    return { id: c.id, title: stepTitle(c.source) ?? '', state: st, ms: c.ms ?? null, line: err ? errorLine(err.traceback) : null };
+  });
+  const pickAt = (at: number) => (kind: InsertKind) => {
+    if (kind === 'code' || kind === 'text') insertCells(at, [{ kind, source: '' }]);
+    else if (kind === 'template') setTemplatesAt({ at });
+    else setPalette({ mode: 'insert', at, tables: true });
+  };
   const cellNo = (c: JupyterCell) => c.executionCount ?? nb.cells.indexOf(c) + 1;
   const live = kernel.state === 'idle' || kernel.state === 'busy';
 
   return (
-    <div className="space-y-6">
+    <div ref={rootRef} className="nb-root space-y-6">
       {/* Header, in the studio's step style */}
       <div className="flex flex-wrap items-end gap-4">
         <div className="flex-1 min-w-[18rem] space-y-2">
@@ -520,7 +789,6 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
             {save === 'saving' ? 'Saving…' : save === 'unsaved' ? 'Unsaved' : save === 'conflict' ? 'Changed elsewhere' : save === 'error' ? 'Not saved' : 'In sync'}
           </span>
           <PeerChips peers={collab.peers} />
-          <KernelPill kernel={kernel} label={k.display_name} />
           <div className="segmented" role="group" aria-label="Language">
             {(['python', 'r'] as const).map(l => (
               <button key={l} type="button" aria-pressed={nb.language === l} data-agent={`jupyter-language-${l}`}
@@ -556,16 +824,6 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-add-code" onClick={() => change(cs => [...cs, newJupyterCell('code')])}><Plus className="w-3.5 h-3.5" /> Code</button>
-        <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-add-text" onClick={() => change(cs => [...cs, newJupyterCell('text')])}><Plus className="w-3.5 h-3.5" /> Text</button>
-        <span className="flex-1" />
-        {busy && <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-interrupt" onClick={() => void interrupt()}><Square className="w-3.5 h-3.5 fill-current" /> Stop</button>}
-        <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-lineage" aria-pressed={showLineage} onClick={() => setShowLineage(v => !v)}><Workflow className="w-3.5 h-3.5" /> Lineage</button>
-        <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-restart" onClick={() => void restart()} disabled={!live}><RotateCcw className="w-3.5 h-3.5" /> Restart</button>
-        <button type="button" className={PRIMARY} data-agent="jupyter-run-all" onClick={() => void runMany(nb.cells)} disabled={busy}><Play className="w-3.5 h-3.5 fill-current" /> Run all</button>
-      </div>
-
       {kernel.state === 'unavailable' && (
         <div role="alert" className="rounded-2xl bg-orange/10 px-4 py-3 flex flex-wrap items-center gap-3 text-sm">
           <AlertTriangle className="w-4 h-4 text-orange shrink-0" />
@@ -589,45 +847,50 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
         </div>
       )}
 
-      <div className="flex flex-wrap gap-6 items-start">
-        <aside className="card p-5 flex-[1_1_260px] max-w-[300px] space-y-4" aria-label="Tables in this project">
-          <p className="text-xs font-semibold tracking-[0.12em] text-label-2">TABLES</p>
-          {!catalog && <p className="text-sm text-label-2 flex items-center gap-2"><Orb state="connecting" label="Loading" /> Loading…</p>}
-          {catalog?.length === 0 && <p className="text-sm text-label-2">No tables yet. Import data in the studio, or save one from a cell with {nb.language === 'python' ? 'studio.save(df, "name")' : 'studio::save(df, "name")'}.</p>}
-          <ul className="space-y-1">
-            {catalog?.map(d => (
-              <li key={d.name}>
-                <button type="button" className="w-full flex items-center gap-2 rounded-xl px-2 py-2 text-left hover:bg-fill"
-                  onClick={() => { setOpen(o => ({ ...o, [d.name]: !o[d.name] })); void loadColumns(d); }} aria-expanded={!!open[d.name]}>
-                  {open[d.name] ? <ChevronDown className="w-4 h-4 text-label-3" /> : <ChevronRight className="w-4 h-4 text-label-3" />}
-                  <TableIcon className="w-4 h-4 text-blue" />
-                  <span className="flex-1 font-medium text-label truncate">{d.name}</span>
-                  <span className="text-xs font-semibold text-blue">v{d.head}</span>
-                </button>
-                {open[d.name] && (
-                  <div className="ml-8 mr-2 mb-2 space-y-2">
-                    {d.current && <p className="text-xs text-label-2">{d.current.label} · {d.current.surface}{d.current.rows != null ? ` · ${d.current.rows.toLocaleString()} rows` : ''}</p>}
-                    <ul className="space-y-1 font-mono text-[12px] text-label">
-                      {(columns[d.name] ?? []).map(c => <li key={c} className="truncate">{c}</li>)}
-                    </ul>
-                    <span className="flex gap-2">
-                      <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-insert-table" onClick={() => insertLoad(d.name)}>Insert</button>
-                      <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-table-history" onClick={() => setChanges({ name: d.name, from: null, cell: null })}>History</button>
-                      <a className="btn btn-sm btn-secondary" href={engine.catalog.downloadUrl(d.name, { format: 'csv' })} download={`${d.name}.csv`}>
-                        <Download className="w-3.5 h-3.5" /> CSV
-                      </a>
-                    </span>
-                  </div>
+      <div className={`nb-layout ${sideOpen ? 'nb-layout-side' : ''}`}>
+        {sideOpen && (
+          <NotebookSide tab={sideTab} onTab={t => { setSideTab(t); if (t === 'variables') void refreshVariables(); }}
+            outline={nbOutline} onJump={jump} currentCell={selected}
+            variables={variables} variablesNote={varsNote} onRefreshVariables={() => void refreshVariables()} onOpenVariable={n => void openVariable(n)} onInsertName={insertName}
+            runs={runs} onClearRuns={() => setRuns([])} memoryMb={memoryMb} memoryLimitMb={memoryLimit}
+            tables={(
+              <div className="space-y-3">
+                {!catalog && <p className="text-sm text-label-2">Loading…</p>}
+                {catalog?.length === 0 && <p className="text-sm text-label-2">No tables yet. Import data in the studio, or save one from a cell with {nb.language === 'python' ? 'studio.save(df, "name")' : 'studio::save(df, "name")'}.</p>}
+                <ul className="space-y-0.5" aria-label="Tables in this project">
+                  {catalog?.map(d => (
+                    <li key={d.name}>
+                      <button type="button" className="w-full flex items-center gap-2 rounded-[10px] px-2 py-1.5 text-left hover:bg-fill"
+                        onClick={() => { setOpen(o => ({ ...o, [d.name]: !o[d.name] })); void loadColumns(d); }} aria-expanded={!!open[d.name]}>
+                        {open[d.name] ? <ChevronDown className="w-3.5 h-3.5 text-label-3" /> : <ChevronRight className="w-3.5 h-3.5 text-label-3" />}
+                        <TableIcon className="w-3.5 h-3.5 text-blue" />
+                        <span className="flex-1 text-[13px] font-medium text-label truncate">{d.name}</span>
+                        <span className="text-[11px] font-semibold text-blue">v{d.head}</span>
+                      </button>
+                      {open[d.name] && (
+                        <div className="ml-7 mr-1 mb-2 space-y-2">
+                          {d.current && <p className="text-[11.5px] text-label-2">{d.current.label} · {d.current.surface}{d.current.rows != null ? ` · ${d.current.rows.toLocaleString()} rows` : ''}</p>}
+                          <ul className="font-mono text-[11.5px] text-label space-y-0.5">
+                            {(columns[d.name] ?? []).map(c => <li key={c}><button type="button" className="truncate hover:text-blue text-left w-full" title="Insert the column name" onClick={() => insertName(JSON.stringify(c))}>{c}</button></li>)}
+                          </ul>
+                          <span className="flex flex-wrap gap-1.5">
+                            <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-insert-table" onClick={() => insertLoad(d.name)}>Insert</button>
+                            <button type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-table-history" onClick={() => setChanges({ name: d.name, from: null, cell: null })}>History</button>
+                            <a className="btn btn-sm btn-secondary" href={engine.catalog.downloadUrl(d.name, { format: 'csv' })} download={`${d.name}.csv`}><Download className="w-3.5 h-3.5" /> CSV</a>
+                          </span>
+                        </div>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {dataset && !catalog?.some(d => d.name === activeCatalogName()) && (
+                  <p className="text-xs text-label-2">The studio’s current data appears here once it has been saved to the project.</p>
                 )}
-              </li>
-            ))}
-          </ul>
-          {dataset && !catalog?.some(d => d.name === activeCatalogName()) && (
-            <p className="text-xs text-label-2">The studio’s current data appears here once it has been saved to the project.</p>
-          )}
-        </aside>
+              </div>
+            )} />
+        )}
 
-        <div className="flex-[999_1_560px] min-w-0 space-y-3.5">
+        <div className="min-w-0 space-y-3">
           {showLineage && <LineagePanel origin={NB_ORIGIN} runNotebook={runNotebook} onClose={() => setShowLineage(false)} />}
           {elsewhere.length > 0 && affected.length > 0 && !busy && (
             <div role="status" className="rounded-2xl bg-orange/10 px-4 py-3 flex flex-wrap items-center gap-3 text-sm" data-agent="jupyter-reactive">
@@ -646,63 +909,122 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
             <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
               onInsert={code => { change(cs => [newJupyterCell('code', code), ...cs]); setChanges(null); }} onClose={() => setChanges(null)} />
           )}
-          {nb.cells.map((cell, i) => <React.Fragment key={cell.id}>{cell.kind === 'text'
-            ? <TextCell cell={cell} onChange={src => { setCell(cell.id, c => ({ ...c, source: src })); collab.sendEdit(cell.id, src); }}
-                onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))} />
-            : <CodeCell cell={cell} language={nb.language} heads={heads}
-                running={running === cell.id} queued={queue.includes(cell.id) && running !== cell.id}
-                onFocus={() => setFocused(cell.id)}
-                onChange={src => { setCell(cell.id, c => ({ ...c, source: src })); collab.sendEdit(cell.id, src); }}
-                peers={collab.inCell(cell.id)}
-                onRun={() => void runMany([cell])}
-                onApprove={() => { const approved = { ...cell, author: { ...cell.author!, approved: true } }; setCell(cell.id, () => approved); void runMany([approved]); }}
-                onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
-                onFix={() => assistant({ fix: { code: cell.source, error: errorText(cell) } })}
-                onApplyFix={code => { const next = { ...cell, source: code }; setCell(cell.id, () => next); void runMany([next]); }}
-                onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })}
-                onMerge={(table) => void runMany(cellsToReplay(nb.cells, cell.id, table))}
-                pin={cell.status === 'ok' && cell.outputs?.length ? (() => {
-                  const res = jupyterPinResult(cell, nb.language, nb.name);
-                  return res.outputs.length ? { title: pinTitle(cell.source, nb.name, cell.executionCount ?? null), headline: pinHeadlineFor(res),
-                    view: { kind: 'notebook' as const, notebookId: nb.id, cellId: cell.id, language: nb.language }, capability: 'notebook.cell', params: {}, result: res } : null;
-                })() : null}
-                replayFrom={(table) => { const r = cellsToReplay(nb.cells, cell.id, table)[0]; return r ? r.executionCount ?? nb.cells.indexOf(r) + 1 : null; }} />}
-            {changes?.cell === cell.id && (
-              <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
-                onInsert={code => { change(cs => { const j = cs.findIndex(c => c.id === cell.id); const out = cs.slice(); out.splice(j + 1, 0, newJupyterCell('code', code)); return out; }); setChanges(null); }}
-                onClose={() => setChanges(null)} />
+          <StoryMap steps={mapSteps} onJump={jump} />
+          <div ref={flowRef} className="nb-flow" data-agent="jupyter-flow">
+            {nb.cells.length > 0 && <Inserter agent="jupyter-insert-top" onPick={pickAt(0)} target={landsAt(0)} />}
+            {nb.cells.map((cell, i) => {
+              const st = stepState(cell);
+              return <React.Fragment key={cell.id}>
+                <div className={`nb-step nb-step-${st} ${dragging?.from === i ? 'nb-step-dragging' : ''}`}>
+                  <div className="nb-step-rail">
+                    <Node kind={cell.kind === 'text' ? 'text' : 'code'} state={st} label={cell.executionCount ?? nb.cells.slice(0, i + 1).filter(c => c.kind === 'code').length}
+                      startedAt={running === cell.id ? startedAt : null} disabled={!!(cell.author && !cell.author.approved)}
+                      onRun={() => void runAndMove(cell, 'stay')} onStop={() => void interrupt()} drag={nb.cells.length > 1 ? dragFor(i) : undefined} />
+                  </div>
+                  <div className="nb-step-body space-y-3">
+                      {cell.kind === 'text'
+                      ? <TextCell cell={cell} selected={selected === cell.id} onSelect={() => setSelected(cell.id)} onChange={src => { setCell(cell.id, c => ({ ...c, source: src })); collab.sendEdit(cell.id, src); }}
+                          onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))} />
+                      : <CodeCell cell={cell} language={nb.language} heads={heads}
+                          running={running === cell.id} queued={queue.includes(cell.id) && running !== cell.id}
+                          selected={selected === cell.id} startedAt={running === cell.id ? startedAt : null}
+                          tables={editorTables} kernel={editorKernel} changes={cellChanges[cell.id]}
+                          outputCtx={{
+                            names: knownNames, shown: shownVariable(cell.source), computed: lastExpression(cell.source), fetchPage: fetchFor(cell), onChart: nb.language === 'python' ? chartInto(cell) : undefined,
+                            onOpenTable: (name, page) => setViewer({ name, page }),
+                  pinFor: cell.status === 'ok' ? (index => {
+                    const res = jupyterPinResult(cell, nb.language, nb.name, index);
+                    const out = res.outputs[0];
+                    if (!out) return null;
+                    const nth = (cell.outputs ?? []).slice(0, index + 1).filter(o => jupyterPinResult({ ...cell, outputs: [o] }, nb.language, nb.name).outputs[0]?.kind === out.kind).length;
+                    return { title: outputPinTitle(cell, nb.name, out, nth), headline: pinHeadlineFor(res),
+                      view: { kind: 'notebook' as const, notebookId: nb.id, cellId: cell.id, language: nb.language, output: index }, capability: 'notebook.cell', params: {}, result: res };
+                  }) : undefined,
+                            onUseName: (wrong, right) => {
+                              const fixed = cell.source.split(wrong).join(right);
+                              const next = { ...cell, source: fixed };
+                              setCell(cell.id, () => next); void runMany([next]);
+                            },
+                          } satisfies OutputContext}
+                          onSelect={() => setSelected(cell.id)}
+                          onFocus={() => { setFocused(cell.id); setSelected(cell.id); }}
+                          onEscape={() => setSelected(cell.id)}
+                          onSlash={() => setPalette({ mode: 'insert', at: i, replace: cell.id })}
+                          codeShown={codeShown}
+                          onChange={src => { setCell(cell.id, c => ({ ...c, source: src })); collab.sendEdit(cell.id, src); }}
+                          peers={collab.inCell(cell.id)}
+                          onRun={(then = 'stay') => void runAndMove(cell, then)}
+                          onApprove={() => { const approved = { ...cell, author: { ...cell.author!, approved: true } }; setCell(cell.id, () => approved); void runMany([approved]); }}
+                          onDelete={() => change(cs => cs.filter(c => c.id !== cell.id))} onMove={by => change(cs => move(cs, i, by))}
+                          onFix={() => assistant({ fix: { code: cell.source, error: errorText(cell) } })}
+                          onApplyFix={code => { const next = { ...cell, source: code }; setCell(cell.id, () => next); void runMany([next]); }}
+                          onWhatChanged={st => setChanges({ name: st.name, from: st.from, to: st.to, cell: cell.id })}
+                          onMerge={(table) => void runMany(cellsToReplay(nb.cells, cell.id, table))}
+                          pin={cell.status === 'ok' && cell.outputs?.length ? (() => {
+                            const res = jupyterPinResult(cell, nb.language, nb.name);
+                            return res.outputs.length ? { title: pinTitle(cell.source, nb.name, cell.executionCount ?? null), headline: pinHeadlineFor(res),
+                              view: { kind: 'notebook' as const, notebookId: nb.id, cellId: cell.id, language: nb.language }, capability: 'notebook.cell', params: {}, result: res } : null;
+                          })() : null}
+                          replayFrom={(table) => { const r = cellsToReplay(nb.cells, cell.id, table)[0]; return r ? r.executionCount ?? nb.cells.indexOf(r) + 1 : null; }} />}
+                      {changes?.cell === cell.id && (
+                        <WhatChanged name={changes.name} from={changes.from} to={changes.to} language={nb.language}
+                          onInsert={code => { change(cs => { const j = cs.findIndex(c => c.id === cell.id); const out = cs.slice(); out.splice(j + 1, 0, newJupyterCell('code', code)); return out; }); setChanges(null); }}
+                          onClose={() => setChanges(null)} />
+                      )}
+                  </div>
+                </div>
+                <Inserter agent={i === nb.cells.length - 1 ? 'jupyter-add' : 'jupyter-insert-here'} always={i === nb.cells.length - 1} onPick={pickAt(i + 1)} target={landsAt(i + 1)} />
+              </React.Fragment>;
+            })}
+            {nb.cells.length === 0 && (
+              <div className="nb-step">
+                <div className="nb-step-rail"><span className="nb-node nb-node-idle" aria-hidden><span className="nb-node-face"><Plus className="w-3.5 h-3.5" /></span></span></div>
+                <div className="nb-step-body pt-2.5 pb-3 space-y-1">
+                  <p className="font-display text-[24px] font-semibold text-label">Start the story.</p>
+                  <p className="text-[15px] text-label-2">Each step runs on the thread to the left. Add code, a note, a table, or a ready-made analysis.</p>
+                </div>
+              </div>
             )}
-          </React.Fragment>)}
-
-          {nb.cells.length === 0 && <p className="text-label-2 text-sm text-center py-6">Add a code or text cell to begin.</p>}
+            {nb.cells.length === 0 && <Inserter agent="jupyter-add" always onPick={pickAt(0)} />}
+          </div>
 
           <form onSubmit={submitAsk} className="card rounded-full flex items-center gap-2.5 py-2 pr-2 pl-5">
             <label htmlFor="jnb-ask" className="sr-only">Ask the agents</label>
             <input id="jnb-ask" data-agent="jupyter-ask" value={ask} onChange={e => setAsk(e.target.value)}
-              placeholder={`Ask the agents to write ${k.label} code, for example: a histogram of amount by region`}
+              placeholder={`Describe code to write in ${k.label}, for example: a histogram of amount by region`}
               className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-label placeholder:text-label-3" />
             <button type="submit" className={`${PRIMARY} w-9 h-9 !p-0 !min-h-0`} disabled={asking || !ask.trim()} aria-label="Send" aria-busy={asking}>
-              {asking ? <Orb state="working" onAccent label="Writing" /> : <Send className="w-4 h-4" />}
+              {asking ? <span className="nb-spinner" aria-label="Writing" /> : <Send className="w-4 h-4" />}
             </button>
           </form>
           {askError && <p className="text-sm text-red px-2">{askError}</p>}
         </div>
       </div>
-    </div>
-  );
-}
 
-function KernelPill({ kernel, label }: { kernel: KernelState; label: string }) {
-  const [text, dot] = kernel.state === 'busy' ? ['Busy', 'bg-orange']
-    : kernel.state === 'idle' ? ['Idle', 'bg-green']
-    : kernel.state === 'starting' ? ['Starting…', 'bg-blue']
-    : kernel.state === 'unavailable' ? ['Unavailable', 'bg-red']
-    : ['Starts when you run', 'bg-label-3'];
-  return (
-    <span className="inline-flex items-center gap-2 h-[30px] px-3 rounded-full bg-fill text-[13px] font-medium text-label" data-agent="jupyter-kernel" aria-live="polite">
-      <Cpu className="w-3.5 h-3.5" /> {label}
-      <span className="inline-flex items-center gap-1.5 text-label-2"><span className={`w-1.5 h-1.5 rounded-full ${dot}`} />{text}</span>
-    </span>
+      <Dock kernelLabel={k.display_name} kernelState={kernel.state} memoryMb={memoryMb} busy={busy} live={live} sideOpen={sideOpen} lineage={showLineage}
+        codeShown={codeShown} onCode={() => setCodeShown(v => !v)}
+        onRunAll={() => void runMany(nb.cells)} onStop={() => void interrupt()} onRestart={() => void restart()}
+        onAdd={() => setPalette({ mode: 'insert', at: selected ? indexOf(selected) + 1 : nb.cells.length })}
+        onTemplates={() => setTemplatesAt({ at: selected ? indexOf(selected) + 1 : nb.cells.length })}
+        onPalette={() => setPalette({ mode: 'all' })} onShortcuts={() => setShortcuts(true)} onSide={() => setSideOpen(o => !o)} onLineage={() => setShowLineage(v => !v)} />
+
+      <CommandPalette open={palette !== null} onClose={() => setPalette(null)}
+        title={palette?.mode === 'insert' ? (palette.tables ? 'Load a table' : 'Insert') : 'Actions'} placeholder={palette?.mode === 'insert' ? (palette.tables ? 'Find a table' : 'Insert a cell, a table or a template') : 'Search every action'}
+        agent={palette?.mode === 'insert' ? 'jupyter-insert' : 'jupyter-palette'}
+        commands={palette?.mode === 'insert' ? insertCommands(palette.at, palette.replace).filter(c => !palette.tables || c.group === 'Load a table') : palette ? allCommands() : []} />
+      <Sheet open={shortcuts} onClose={() => setShortcuts(false)} title="Keyboard shortcuts" subtitle="Jupyter’s keys work here too." agent="jupyter-shortcuts-sheet"><ShortcutList /></Sheet>
+      <TemplateGallery open={templatesAt !== null} onClose={() => setTemplatesAt(null)} language={nb.language} tables={(catalog ?? []).map(d => d.name)} columnsOf={columnsOf}
+        onInsert={cells => templatesAt && insertCells(templatesAt.at, cells, templatesAt.replace)} />
+      <Sheet open={viewer !== null} onClose={() => setViewer(null)} wide agent="jupyter-viewer" title={viewer?.name ?? 'Table'}
+        subtitle={viewer ? `${viewer.page.allRows.toLocaleString()} rows × ${viewer.page.columns.length} columns, from the kernel’s memory` : undefined}>
+        {viewer && (() => {
+          const cur = kernel;
+          const live = viewer.name && (cur.state === 'idle' || cur.state === 'busy') ? cur.id : null;
+          return <DataTable page={viewer.page} name={viewer.name} maxHeight="calc(100dvh - 230px)" agent="jupyter-viewer"
+            fetchPage={live ? async o => { const r = await kernels.frame(live, viewer.name!, o).catch(() => null); return r && r.ok ? r : null; } : null} />;
+        })()}
+      </Sheet>
+    </div>
   );
 }
 
@@ -724,9 +1046,26 @@ function CellMenu({ onMove, onDelete }: { onMove: (by: -1 | 1) => void; onDelete
   );
 }
 
-function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, onRun, onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom, pin, peers }: {
+/** Seconds since a run started, ticking. */
+function Elapsed({ since }: { since: number }) {
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => { const t = setInterval(() => setNow(Date.now()), 100); return () => clearInterval(t); }, []);
+  return <span className="tabular-nums">{fmtMs(Math.max(0, now - since))}</span>;
+}
+
+function CodeCell({ cell, language, heads, running, queued, selected, startedAt, tables, kernel, changes, outputCtx, codeShown, onSelect, onFocus, onChange, onRun, onEscape, onSlash,
+  onApprove, onDelete, onMove, onFix, onApplyFix, onWhatChanged, onMerge, replayFrom, pin, peers }: {
   key?: React.Key; cell: JupyterCell; language: KernelLanguage; heads: Record<string, number>; running: boolean; queued: boolean;
-  onFocus: () => void; onChange: (s: string) => void; onRun: () => void; onApprove: () => void;
+  /** Picked for the keyboard (after Escape). */
+  selected: boolean; startedAt: number | null;
+  tables: Record<string, string[]>; kernel: EditorKernel;
+  /** What the last run made or changed in memory. */
+  changes?: VariableChange[];
+  outputCtx: OutputContext;
+  /** The notebook-wide choice: code shown, or results only. */
+  codeShown: boolean;
+  onSelect: () => void; onFocus: () => void; onChange: (s: string) => void; onRun: (then?: 'next' | 'stay' | 'insert') => void;
+  onEscape: () => void; onSlash: () => void; onApprove: () => void;
   onDelete: () => void; onMove: (by: -1 | 1) => void;
   onFix: () => Promise<{ code: string; explanation: string }>; onApplyFix: (code: string) => void;
   onWhatChanged: (s: Staleness) => void;
@@ -743,15 +1082,33 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
   const [fixError, setFixError] = useState<string | null>(null);
   const [fixes, setFixes] = useState(0);
   const failed = !running && (cell.status === 'error' || cell.status === 'timeout');
-  const reads = Object.entries(cell.reads ?? {});
+  const err = cell.outputs?.find(o => o.output_type === 'error') as { traceback: string[] } | undefined;
+  const line = failed && err ? errorLine(err.traceback) : null;
+  const ref = useRef<HTMLElement>(null);
+  const title = stepTitle(cell.source);
+  // This cell's own choice to show or hide its code, until the notebook-wide choice changes.
+  const [own, setOwn] = useState<{ shown: boolean; under: boolean } | null>(null);
+  const ownCode = own && own.under === codeShown ? own.shown : null;
+  const setOwnCode = (shown: boolean) => setOwn({ shown, under: codeShown });
+  const canFold = !!cell.source.trim();
+  const showCode = !canFold || failed || !!pending || (ownCode ?? codeShown);
+  const codeLines = cell.source.split('\n').filter(l => l.trim());
+  const lines = codeLines.length;
+  const peek = codeLines.find(l => !/^\s*#/.test(l) && !/^\s*(import|from|library)\b/.test(l)) ?? codeLines[0] ?? '';
 
   const askFix = async () => {
     setFixing(true); setFixError(null);
-    try { setFix(await onFix()); setFixes(n => n + 1); } catch (err) { setFixError((err as Error).message); } finally { setFixing(false); }
+    try { setFix(await onFix()); setFixes(n => n + 1); } catch (e) { setFixError((e as Error).message); } finally { setFixing(false); }
   };
+  const fixButton = !fix && fixes < MAX_FIXES && !saveConflict(cell)
+    ? <button type="button" className="btn btn-sm btn-secondary" onClick={askFix} disabled={fixing} aria-busy={fixing} data-agent="jupyter-fix">
+        <Wrench className="w-3.5 h-3.5" /> {fixing ? 'Looking for a fix…' : 'Suggest a fix'}
+      </button>
+    : null;
 
   return (
-    <section className={`card !rounded-[18px] overflow-hidden relative ${pending ? 'ring-[1.5px] ring-purple/40' : ''}`} aria-label={`${KERNELS[language].label} cell`}
+    <section ref={ref} id={`cell-${cell.id}`} data-cell={cell.id} onMouseDown={onSelect}
+      className={`nb-cell card !rounded-[20px] overflow-hidden relative transition-shadow ${selected ? 'nb-cell-selected' : ''} ${failed ? 'nb-cell-failed' : ''}`} aria-label={`${KERNELS[language].label} cell`}
       style={peers.length ? { boxShadow: `0 0 0 1.5px ${peerColor(peers[0].tab)}` } : undefined}>
       {peers.length > 0 && <PeerTag peers={peers} />}
       {stale.length > 0 && !running && (
@@ -760,7 +1117,7 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
           <span className="flex-1 min-w-[14rem] text-label">
             {stale.map(s => <React.Fragment key={s.name}><b>{s.name}</b> changed since this cell ran: v{s.from} → v{s.to}. </React.Fragment>)}
           </span>
-          <button type="button" className={PRIMARY} onClick={onRun}>Re-run on the latest</button>
+          <button type="button" className={PRIMARY} onClick={() => onRun('stay')}>Re-run on the latest</button>
           {stale.map(st => (
             <button key={st.name} type="button" className="btn btn-sm btn-secondary" data-agent="jupyter-what-changed" onClick={() => onWhatChanged(st)}>
               What changed{stale.length > 1 ? ` in ${st.name}` : ''}
@@ -768,47 +1125,46 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
           ))}
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-2.5 px-4 py-2.5 border-b border-separator text-[13px] text-label-2">
-        <span className="font-mono text-xs text-label-3 w-9">[{running ? '*' : cell.executionCount ?? ' '}]</span>
-        <span className={`inline-flex items-center h-[22px] px-2.5 rounded-full text-xs font-semibold ${language === 'python' ? 'bg-blue/10 text-blue' : 'bg-teal/10 text-teal'}`}>{KERNELS[language].label}</span>
-        {pending && <span className="text-purple font-medium">Written by the {cell.author!.agent}</span>}
-        {!pending && running && <span className="inline-flex items-center gap-1.5"><Orb state="working" label="Running" /> Running…</span>}
-        {!pending && queued && <span>Waiting…</span>}
-        {!pending && !running && !queued && cell.status === 'ok' && (
-          <span className="inline-flex items-center gap-1 text-green">
-            <Check className="w-3.5 h-3.5" /> {fmtMs(cell.ms)}
-            {reads.length > 0 && <> · used {reads.map(([n, v]) => `${n} v${v}`).join(', ')}</>}
-            {Object.keys(cell.kept ?? {}).length > 0 && <> · kept {Object.entries(cell.kept!).map(([n, v]) => `${n} v${v}`).join(', ')}</>}
-            {cell.writes?.length ? <> · saved {cell.writes.map(w => `${w.name} v${w.version}`).join(', ')}</> : null}
+      <header className="nb-code-head">
+        <span className="flex-1 min-w-0 flex items-baseline gap-2.5 flex-wrap">
+          {title
+            ? <span className="nb-code-title truncate max-w-full">{title}</span>
+            : <span className="text-[13px] font-medium text-label-3">{KERNELS[language].label}</span>}
+          <span className="text-[12.5px] text-label-2 min-w-0 truncate">
+            {pending && <span className="text-orange font-medium">Written by the {cell.author!.agent}. Read it, then approve.</span>}
+            {!pending && running && startedAt && <span className="text-blue font-medium">Running · <Elapsed since={startedAt} /></span>}
+            {!pending && queued && <span className="text-blue">Waiting for the steps above</span>}
+            {!pending && !running && !queued && failed && <span className="text-red font-medium">{cell.status === 'timeout' ? 'Stopped at the time limit' : line ? `Stopped at line ${line}` : 'Stopped with an error'}</span>}
           </span>
-        )}
-        {failed && <span className="text-red">{cell.status === 'timeout' ? 'Stopped at the time limit' : 'Error'}</span>}
-        <span className="ml-auto flex items-center">
-          {pending
-            ? <button type="button" className={PRIMARY} data-agent="jupyter-approve" onClick={onApprove}>Approve and run</button>
-            : <button type="button" className="btn btn-icon w-8 h-8" aria-label="Run cell" data-agent="jupyter-run-cell" onClick={onRun} disabled={running || queued}><Play className="w-4 h-4 fill-current" /></button>}
+        </span>
+        {pending && <button type="button" className={PRIMARY} data-agent="jupyter-approve" onClick={onApprove}>Approve and run</button>}
+        <span className="nb-cell-actions">
+          {canFold && (
+            <button type="button" className="btn btn-icon w-8 h-8" aria-expanded={showCode} data-agent="jupyter-cell-code"
+              aria-label={showCode ? 'Hide this code' : 'Show this code'} title={showCode ? 'Hide this code' : 'Show this code'} onClick={() => setOwnCode(!showCode)}>
+              {showCode ? <ChevronDown className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
+            </button>
+          )}
           <CellMenu onMove={onMove} onDelete={onDelete} />
         </span>
-      </div>
-      <label className="sr-only" htmlFor={`code-${cell.id}`}>Code</label>
-      <textarea id={`code-${cell.id}`} value={cell.source} onChange={e => onChange(e.target.value)} onFocus={onFocus} spellCheck={false}
-        onKeyDown={e => {
-          if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || e.shiftKey)) { e.preventDefault(); if (!pending) onRun(); }
-          if (e.key === 'Tab' && !e.shiftKey) {
-            e.preventDefault();
-            const t = e.currentTarget, s = t.selectionStart;
-            onChange(`${cell.source.slice(0, s)}    ${cell.source.slice(t.selectionEnd)}`);
-            requestAnimationFrame(() => { t.selectionStart = t.selectionEnd = s + 4; });
-          }
-        }}
-        placeholder={language === 'python' ? 'df = studio.table("sales")' : 'df <- studio::table("sales")'}
-        rows={Math.max(2, cell.source.split('\n').length)}
-        className="block w-full resize-y bg-transparent px-[18px] py-4 font-mono text-[13px] leading-[1.65] text-label outline-none" />
+      </header>
+      {showCode
+        ? <div className="nb-code-body">
+            <CodeEditor id={`code-${cell.id}`} value={cell.source} onChange={onChange} language={language} tables={tables} kernel={kernel}
+              onRun={then => { if (!pending) onRun(then); }} onEscape={onEscape} onFocus={onFocus} onSlash={onSlash} errorLine={line}
+              placeholder={language === 'python' ? 'Type code, or / for templates and tables' : 'Type R code, or / for templates and tables'} label={`${KERNELS[language].label} code`} />
+          </div>
+        : <button type="button" className="nb-code-peek" onClick={() => setOwnCode(true)} data-agent="jupyter-cell-peek" aria-label="Show the code">
+            <Code2 className="w-3.5 h-3.5 shrink-0 text-label-3" />
+            <span className="flex-1 min-w-0 truncate">{peek}</span>
+            <span className="shrink-0 font-sans text-[12px] text-label-3">{lines} line{lines === 1 ? '' : 's'}</span>
+          </button>}
 
-      {(cell.outputs?.length ?? 0) > 0 && (
-        <div className="px-[18px] pb-4 space-y-2.5" aria-label="Output">
-          {cell.outputs!.map((o, i) => <Output key={i} output={o} />)}
-          {pin && !running && <div className="flex justify-end"><PinButton pin={pin} agent="jupyter-pin" /></div>}
+      {((!running && cell.status === 'ok') || (cell.outputs?.length ?? 0) > 0) && (
+        <div className={`nb-code-out space-y-3 ${running ? 'opacity-50' : ''} transition-opacity`} aria-label="Output">
+          {!running && cell.status === 'ok' && <RunFacts ms={cell.ms} reads={cell.reads} kept={cell.kept} writes={cell.writes} changes={changes} />}
+          {(cell.outputs?.length ?? 0) > 0 && <CellOutputs outputs={cell.outputs!} ctx={{ ...outputCtx, onShowLine: n => { setOwnCode(true); setTimeout(() => focusLine(ref.current, n), 30); }, fix: failed ? fixButton : null }} />}
+          {pin && !running && <div className="flex justify-end"><PinButton pin={pin} agent="jupyter-pin" label={pinnableOutputs(cell.outputs).length > 1 ? 'Pin the whole step' : 'Pin to Dashboard'} /></div>}
         </div>
       )}
 
@@ -816,7 +1172,7 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
         const c = saveConflict(cell)!;
         const from = replayFrom(c.name);
         return (
-          <div className="mx-[18px] mb-3 rounded-[14px] bg-orange/10 px-3.5 py-3 flex flex-wrap items-center gap-3 text-sm">
+          <div className="mx-4 mb-3 rounded-[14px] bg-orange/10 px-3.5 py-3 flex flex-wrap items-center gap-3 text-sm">
             <span className="flex-1 min-w-[14rem] text-label">
               <b>{c.name}</b> was changed elsewhere (now version {c.now}) while this notebook worked on it. Merge by running your cells again on version {c.now}{from ? `, from cell [${from}]` : ''}: your change is made again on top of theirs.
             </span>
@@ -824,17 +1180,12 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
           </div>
         );
       })()}
-      {failed && (
-        <div className="mx-[18px] mb-4 space-y-2.5">
-          {!fix && fixes < MAX_FIXES && !saveConflict(cell) && (
-            <button type="button" className="btn btn-sm btn-secondary" onClick={askFix} disabled={fixing} aria-busy={fixing} data-agent="jupyter-fix">
-              {fixing ? <><Orb state="working" label="Fixing" /> Looking…</> : <><AiIcon className="w-3.5 h-3.5" /> Fix it</>}
-            </button>
-          )}
-          {fixes >= MAX_FIXES && !fix && <p className="text-xs text-label-2">Three fixes didn’t solve it, so the next step is yours.</p>}
+      {failed && (fix || fixError || fixes >= MAX_FIXES) && (
+        <div className="mx-4 mb-4 space-y-2.5">
+          {fixes >= MAX_FIXES && !fix && <p className="text-xs text-label-2">Three suggested fixes didn’t solve it, so the next step is yours.</p>}
           {fixError && <p className="text-xs text-red">{fixError}</p>}
           {fix && (
-            <div className="rounded-[18px] bg-well p-3.5 space-y-2.5">
+            <div className="rounded-[16px] bg-well p-3.5 space-y-2.5">
               {fix.explanation && <p className="text-sm text-label">{fix.explanation}</p>}
               <div className="rounded-xl overflow-hidden bg-raised font-mono text-[12.5px]">
                 <pre className="px-3 py-1.5 bg-red/[0.07] text-red whitespace-pre-wrap">{cell.source.split('\n').map(l => `− ${l}`).join('\n')}</pre>
@@ -852,84 +1203,50 @@ function CodeCell({ cell, language, heads, running, queued, onFocus, onChange, o
   );
 }
 
-/** One kernel output: text, a picture, a table (HTML, in a sandbox) or an error. */
-function Output({ output: o }: { key?: React.Key; output: JupyterOutput }) {
-  if (o.output_type === 'stream') {
-    return <pre className={`whitespace-pre-wrap font-mono text-[12.5px] leading-relaxed ${o.name === 'stderr' ? 'text-orange' : 'text-label'}`}>{stripAnsi(o.text)}</pre>;
-  }
-  if (o.output_type === 'error') {
-    return (
-      <div className="rounded-[14px] bg-red/[0.06] p-3 space-y-1">
-        <p className="text-sm font-medium text-red">{o.ename}{o.evalue ? `: ${o.evalue}` : ''}</p>
-        {o.traceback.length > 0 && <pre className="whitespace-pre-wrap font-mono text-[12px] leading-relaxed text-label-2 max-h-72 overflow-auto">{stripAnsi(o.traceback.join('\n'))}</pre>}
-      </div>
-    );
-  }
-  const d = o.data;
-  if (d['image/png']) return <img alt="Cell output" className="max-w-full rounded-xl bg-white" src={`data:image/png;base64,${d['image/png']}`} />;
-  if (d['image/jpeg']) return <img alt="Cell output" className="max-w-full rounded-xl" src={`data:image/jpeg;base64,${d['image/jpeg']}`} />;
-  if (d['text/html']) return <HtmlOutput html={d['text/html']} />;
-  if (d['text/plain'] !== undefined) return <pre className="whitespace-pre-wrap font-mono text-[12.5px] leading-relaxed text-label">{stripAnsi(d['text/plain'])}</pre>;
-  return null;
+/** Scrolls to a line of a cell's code and puts the cursor there. */
+function focusLine(cell: HTMLElement | null, line: number) {
+  const lines = cell?.querySelectorAll('.cm-line');
+  const el = lines?.[line - 1] as HTMLElement | undefined;
+  el?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  focusEditor(cell, 'end');
 }
 
-/**
- * HTML from a cell (a pandas or R table, a chart) in a sandboxed frame: it can't reach the
- * studio, its cookies or its data. It reports its height so the frame fits its content.
- */
-function HtmlOutput({ html }: { html: string }) {
-  const ref = useRef<HTMLIFrameElement>(null);
-  const [height, setHeight] = useState(80);
-  useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      if (e.source === ref.current?.contentWindow && typeof e.data?.studioHeight === 'number') setHeight(Math.min(Math.max(e.data.studioHeight, 40), 1200));
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, []);
-  const doc = `<!doctype html><html><head><meta charset="utf-8"><style>
-    body{margin:0;font:13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#1d1d1f;background:transparent}
-    table{border-collapse:collapse;border:0;font-variant-numeric:tabular-nums}th,td{padding:6px 12px;text-align:right;border:0;border-bottom:1px solid #e5e5ea;white-space:nowrap}
-    th{font-weight:600;color:#6e6e73}thead th{border-bottom:1px solid #d2d2d7}
-    @media (prefers-color-scheme: dark){body{color:#f5f5f7}th{color:#a1a1a6}th,td{border-color:#38383a}}
-  </style></head><body>${html}<script>
-    const post=()=>parent.postMessage({studioHeight:document.documentElement.scrollHeight},'*');
-    new ResizeObserver(post).observe(document.body);post();
-  </script></body></html>`;
-  return <iframe ref={ref} title="Cell output" sandbox="allow-scripts" srcDoc={doc} className="w-full border-0 bg-transparent" style={{ height }} />;
-}
-
-function TextCell({ cell, onChange, onDelete, onMove }: { key?: React.Key; cell: JupyterCell; onChange: (s: string) => void; onDelete: () => void; onMove: (by: -1 | 1) => void }) {
+function TextCell({ cell, selected, onSelect, onChange, onDelete, onMove }: { key?: React.Key; cell: JupyterCell; selected: boolean; onSelect: () => void; onChange: (s: string) => void; onDelete: () => void; onMove: (by: -1 | 1) => void }) {
   const [editing, setEditing] = useState(!cell.source);
+  const done = (el: HTMLElement) => { if (cell.source.trim()) setEditing(false); el.blur(); };
   return (
-    <section className="group relative rounded-[18px] px-1" aria-label="Text cell">
-      <span className="absolute right-0 -top-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity"><CellMenu onMove={onMove} onDelete={onDelete} /></span>
+    <section id={`cell-${cell.id}`} data-cell={cell.id} onMouseDown={onSelect} className={`nb-cell group relative rounded-[18px] ${selected && !editing ? 'nb-cell-selected' : ''}`} aria-label="Text cell">
+      <span className="nb-cell-actions absolute right-0 top-0 z-[1] rounded-full bg-canvas/80">
+        {!editing && <button type="button" className="btn btn-icon w-8 h-8" aria-label="Edit text" title="Edit" onClick={() => setEditing(true)}><Pencil className="w-4 h-4" /></button>}
+        <CellMenu onMove={onMove} onDelete={onDelete} />
+      </span>
       {editing
-        ? <textarea autoFocus value={cell.source} onChange={e => onChange(e.target.value)} onBlur={() => cell.source && setEditing(false)}
-            rows={Math.max(2, cell.source.split('\n').length)} placeholder="# A heading, or notes about the analysis"
-            aria-label="Text" className="w-full card !rounded-[18px] px-4 py-3 text-[15px] leading-relaxed text-label outline-none resize-y" />
-        : <button type="button" className="w-full text-left space-y-1.5" onClick={() => setEditing(true)} aria-label="Edit text">{renderText(cell.source)}</button>}
+        ? <div className="space-y-1.5 pt-1.5">
+            <textarea autoFocus value={cell.source} onChange={e => onChange(e.target.value)} onBlur={() => cell.source.trim() && setEditing(false)}
+              onKeyDown={e => { if ((e.key === 'Enter' && (e.shiftKey || e.metaKey || e.ctrlKey)) || e.key === 'Escape') { e.preventDefault(); done(e.target as HTMLElement); } e.stopPropagation(); }}
+              rows={Math.max(3, cell.source.split('\n').length + 1)} placeholder={'# A heading\n\nWhat this part of the analysis shows, in your words.'}
+              aria-label="Text" className="nb-prose-edit" />
+            <p className="px-1 text-[12px] text-label-3"># heading · ## smaller heading · **bold** · `code` · - list. Shift+Enter to finish.</p>
+          </div>
+        : <button type="button" className="nb-prose w-full text-left block" data-edit-text onClick={() => setEditing(true)} aria-label="Edit text">{renderText(cell.source)}</button>}
     </section>
   );
 }
 
-/** A small, safe subset of Markdown: headings, bold, inline code and paragraphs. */
+/** A small, safe subset of Markdown: headings, bold, inline code, lists and paragraphs. */
 function renderText(src: string) {
-  return src.split(/\n{2,}/).map((block, i) => {
+  const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, j) => part.startsWith('**') && part.endsWith('**') && part.length > 4
+    ? <b key={j} className="text-label font-semibold">{part.slice(2, -2)}</b>
+    : part.startsWith('`') && part.endsWith('`') && part.length > 1 ? <code key={j} className="font-mono text-[0.88em] bg-fill rounded-md px-1.5 py-0.5">{part.slice(1, -1)}</code>
+    : <React.Fragment key={j}>{part}</React.Fragment>);
+  return src.replace(/^(#{1,3}\s.*)$/gm, '\n$1\n').split(/\n{2,}/).map(b => b.trim()).filter(Boolean).map((block, i) => {
     const h = block.match(/^(#{1,3})\s+(.*)$/);
-    const inline = (t: string) => t.split(/(\*\*[^*]+\*\*|`[^`]+`)/g).map((part, j) => part.startsWith('**') && part.endsWith('**')
-      ? <b key={j}>{part.slice(2, -2)}</b>
-      : part.startsWith('`') && part.endsWith('`') && part.length > 1 ? <code key={j} className="font-mono text-[0.9em] bg-fill rounded px-1">{part.slice(1, -1)}</code>
-      : <React.Fragment key={j}>{part}</React.Fragment>);
     if (h) {
-      const size = h[1].length === 1 ? 'text-[26px]' : h[1].length === 2 ? 'text-[21px]' : 'text-[17px]';
-      return <p key={i} className={`font-display font-semibold ${size} text-label`}>{inline(h[2])}</p>;
+      const Tag = (['h1', 'h2', 'h3'] as const)[h[1].length - 1];
+      return <Tag key={i}>{inline(h[2])}</Tag>;
     }
-    return <p key={i} className="text-[15px] leading-relaxed text-label-2 whitespace-pre-wrap">{inline(block)}</p>;
+    const items = block.split('\n');
+    if (items.every(l => /^\s*[-*]\s+/.test(l))) return <ul key={i}>{items.map((l, j) => <li key={j}>{inline(l.replace(/^\s*[-*]\s+/, ''))}</li>)}</ul>;
+    return <p key={i} className="whitespace-pre-wrap">{inline(block)}</p>;
   });
-}
-
-function fmtMs(ms?: number) {
-  if (ms == null) return 'Done';
-  return ms < 1000 ? `${ms} ms` : `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)} s`;
 }

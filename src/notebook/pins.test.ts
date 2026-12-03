@@ -38,3 +38,20 @@ describe('notebook pins', () => {
     expect(pinHeadlineFor(r)).toBe('A chart from the Python notebook “Q3”, using old v1, sales v2.');
   });
 });
+
+describe('pinning one output', () => {
+  it('pins a single value with its label, and names each output by the step and its kind', async () => {
+    const { outputPinTitle, pinnableOutputs } = await import('./pins');
+    const cell = { ...newJupyterCell('code', '# Average charge\nchurn.monthly_charges.mean()'), executionCount: 3, outputs: [
+      { output_type: 'stream' as const, name: 'stderr' as const, text: 'warning\n' },
+      { output_type: 'execute_result' as const, execution_count: 3, data: { 'text/plain': '65.05762' }, metadata: {} },
+    ] };
+    expect(pinnableOutputs(cell.outputs)).toEqual([1]);
+    const one = jupyterPinResult(cell, 'python', 'Churn', 1);
+    expect(one.outputs).toEqual([{ kind: 'value', label: 'churn.monthly_charges.mean()', value: '65.05762' }]);
+    expect(pinHeadlineFor(one)).toMatch(/^A value from the Python notebook/);
+    expect(outputPinTitle(cell, 'Churn', one.outputs[0], 1)).toBe('Average charge · churn.monthly_charges.mean()');
+    expect(jupyterPinResult(cell, 'python', 'Churn', 0).outputs).toEqual([]);   // a warning isn't pinned
+    expect(outputPinTitle({ source: 'x', executionCount: 2 }, 'Churn', { kind: 'image', mime: 'image/png', data: '' }, 2)).toBe('Churn, cell [2] · chart 2');
+  });
+});

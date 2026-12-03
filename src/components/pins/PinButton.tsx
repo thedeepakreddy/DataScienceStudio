@@ -20,7 +20,11 @@ export interface PinInput {
 }
 
 /** “Pin to dashboard” for an engine result. Pinning the same result twice is a no-op. */
-export default function PinButton({ pin, agent }: { pin: PinInput; agent?: string }) {
+export default function PinButton({ pin, agent, compact = false, label = 'Pin to Dashboard' }: {
+  pin: PinInput; agent?: string;
+  /** A small round button (for pinning one output among several). */
+  compact?: boolean; label?: string;
+}) {
   const { datasetId, versionId } = useContext(PinTargetContext);
   const [state, setState] = useState<'idle' | 'saving' | 'pinned' | 'error'>('idle');
   const runId = (pin.result as { runId?: string } | null)?.runId;
@@ -35,12 +39,22 @@ export default function PinButton({ pin, agent }: { pin: PinInput; agent?: strin
       setState('error');
     }
   };
+  if (compact) {
+    return (
+      <button type="button" onClick={save} disabled={state === 'saving' || state === 'pinned'} data-agent={agent}
+        className={`nb-pin-one ${state === 'pinned' ? 'is-pinned' : ''}`}
+        aria-label={state === 'pinned' ? 'Pinned to the Dashboard and Report' : state === 'error' ? 'Couldn’t pin. Try again' : label}
+        title={state === 'pinned' ? 'Pinned. It shows on the Dashboard and in the Report, and updates when the step runs again.' : `${label}: it shows on the Dashboard and in the Report, and updates when the step runs again.`}>
+        {state === 'pinned' ? <Check className="w-3.5 h-3.5" /> : <Pin className="w-3.5 h-3.5" />}
+      </button>
+    );
+  }
   return (
     <button type="button" className="btn btn-sm btn-secondary" onClick={save} disabled={state === 'saving' || state === 'pinned'} data-agent={agent}
       title="Show this result on the Dashboard; you can refresh it there when the data changes.">
       {state === 'pinned' ? <><Check className="w-3.5 h-3.5 text-green" /> Pinned to Dashboard</>
         : state === 'error' ? <><Pin className="w-3.5 h-3.5" /> Couldn’t pin — try again</>
-          : <><Pin className="w-3.5 h-3.5" /> Pin to Dashboard</>}
+          : <><Pin className="w-3.5 h-3.5" /> {label}</>}
     </button>
   );
 }

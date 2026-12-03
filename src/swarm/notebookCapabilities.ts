@@ -11,7 +11,8 @@ import {
   fromJupyterIpynb, languageOf, newJupyterCell, toJupyterIpynb, errorText, type JupyterCell, type KernelLanguage,
 } from '../notebook/jupyter';
 import { fromIpynb, newCell, toIpynb, type NotebookCell } from '../notebook/model';
-import { jupyterPinResult, pinHeadlineFor, pinTitle, type NotebookPinResult } from '../notebook/pins';
+import { TEMPLATES, guessFields } from '../notebook/templates';
+import { jupyterPinResult, outputPinTitle, pinHeadlineFor, pinnableOutputs, pinTitle, type NotebookPinResult } from '../notebook/pins';
 import { loadEngineDataset } from '../components/engine/UseEngineDataset';
 import { addPin } from '../utils/workspaceStore';
 import type { Capability, CapabilityResult, StudioPort } from './catalog';
@@ -209,7 +210,48 @@ const codeCapability = (lang: KernelLanguage): Capability => ({
   selfCheck: (_p, _b, _a, r) => ((r.data as any)?.cellId ? { ok: true, detail: 'The cell ran in a real kernel; its outputs are in the agents’ notebook.' } : { ok: false, detail: 'Nothing ran.' }),
 });
 
+/** A ready-made analysis (the notebook's templates), written for a table and run cell by cell in a real kernel. */
+const templateCapability: Capability = {
+  ...base,
+  id: 'notebook.template', studio: 'Research', label: p => `Run the “${TEMPLATES.find(t => t.id === p?.template)?.title ?? p?.template ?? 'notebook'}” template on ${isTable(p?.table) ? `“${p.table}”` : 'a table'}`,
+  defaultRole: 'code_specialist',
+  approval: 'separate', sideEffect: 'none', idempotent: false, timeoutMs: 20 * 60_000,
+  params: `{ template: ${TEMPLATES.map(t => `'${t.id}'`).join(' | ')} /* ${TEMPLATES.map(t => `${t.id}: ${t.title}`).join('; ')} */, table: string, language?: 'python' | 'r', fields?: Record<string, string> /* the columns it needs (guessed from their names when left out): ${TEMPLATES.filter(t => t.fields.length).map(t => `${t.id}: ${t.fields.map(f => f.key).join(', ')}`).join('; ')} */ }`,
+  validate: p => {
+    const t = TEMPLATES.find(x => x.id === p?.template);
+    if (!t) return `Pick a template: ${TEMPLATES.map(x => x.id).join(', ')}.`;
+    if (!isTable(p?.table)) return 'Name the table to analyse.';
+    if (p?.language && !t.languages.includes(p.language)) return `${t.title} is written for ${t.languages.join(' and ')}.`;
+    return null;
+  },
+  run: async (p, _port, signal) => {
+    const t = TEMPLATES.find(x => x.id === p.template)!;
+    const lang: KernelLanguage = p.language ?? (t.languages.includes('python') ? 'python' : 'r');
+    const columns = (await tablesForAi()).find(x => x.name === p.table)?.columns ?? [];
+    const fields = { ...guessFields(t, columns), ...(p.fields ?? {}) };
+    const missing = t.fields.filter(f => !f.optional && !fields[f.key]).map(f => f.label);
+    if (missing.length) throw new Error(`Say which column to use for: ${missing.join(', ')}.`);
+    const cells = t.cells(lang, p.table, fields).map(c => ({ ...newJupyterCell(c.kind, c.source) }));
+    const nbId = await appendToAgentsNotebook(lang, () => []);
+    const code = cells.filter(c => c.kind === 'code');
+    const results = await runInKernel(lang, code, nbId, signal);
+    const who = { agent: agentName('code_specialist'), approved: true };
+    const ran: JupyterCell[] = cells.map(c => {
+      const r = results[c.id];
+      return r ? { ...c, outputs: r.outputs, executionCount: r.executionCount, status: r.status, ms: r.ms, reads: r.reads, kept: r.kept, writes: r.writes, ranAt: new Date().toISOString(), author: who } : c.kind === 'code' ? { ...c, author: who } : c;
+    });
+    await appendToAgentsNotebook(lang, () => ran);
+    const failed = code.find(c => results[c.id] && results[c.id].status !== 'ok');
+    if (failed) throw new Error(`${describeRun(results[failed.id])} ${errorText(ran.find(c => c.id === failed.id)!).split('\n').slice(-1)[0]}`);
+    const last = results[code[code.length - 1].id];
+    return { summary: `${t.title} on ${p.table} (${Object.entries(fields).map(([k, v]) => `${k}: ${v}`).join(', ') || 'whole table'}): ${describeRun(last)}`,
+      data: { notebookId: nbId, template: t.id, fields, cells: code.length, outputs: last?.outputs.slice(0, 4) } };
+  },
+  selfCheck: (_p, _b, _a, r) => ((r.data as any)?.cells ? { ok: true, detail: 'Every cell ran in a real kernel; they are in the agents’ notebook with their outputs.' } : { ok: false, detail: 'Nothing ran.' }),
+};
+
 export const NOTEBOOK_CAPABILITIES: Capability[] = [
+  templateCapability,
   {
     ...base,
     id: 'notebook.sql', studio: 'Explore', label: p => `Query the project's tables${p?.explanation ? `: ${p.explanation}` : ''}`, defaultRole: 'sql_analyst',
@@ -373,7 +415,7 @@ export const NOTEBOOK_CAPABILITIES: Capability[] = [
     ...base,
     id: 'notebook.pin', studio: 'Research', step: 'dashboard', label: p => `Pin a notebook result to the dashboard${p?.notebook ? ` (“${p.notebook}”)` : ''}`, defaultRole: 'bi_analyst',
     approval: 'autonomous', sideEffect: 'none', idempotent: false, timeoutMs: 60_000,
-    params: '{ notebook?: string /* name or id; default: the agents\' Python notebook */, cell?: string /* cell id; default: the last cell with a result */ }',
+    params: '{ notebook?: string /* name or id; default: the agents\' Python notebook */, cell?: string /* cell id; default: the last cell with a result */, output?: "chart" | "table" | "value" | "text" | number /* pin just one output: the first of that kind, or its index; default: the whole cell */ }',
     validate: () => null,
     run: async (p, port) => {
       const target = port.getPinTarget?.();
@@ -383,6 +425,7 @@ export const NOTEBOOK_CAPABILITIES: Capability[] = [
       let result: NotebookPinResult | null = null;
       let title = '';
       let cellId = '';
+      let output: number | undefined;
       if ((meta.language ?? 'sql') === 'sql') {
         const cells = fromIpynb(got.notebook).filter(c => c.output && !c.error);
         const c = (p.cell ? cells.find(x => x.id === p.cell) : cells.at(-1));
@@ -399,10 +442,21 @@ export const NOTEBOOK_CAPABILITIES: Capability[] = [
           cellId = c.id;
           title = pinTitle(c.source, meta.name, c.executionCount ?? null);
           result = jupyterPinResult(c, lang, meta.name);
+          if (p.output != null) {
+            const want = p.output === 'chart' ? 'image' : p.output;
+            const index = typeof want === 'number' ? want
+              : pinnableOutputs(c.outputs).find(i => jupyterPinResult(c, lang, meta.name, i).outputs[0]?.kind === want);
+            const one = index != null ? jupyterPinResult(c, lang, meta.name, index) : null;
+            if (!one?.outputs.length) throw new Error(`That cell shows no ${typeof p.output === 'number' ? `output ${p.output}` : p.output} to pin.`);
+            const nth = pinnableOutputs(c.outputs).filter(i => i <= index! && jupyterPinResult(c, lang, meta.name, i).outputs[0]?.kind === one.outputs[0].kind).length;
+            result = one;
+            output = index!;
+            title = outputPinTitle(c, meta.name, one.outputs[0], nth);
+          }
         }
       }
       if (!result || !result.outputs.length) throw new Error(`“${meta.name}” has no cell result to pin yet; run a cell first.`);
-      await addPin({ title, headline: pinHeadlineFor(result), view: { kind: 'notebook', notebookId: meta.id, cellId, language: result.language }, capability: 'notebook.cell', params: {}, result, datasetId: target.datasetId, versionId: target.versionId });
+      await addPin({ title, headline: pinHeadlineFor(result), view: { kind: 'notebook', notebookId: meta.id, cellId, language: result.language, ...(output != null ? { output } : {}) }, capability: 'notebook.cell', params: {}, result, datasetId: target.datasetId, versionId: target.versionId });
       return { summary: `Pinned “${title}” to the dashboard.` };
     },
     selfCheck: passthrough,

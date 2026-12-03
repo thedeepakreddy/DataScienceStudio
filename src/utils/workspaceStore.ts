@@ -353,7 +353,7 @@ export type PinView =
   | { kind: 'method'; methodId: string; values: Record<string, unknown> }
   | { kind: 'automl' | 'explain' | 'monitor' | 'scenarios' | 'predict' }
   /** A notebook cell's result; it updates itself when the cell runs again. */
-  | { kind: 'notebook'; notebookId: string | null; cellId: string; language: 'python' | 'r' | 'sql' }
+  | { kind: 'notebook'; notebookId: string | null; cellId: string; language: 'python' | 'r' | 'sql'; /** One output of the cell (its index), or the whole cell. */ output?: number }
   /** A result computed in the studio (in the browser, or by the engine outside a method), kept as it was: numbers, bars, a line or a table. */
   | { kind: 'snapshot'; source: string };
 
@@ -408,17 +408,28 @@ export async function addPin(pin: Omit<PinRecord, 'id' | 'order' | 'computedAt'>
   return record;
 }
 
-/** A notebook cell ran again: every pin of that cell takes its new result. Returns how many changed. */
-export async function updateNotebookPins(notebookId: string | null, cellId: string, result: unknown, headline: string): Promise<number> {
+/**
+ * A cell ran again: its pins take the new result. A pin of one output takes that output's new
+ * version from `forOutput` (kept as it was when the cell no longer shows it). Returns how many changed.
+ */
+export async function updateNotebookPins(notebookId: string | null, cellId: string, result: unknown, headline: string,
+  forOutput?: (index: number) => { result: unknown; headline: string } | null): Promise<number> {
   const db = await openDb();
   const all = await promisify(db.transaction('pins').objectStore('pins').getAll()) as PinRecord[];
   const mine = all.filter(p => p.view.kind === 'notebook' && p.view.cellId === cellId && (!notebookId || p.view.notebookId === notebookId || !p.view.notebookId));
   if (!mine.length) return 0;
   const tx = db.transaction('pins', 'readwrite');
-  for (const p of mine) tx.objectStore('pins').put({ ...p, result, headline, computedAt: Date.now(), view: { ...p.view, ...(notebookId ? { notebookId } : {}) } });
+  let n = 0;
+  for (const p of mine) {
+    const index = p.view.kind === 'notebook' ? p.view.output : undefined;
+    const next = index == null ? { result, headline } : forOutput?.(index) ?? null;
+    if (!next) continue;
+    tx.objectStore('pins').put({ ...p, result: next.result, headline: next.headline, computedAt: Date.now(), view: { ...p.view, ...(notebookId ? { notebookId } : {}) } });
+    n++;
+  }
   await done(tx);
   new Set(mine.map(p => p.datasetId)).forEach(pinsChanged);
-  return mine.length;
+  return n;
 }
 
 export async function updatePin(pin: PinRecord): Promise<void> {

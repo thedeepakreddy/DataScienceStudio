@@ -2694,7 +2694,9 @@ app.all('/api/engine/*', async (req, res) => {
 // X-Async-Job so the background-job layer above holds the result.
 const KERNEL_SERVICE_URL = (process.env.KERNEL_SERVICE_URL || '').replace(/\/+$/, '');
 const KERNEL_TOKEN = process.env.KERNEL_TOKEN || '';
-const KERNEL_PATHS = /^(info|sessions|sessions\/k_[a-f0-9]{16}(\/(execute|interrupt|restart))?)$/;
+const KERNEL_PATHS = /^(info|sessions|sessions\/k_[a-f0-9]{16}(\/(execute|interrupt|restart|complete|inspect|variables|frame))?)$/;
+// The editor's and side panels' questions: they change nothing, so they don't wake the live channel.
+const KERNEL_QUIET = /\/(complete|inspect|variables|frame)$/;
 const KERNEL_PROXY_TIMEOUT_MS = 65 * 60 * 1000; // the longest a cell may run (1 h), plus a margin
 app.all('/api/kernel/*', async (req, res) => {
   const tail = req.originalUrl.replace(/^\/api\/kernel\/?/, '').split('?')[0];
@@ -2710,7 +2712,8 @@ app.all('/api/kernel/*', async (req, res) => {
   const timeoutId = setTimeout(() => controller.abort(), KERNEL_PROXY_TIMEOUT_MS);
   try {
     const hasBody = !['GET', 'HEAD'].includes(req.method);
-    const upstream = await fetch(`${KERNEL_SERVICE_URL}/${tail}`, {
+    const query = req.originalUrl.includes('?') ? req.originalUrl.slice(req.originalUrl.indexOf('?')) : '';
+    const upstream = await fetch(`${KERNEL_SERVICE_URL}/${tail}${query}`, {
       method: req.method,
       headers: {
         'X-Kernel-Token': KERNEL_TOKEN,
@@ -2722,7 +2725,7 @@ app.all('/api/kernel/*', async (req, res) => {
       signal: controller.signal,
     });
     const text = await upstream.text();
-    if (hasBody) liveHub.kick(req.workspace);   // a cell may have saved a table
+    if (hasBody && !KERNEL_QUIET.test(tail)) liveHub.kick(req.workspace);   // a cell may have saved a table
     let parsed: unknown = null;
     try { parsed = text ? JSON.parse(text) : null; } catch { parsed = { error: text.slice(0, 500) }; }
     return res.status(upstream.status).json(parsed);

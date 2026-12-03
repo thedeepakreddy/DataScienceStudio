@@ -227,3 +227,33 @@ def test_studio_is_ready_in_every_python_kernel(client):
         assert run(client, sid, "studio.__name__")["status"] == "ok"
     finally:
         client.delete(f"/sessions/{sid}", headers=H)
+
+
+def test_editor_and_side_panels(client):
+    """Autocomplete, help, the variables panel, the data viewer and interactive tables: all from the real kernel."""
+    sid = client.post("/sessions", headers=H, json={"language": "python"}).json()["id"]
+    try:
+        assert client.get("/sessions", headers=H).json()[0]["memoryMb"] > 0
+        run(client, sid, "import pandas as pd\nsales = pd.DataFrame({'region': ['N', 'S', 'N', 'E'], 'amount': [10.0, 25.5, None, 7.0]})\nlimit = 3")
+        c = client.post(f"/sessions/{sid}/complete", headers=H, json={"code": "sales.amo", "cursor": 9}).json()
+        assert "amount" in [m["text"] for m in c["matches"]] and c["from"] == 6
+        h = client.post(f"/sessions/{sid}/inspect", headers=H, json={"code": "pd.DataFrame", "cursor": 5}).json()
+        assert h["found"] and "DataFrame" in h["text"]
+        v = {x["name"]: x for x in client.get(f"/sessions/{sid}/variables", headers=H).json()["variables"]}
+        assert v["sales"]["kind"] == "table" and v["sales"]["shape"] == [4, 2] and v["limit"]["kind"] == "number"
+        assert "pd" not in v   # modules aren't variables
+        f = client.get(f"/sessions/{sid}/frame", headers=H, params={"name": "sales", "sort": "amount", "desc": True, "limit": 2}).json()
+        assert f["ok"] and f["total"] == 4 and f["rows"][0] == ["S", 25.5]
+        amount = next(c for c in f["columns"] if c["name"] == "amount")
+        assert amount["missing"] == 1 and amount["max"] == 25.5 and amount["kind"] == "number"
+        s = client.get(f"/sessions/{sid}/frame", headers=H, params={"name": "sales", "search": "n"}).json()
+        assert s["total"] == 2
+        assert client.get(f"/sessions/{sid}/frame", headers=H, params={"name": "nope"}).json()["ok"] is False
+        assert client.get(f"/sessions/{sid}/frame", headers=H, params={"name": "x; import os"}).status_code == 400
+        # A data frame shows as an interactive table, with its HTML kept for .ipynb files.
+        out = run(client, sid, "sales")
+        data = out["outputs"][0]["data"]
+        assert data["application/vnd.dss.table+json"]["allRows"] == 4 and "text/html" in data
+        assert out["executionCount"] == 2   # the panels' questions are not cells
+    finally:
+        client.delete(f"/sessions/{sid}", headers=H)
