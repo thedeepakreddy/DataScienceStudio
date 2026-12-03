@@ -4,12 +4,13 @@
  */
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, Copy, Eye, MessageSquareText, ShieldCheck, Users } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight, Code2, Copy, Eye, MessageSquareText, ShieldCheck, Users, Workflow } from 'lucide-react';
 import { AGENTS } from '../swarm/agents';
 import { STAGES, STAGE_ORDER } from '../stages';
 import { CAPABILITIES as ENGINE_CAPABILITIES } from '../engine/contract.generated';
 import { demoResults } from './welcomeDemo';
 import AppIcon from './AppIcon';
+import AiIcon from './AiIcon';
 import { BoardPanel, ChatPanel, CleanPanel, CountUp, DashboardPanel, EnginePanel, Reveal, useInView } from './landingPanels';
 import { CursorGlyph } from './AgentCursor';
 import type { AgentRole } from '../swarm/agents';
@@ -50,7 +51,7 @@ const PLATFORM = [
   { where: 'Google Cloud Run · us-central1', name: 'The engine', what: 'Runs every analysis and model, scales to zero when idle, and is woken on demand. A scheduler runs saved pipelines every 15 minutes.', stack: 'Python 3.13 · FastAPI · Docker' },
   { where: 'Google Cloud Storage', name: 'Large files', what: 'Files of several GB go straight to storage and are kept as compressed Parquet: a 265 MB CSV is stored as 26 MB.', stack: 'Parquet · DuckDB' },
   { where: 'Google Cloud Run · us-central1', name: 'Notebook kernels', what: 'Real Jupyter kernels for Python and R, one per notebook. They read and save the same tables as the studio and the agents, and scale to zero when idle.', stack: 'ipykernel · IRkernel · FastAPI' },
-  { where: 'AI routing', name: 'ARC, then Gemini', what: 'Plans and narration go to ARC first, then Gemini, or to your own keys. AI writes words, plans and code; never the numbers.', stack: 'ARC · Gemini · your own keys' },
+  { where: 'AI', name: 'Claude', what: 'Claude’s frontier models power the agents: they plan the work, write the code and explain the results. ARC and Gemini, or your own keys, step in when needed. AI writes words, plans and code; never the numbers.', stack: 'Claude · ARC · Gemini · your own keys' },
 ];
 
 /**
@@ -371,6 +372,45 @@ function Marquee() {
   );
 }
 
+/** Claude's colours: the warm coral of Claude, and a lighter tone for text on black. */
+const CLAUDE = { coral: '#D97757', light: '#F0A27F' };
+
+const CLAUDE_POINTS = [
+  { Icon: Workflow, title: 'Plans the work', text: `Give it a goal in plain English. Claude turns it into a plan and hands each part to the right one of ${AGENT_COUNT} specialists.` },
+  { Icon: Code2, title: 'Writes the code', text: 'SQL, Python and R that run in real notebooks on your tables, so every step can be read, changed and run again.' },
+  { Icon: MessageSquareText, title: 'Explains the results', text: 'Claude reads what the engines found and tells you what it means, in plain words, for your report and dashboard.' },
+];
+
+/** Claude inside: the AI behind the agents. Claude writes words, plans and code; the numbers come from the engines. */
+function ClaudeInside() {
+  return (
+    <section id="lp-claude" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">
+      <div aria-hidden="true" className="absolute left-1/2 -translate-x-1/2 -top-24 w-[min(1100px,100%)] h-[520px] pointer-events-none -z-10"
+        style={{ background: 'radial-gradient(50% 50% at 50% 50%, rgba(217,119,87,0.20), rgba(217,119,87,0.06) 45%, transparent 72%)' }} />
+      <Reveal className="text-center">
+        <p className="font-eyebrow text-[18px] inline-flex items-center gap-2" style={{ color: CLAUDE.light }}><AiIcon className="w-[22px] h-[22px]" /> Powered by Claude</p>
+        <h2 className="mt-5 mx-auto max-w-[1000px] font-semibold leading-[1.02]" style={{ fontSize: 'clamp(40px, 5.6vw, 84px)', letterSpacing: '-0.026em' }}>
+          <span style={{ background: `linear-gradient(100deg, #FFD9C7, ${CLAUDE.light} 40%, ${CLAUDE.coral})`, WebkitBackgroundClip: 'text', backgroundClip: 'text', color: 'transparent' }}>Claude</span> inside.
+        </h2>
+        <p className="mt-7 mx-auto max-w-[820px] text-[18px] sm:text-[21px] leading-relaxed" style={{ color: '#d6d6d6' }}>
+          Claude&rsquo;s frontier models power the studio. They understand what you ask, think it through like a senior data scientist and drive every agent.
+          The numbers still come from real engines, so Claude never has to guess them.
+        </p>
+      </Reveal>
+      <div className="mt-14 grid grid-cols-1 md:grid-cols-3 gap-5">
+        {CLAUDE_POINTS.map(({ Icon, title, text }) => (
+          <Reveal key={title} className="relative rounded-[22px] p-8 lp-glass overflow-hidden" style={{ background: C.card, border: '1px solid rgba(217,119,87,0.22)' }}>
+            <span aria-hidden="true" className="absolute -top-16 -right-16 w-48 h-48 rounded-full pointer-events-none" style={{ background: 'radial-gradient(closest-side, rgba(217,119,87,0.22), transparent)' }} />
+            <span className="w-12 h-12 rounded-2xl flex items-center justify-center" style={{ background: 'rgba(217,119,87,0.14)', color: CLAUDE.light }}><Icon className="w-6 h-6" /></span>
+            <h3 className="mt-6 text-[26px] font-semibold" style={{ fontFamily: 'var(--font-display)' }}>{title}</h3>
+            <p className="mt-3 text-[17px] leading-relaxed" style={{ color: C.mute }}>{text}</p>
+          </Reveal>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 /** What the agents do (formerly the separate welcome). */
 const TEAM_POINTS = [
   { Icon: MessageSquareText, text: 'Give them a goal in plain words: “find why customers leave and build a dashboard”.' },
@@ -384,7 +424,7 @@ function Team({ demo }: { demo: ReturnType<typeof demoResults> }) {
   return (
     <section id="lp-team" data-cursor-scene="team" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 grid grid-cols-1 lg:grid-cols-[1fr_1.15fr] gap-12 items-start scroll-mt-24">
       <div data-reveal>
-        <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>Your AI team</p>
+        <p className="font-eyebrow text-[18px]" style={{ color: C.mute }}>Your AI team, powered by <span style={{ color: CLAUDE.light }}>Claude</span></p>
         <h2 data-skew className="mt-5 font-semibold leading-[1.04]" style={{ fontSize: 'clamp(38px, 4.8vw, 68px)', letterSpacing: '-0.024em' }}>{AGENT_COUNT} specialists that work right on your page.</h2>
         <ul className="mt-9 space-y-5">
           {TEAM_POINTS.map(({ Icon, text }) => (
@@ -601,10 +641,10 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
       <section data-hero data-cursor-scene="hero" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 pt-20 sm:pt-28 pb-[14vh] text-center min-h-[86vh]">
         {/* A soft dark veil behind the headline, so it reads over the brightest part of the field. */}
         <div aria-hidden="true" className="absolute inset-x-0 top-[6%] h-[82%] pointer-events-none -z-10" style={{ background: 'radial-gradient(60% 55% at 50% 48%, rgba(10,10,10,0.62), rgba(10,10,10,0.25) 55%, transparent 78%)' }} />
-        <button type="button" onClick={start} data-hero-fade style={{ animationDelay: '80ms' }} className="lp-rise inline-flex items-center gap-2 sm:gap-3 h-11 pl-2 pr-2 rounded-full text-[13.5px] sm:text-[15px] lp-badge max-w-full">
-          <span className="px-2.5 py-0.5 rounded-full text-[13px]" style={{ background: 'rgba(255,120,40,0.12)', color: '#ff7a2f' }}>New</span>
-          <span className="whitespace-nowrap">Tableau and Power BI import</span>
-          <span className="hidden md:inline" style={{ color: C.mute }}>· open a workbook as a dashboard</span>
+        <button type="button" onClick={() => goTo('lp-claude')} data-hero-fade style={{ animationDelay: '80ms' }} className="lp-rise inline-flex items-center gap-2 sm:gap-3 h-11 pl-2 pr-2 rounded-full text-[13.5px] sm:text-[15px] lp-badge max-w-full">
+          <span className="px-2.5 py-0.5 rounded-full text-[13px]" style={{ background: 'rgba(217,119,87,0.16)', color: CLAUDE.coral }}>New</span>
+          <span className="whitespace-nowrap">Powered by <span style={{ color: CLAUDE.light }}>Claude</span></span>
+          <span className="hidden md:inline" style={{ color: C.mute }}>· frontier AI inside every agent</span>
           <span className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: C.pill }}><ArrowUpRight className="w-3.5 h-3.5" /></span>
         </button>
         <h1 className="mt-10 mx-auto max-w-[1150px] font-semibold leading-[1.0]" style={{ fontSize: 'clamp(36px, 6.6vw, 100px)', letterSpacing: '-0.028em' }}>
@@ -613,7 +653,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
         </h1>
         <p data-hero-fade className="lp-rise mt-8 mx-auto max-w-[860px] text-[17px] sm:text-[21px] leading-relaxed" style={{ color: '#d6d6d6', animationDelay: '480ms' }}>
           Your whole data science workflow in one place: query with SQL, clean, test, train models, build dashboards and write the report, in order.
-          Do each step yourself, or let {AGENT_COUNT} AI agents do it for you. Every number comes from a real engine.
+          Do each step yourself, or let {AGENT_COUNT} AI agents powered by <span style={{ color: CLAUDE.light }}>Claude</span> do it for you. Every number comes from a real engine.
         </p>
         <div data-hero-fade className="lp-rise mt-10 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: '600ms' }}>
           <button type="button" onClick={start} data-cur="try" className="h-[60px] px-8 rounded-full bg-white text-black text-[17px] inline-flex items-center gap-2 hover:bg-white/90 transition-colors">{cta} <ChevronRight className="w-4 h-4" /></button>
@@ -637,6 +677,8 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
           </Card>
         </div>
       </section>
+
+      <ClaudeInside />
 
       {/* The whole job, one studio: the tools people switch between, step by step. */}
       <section id="lp-workflow" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-36 scroll-mt-24">

@@ -10,9 +10,11 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import {
   Activity, AlertTriangle, Ban, Bell, Bug, ChevronRight, CircleDollarSign, Copy, Gauge, Github, Globe2, HeartPulse, LayoutDashboard, LogOut,
-  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Sparkles, Users, X,
+  Mail, MapPin, Megaphone, MonitorSmartphone, Search, Server, Settings, ShieldAlert, Users, X,
 } from 'lucide-react';
 import { AiLimitRow } from './AiView';
+import AppIcon from '../components/AppIcon';
+import AiIcon from '../components/AiIcon';
 import Globe, { type GlobePoint } from './Globe';
 import { avatarUrl, getAvatar } from '../utils/avatar';
 import Pulse from './Pulse';
@@ -22,7 +24,7 @@ import type { Flag as FlagT, Issue, LogRow, Overview, Service, UserDetail, UserR
 export type Section = 'overview' | 'users' | 'errors' | 'abuse' | 'ai' | 'sales' | 'usage' | 'health' | 'settings';
 export const NAV: [Section, string, React.ComponentType<{ className?: string }>][] = [
   ['overview', 'Overview', LayoutDashboard], ['users', 'Users', Users], ['errors', 'Errors & logs', Bug], ['abuse', 'Abuse & security', ShieldAlert],
-  ['ai', 'AI', Sparkles], ['sales', 'Sales', CircleDollarSign], ['usage', 'Usage', Gauge], ['health', 'Health', HeartPulse], ['settings', 'Settings', Settings],
+  ['ai', 'AI', AiIcon], ['sales', 'Sales', CircleDollarSign], ['usage', 'Usage', Gauge], ['health', 'Health', HeartPulse], ['settings', 'Settings', Settings],
 ];
 
 const ago = (t: number) => { const s = (Date.now() - t) / 1000; return s < 60 ? 'now' : s < 3600 ? `${Math.round(s / 60)} min ago` : s < 86400 ? `${Math.round(s / 3600)} h ago` : new Date(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' }); };
@@ -48,7 +50,7 @@ export function Shell({ section, onSection, alerts, owner, children, tone = 'cal
       {/* Floating glass sidebar (desktop) */}
       <Glass as="aside" radius={30} strength="regular" className="hidden lg:flex fixed left-4 top-4 bottom-4 w-[248px] flex-col p-3 z-20">
         <div className="flex items-center gap-3 px-3 pt-2 pb-5">
-          <span className="w-9 h-9 rounded-[11px] flex items-center justify-center font-bold text-[15px]" style={{ background: 'linear-gradient(135deg,#0A84FF,#5E5CE6)', color: '#fff' }}>D</span>
+          <AppIcon size={36} tone="onDark" />
           <div className="leading-tight"><p className="text-[15px] font-semibold">Data Science Studio</p><p className="text-[12px]" style={{ color: C.text2 }}>Owner</p></div>
         </div>
         <nav className="flex flex-col gap-0.5" aria-label="Sections">
