@@ -22,7 +22,7 @@ import { arcConfigFromEnv, arcGenerateContent, arcSetup, arcUserUrl, describeArc
 import { CLAUDE_MODELS, claudeGenerateContent, describeClaudeFailure, type CallHints } from './claudeClient';
 import { createAiBudget, describeBudgetStop, readAiSettings, type AiSettings, type BudgetStop } from './aiBudget';
 import { authConfigFromEnv, createGoogle, createOidc, describeSession, newAnonSession, sameOriginGuard, sessionMiddleware, writeSession } from './auth';
-import { rateLimitMiddleware, securityHeaders } from './security';
+import { rateLimitMiddleware, securityHeaders, trustProxy } from './security';
 import { createEmailSignIn } from './emailSignIn';
 import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
@@ -36,8 +36,9 @@ import {
 } from './usage';
 
 const app = express();
-// Render (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's address.
-app.set('trust proxy', 1);
+// Cloud Run (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's
+// address. A load balancer in front adds one more, believed only at TRUSTED_PROXY_IPS (security.ts).
+app.set('trust proxy', trustProxy());
 // The bare domain (and any other listed address) goes to https://www.… in one permanent redirect.
 app.use((req, res, next) => {
   const to = canonicalRedirect(req.headers.host, req.originalUrl, req.method);

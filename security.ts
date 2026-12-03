@@ -114,3 +114,16 @@ export function securityHeaders(opts: { hsts: boolean }) {
     next();
   };
 }
+
+/**
+ * Which proxies to believe about the visitor's address (Express's `trust proxy`). Cloud Run's
+ * front end is always one hop and is always believed. A Google Cloud load balancer in front of
+ * it (scripts/setup_lb_cloudrun.sh) adds its own address to X-Forwarded-For; that address is
+ * believed only when it is listed in TRUSTED_PROXY_IPS (comma-separated). Without the list, a
+ * visitor behind the load balancer would look like the load balancer, and everyone would share
+ * one rate limit. A forged X-Forwarded-For can't use this: only the listed addresses are skipped.
+ */
+export function trustProxy(env: NodeJS.ProcessEnv = process.env): (addr: string, hop: number) => boolean {
+  const listed = new Set((env.TRUSTED_PROXY_IPS || '').split(/[,\s]+/).map(s => s.trim()).filter(Boolean));
+  return (addr, hop) => hop === 0 || listed.has(addr);
+}
