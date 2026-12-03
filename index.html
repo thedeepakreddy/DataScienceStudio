@@ -3,8 +3,75 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <title>Data Science Studio</title>
-    <meta name="description" content="The whole data science workflow in one place: SQL, statistics, machine learning, dashboards and reports. Do each step yourself or let AI agents automate it; every number comes from a real engine." />
+    <title>Data Science Studio – SQL, ML and dashboards with AI agents</title>
+    <meta name="description" content="SQL, statistics, machine learning, dashboards and reports in one studio. Do each step yourself, or hand the whole job to AI agents powered by Claude." />
+    <link rel="canonical" href="https://www.datasciencestudio.run.place/" />
+    <!-- Sharing previews (Open Graph and X/Twitter). The image is public/og-image.png. -->
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Data Science Studio" />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:url" content="https://www.datasciencestudio.run.place/" />
+    <meta property="og:title" content="Data Science Studio – SQL, ML and dashboards with AI agents" />
+    <meta property="og:description" content="SQL, statistics, machine learning, dashboards and reports in one studio. Do each step yourself, or hand the whole job to AI agents powered by Claude." />
+    <meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png" />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Data Science Studio: SQL, statistics, machine learning, dashboards and reports in one studio" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Data Science Studio – SQL, ML and dashboards with AI agents" />
+    <meta name="twitter:description" content="SQL, statistics, machine learning, dashboards and reports in one studio. Do each step yourself, or hand the whole job to AI agents powered by Claude." />
+    <meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png" />
+    <meta name="twitter:image:alt" content="Data Science Studio: SQL, statistics, machine learning, dashboards and reports in one studio" />
+    <!-- Structured data: only facts stated on the site (the owner is named in the license and
+         privacy policy; the Free plan's price is on the front page). -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@graph": [
+        {
+          "@type": "Organization",
+          "@id": "https://www.datasciencestudio.run.place/#organization",
+          "name": "Data Science Studio",
+          "url": "https://www.datasciencestudio.run.place/",
+          "logo": { "@type": "ImageObject", "url": "https://www.datasciencestudio.run.place/logo.png", "width": 256, "height": 256 },
+          "founder": { "@type": "Person", "name": "Gorisi Deepak Reddy" }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://www.datasciencestudio.run.place/#website",
+          "name": "Data Science Studio",
+          "url": "https://www.datasciencestudio.run.place/",
+          "inLanguage": "en",
+          "publisher": { "@id": "https://www.datasciencestudio.run.place/#organization" }
+        },
+        {
+          "@type": "WebApplication",
+          "@id": "https://www.datasciencestudio.run.place/#app",
+          "name": "Data Science Studio",
+          "url": "https://www.datasciencestudio.run.place/",
+          "description": "SQL, statistics, machine learning, dashboards and reports in one studio. Do each step yourself, or hand the whole job to AI agents powered by Claude.",
+          "applicationCategory": "BusinessApplication",
+          "applicationSubCategory": "Data science",
+          "operatingSystem": "Any",
+          "browserRequirements": "Requires JavaScript and a modern web browser",
+          "image": "https://www.datasciencestudio.run.place/og-image.png",
+          "featureList": [
+            "SQL queries and SQL notebooks",
+            "Jupyter notebooks in Python and R",
+            "Data cleaning",
+            "Statistics",
+            "Machine learning and AutoML",
+            "Dashboards",
+            "Reports",
+            "AI agents powered by Claude"
+          ],
+          "offers": { "@type": "Offer", "name": "Free", "price": "0", "priceCurrency": "USD" },
+          "publisher": { "@id": "https://www.datasciencestudio.run.place/#organization" }
+        }
+      ]
+    }
+    </script>
     <meta name="theme-color" content="#f5f5f7" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -17,7 +84,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <style>
+      /* The prerendered front page (added by scripts/seo_build.ts) is for clients without
+         JavaScript, such as crawlers that don't run scripts. With JavaScript, the app draws it. */
+      .js #root > [data-prerender] { display: none; }
+    </style>
     <script>
+      document.documentElement.classList.add('js');
       // Apply the saved (or system) appearance before first paint to avoid a flash.
       (function () {
         try {
