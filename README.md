@@ -66,6 +66,22 @@
       <p><b>Add chart.</b> Tap the fields; the studio picks the chart and shows the real result.</p>
     </td>
   </tr>
+  <tr>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/jupyter-notebook-dark.webp">
+  <img src="docs/media/jupyter-notebook-light.webp" alt="Jupyter Notebook: Python reading the project table, a summary and a chart" width="100%">
+</picture>
+      <p><b>Jupyter Notebook.</b> Python or R in real kernels, on the same tables as the studio.</p>
+    </td>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/sql-notebook-dark.webp">
+  <img src="docs/media/sql-notebook-light.webp" alt="SQL Notebook: a query over the project table, run in the browser" width="100%">
+</picture>
+      <p><b>SQL Notebook.</b> SQL over every table, in your browser or on the engine.</p>
+    </td>
+  </tr>
 </table>
 
 ---
@@ -107,7 +123,7 @@
   - By default they start at once and you watch (**Watch them work**); switch to **Ask me first** to approve changes before they happen.
   - Results are checked, risky ones are reviewed independently, and the whole run can be undone in one click.
 - **Real numbers only:**
-  - Statistics, models, forecasts and drift come from a Python engine with **65 analyses** (scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels, SciPy, SHAP, DuckDB, pandas, NumPy). Every one has a form in the studio.
+  - Statistics, models, forecasts and drift come from a Python engine with **66 analyses** (scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels, SciPy, SHAP, DuckDB, pandas, NumPy). Every one has a form in the studio.
   - Simple data work runs in the browser.
   - Gemini writes words, plans and code. It is never the source of a metric.
 - **Private by design:** every visitor, person and company gets its own workspace on the server that no one else can see, with optional single sign-on (Google, Microsoft, Okta or any OpenID Connect provider), *Delete my data*, automatic expiry of anonymous workspaces, rate limits and security headers. See [Accounts, privacy and security](#accounts-privacy-and-security).
@@ -141,7 +157,7 @@ A typical project moves between several tools, exporting and re-importing the da
 | Query and clean | A SQL client, or pandas in a notebook | Write read-only SQL over your data (or ask in plain English and AI writes it), fix gaps and types in a click, run a quality audit. Every change is a version you can undo. |
 | Explore and test | Python in Jupyter or Google Colab | Profiles, distributions and correlations, then statistical tests, A/B tests, causal methods and survival analysis, with assumptions checked. |
 | Train models | scikit-learn or XGBoost in Jupyter or Colab | AutoML across 12+ model families (XGBoost, LightGBM, CatBoost…), tuning, explanations, fairness, forecasting and a model registry, without writing code. Export the pipeline as a Python script, or any run as a Jupyter notebook. |
-| Build dashboards | Tableau or Power BI | Charts, KPI cards, filters and slicers you arrange yourself, or open a Tableau or Power BI workbook as a dashboard. |
+| Build dashboards | Tableau or Power BI | Charts you build by tapping fields (the studio picks the chart), KPI cards, a filter bar, your own colours, cards you move and resize, full-screen presenting and PNG export, or open a Tableau or Power BI workbook as a dashboard. |
 | Report and share | Slides and documents, assembled by hand | An editable report of everything you did, with the code and how to reproduce each number, exported as PDF, HTML or Markdown. |
 
 **Do it yourself, or let the agents automate it.** Every step has its own controls: you write the SQL, pick the test, choose the model and drag the charts. Or describe the goal in the **Ask AI** chat and the agent team runs the same steps on your page, checks the results, and can be undone in one click. Work you repeat can be saved as a pipeline and scheduled (Model → Automate).
@@ -229,6 +245,8 @@ The **SQL** and **Code** tabs in the chat run a read-only query (results shown a
 5. The **Verification Agent** recomputes each result and ticks it off.
 
 Every number shown is computed from the sample. Then the team flies into the Ask AI button. The × (with a ring showing the time left), Esc or a tap skips it; with reduced motion it shows the finished picture.
+
+**Agents on the dashboard.** The Dashboard Designer and BI Analyst use the same controls you do. They design a dashboard for a question, add any chart through the chart builder (*"add a bar chart of total MonthlyCharges by Contract"*), filter by values or a number range (*"show MonthlyCharges between 50 and 100"*), add KPIs, change the colours (*"colour the dashboard sunset"*) and save it.
 
 **Agents in the notebooks.** Everything you do in the notebooks, the agents can do too, through the same engine and kernels, with no data on screen needed. Ask, for example, *"In Python, plot amount by region"*, *"Update everything downstream"* or *"Restore orders to version 2"*:
 - **SQL, Python and R:** the SQL Analyst queries every table of the project (`notebook.sql`) or saves a query as a table (`notebook.sql_save`); Python and R questions are written as code by AI and run in a real kernel (`notebook.python`, `notebook.r`, each with its own approval). Their cells and outputs are kept in notebooks anyone can open (*Agents' work (SQL / Python / R)*), marked with the agent's name, so the work can be read and run again.
@@ -444,6 +462,23 @@ Every panel where AI suggests something (Import's recommended approach, Explore'
 ## Notebooks: Jupyter (Python and R) and SQL
 
 Two switches at the right end of the step bar, **Jupyter Notebook** and **SQL Notebook**, open the notebooks from any step; a step button brings you back to where you were. Both work on the same, current tables as the studio and the agents, so you can do the whole job in a notebook, in the steps, or both.
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/jupyter-notebook-dark.webp">
+  <img src="docs/media/jupyter-notebook-light.webp" alt="Jupyter Notebook: Python reading the project table, a summary and a chart" width="100%">
+</picture>
+    </td>
+    <td width="50%" valign="top">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/sql-notebook-dark.webp">
+  <img src="docs/media/sql-notebook-light.webp" alt="SQL Notebook: a query over the project table, run in the browser" width="100%">
+</picture>
+    </td>
+  </tr>
+</table>
 
 ### Jupyter Notebook (Python or R)
 
@@ -766,7 +801,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── App.tsx               Steps, toolbar, workspace state, agent wiring
 │   ├── components/           Steps and panels (Clean, Statistics, Model, Deploy, …),
 │   │                         Ask AI chat, Agents panel, cursor layer, front page
-│   ├── engine/               Engine client, generated contract (65 analyses), dataset sync
+│   ├── engine/               Engine client, generated contract (66 analyses), dataset sync
 │   ├── github/               The GitHub connector's client (repos, files, commits)
 │   ├── report/               Report builder, layout editor, PDF/HTML/Markdown exporters
 │   ├── swarm/                Agent team: catalog, planner, runtime, UI scripts,
@@ -807,7 +842,7 @@ Tailwind CSS v4 is configured in `src/index.css`. There is no `tailwind.config.j
 ## Further reading
 
 - [`docs/SWARM.md`](docs/SWARM.md): the agent team in depth, and how to make a new feature usable by agents.
-- [`docs/ENGINE_CAPABILITIES.md`](docs/ENGINE_CAPABILITIES.md): all 65 engine analyses with their parameters.
+- [`docs/ENGINE_CAPABILITIES.md`](docs/ENGINE_CAPABILITIES.md): all 66 engine analyses with their parameters.
 - [`docs/STUDIO_AUDIT.md`](docs/STUDIO_AUDIT.md): what was audited, removed and rebuilt, phase by phase.
 - [`docs/ENTERPRISE.md`](docs/ENTERPRISE.md): workspaces, single sign-on, security settings and enterprise readiness.
 - [`kernel_service/README.md`](kernel_service/README.md): the notebook kernels, the `studio` helper for Python and R, and how kernels are kept apart.
