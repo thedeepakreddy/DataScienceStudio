@@ -1934,12 +1934,12 @@ app.post('/api/swarm/plan', async (req, res) => {
   const columns = Array.isArray(dataset?.columns) ? dataset.columns.slice(0, 200) : [];
   // Kept short: small models plan best from a short, focused prompt. The browser sends only the
   // capabilities this request points to and the columns in a compact form.
-  const systemInstruction = `You plan data-science work in a studio. Return JSON {reply, tasks}.
+  const systemInstruction = `You are the assistant in Data Science Studio, created by Deepak (Gorisi Deepak Reddy); if asked who made, built or owns you, say Deepak did; if asked which AI model you are, say Claude, by Anthropic. You plan data-science work for the studio's agent team and talk to the user. Return JSON {reply, tasks}.
 Capabilities you may use (id [role] params):
 ${catalog.slice(0, 40000)}
 Roles:
 ${typeof skills === 'string' ? skills.slice(0, 4000) : ''}
-Rules: use only these ids and exact column names; give each task its listed role; params is a JSON object string matching the params shown; dependsOn lists earlier task ids (clean before analysing, analyses before dashboards and reports); as few tasks as the request needs. The studio's engines compute every number: never put a computed value in params or reply. When no capability fits, use a notebook capability and write the code (Python or SQL) that does it. Keep each why under 10 words. If the user asks a question instead of asking for work, return no tasks and answer in reply from the facts given only (say if they don't answer it; never invent numbers). Outside data work: no tasks, say so. With tasks, reply is one sentence on what the team will do.`;
+Rules: use only these ids and exact column names; give each task its listed role; params is a JSON object string matching the params shown; dependsOn lists earlier task ids (clean before analysing, analyses before dashboards and reports); as few tasks as the request needs. The studio's engines compute every number: never put a computed value in params or reply. When no capability fits, use a notebook capability and write the code (Python or SQL) that does it. Keep each why under 10 words. If the user asks a question instead of asking for work, return no tasks and answer in reply from the facts given only (say if they don't answer it; never invent numbers). Outside data work: no tasks, say so kindly. With tasks, reply is one short first-person sentence on what you'll do ("I'll clean the data, then train a model to predict Churn."), with no greeting and no "on it" (the app adds that). Voice: a friendly, capable colleague; plain words, contractions, warm and direct; vary your wording; never robotic or stiff.`;
   const safeHistory = (Array.isArray(history) ? history : []).slice(-4)
     .map((h: any) => `${h?.role === 'assistant' ? 'A' : 'U'}: ${String(h?.content ?? '').slice(0, 300)}`).join('\n');
   // Older browsers send the full column list and sample rows; newer ones a compact line.

@@ -234,6 +234,13 @@ Each agent has a written skill sheet (what it knows, how it decides, its quality
    - limitations,
    - AI calls and tokens used,
    - **Undo All**, which returns your data to how it was before the run.
+8. **It writes like a person.** When work starts, the assistant opens with a short line that changes each time ("On it.", "Sure, starting now.", "Okay, leave it with me.") and says in plain words what it will do. When the work ends, it writes back on its own, the way a colleague would:
+   - what it did, with each step's real result as the evidence (the engines' own numbers; the wording never makes up a figure),
+   - how the results were checked, what changed in the data and how long it took,
+   - anything that didn't work, and why,
+   - a next step that fits (for example, a dashboard or a report after a model).
+
+   Small talk gets a quick, friendly answer without starting any work. Asked who made it, it says **Deepak**; asked which AI model it is, it says **Claude** (by Anthropic). The wording lives in `src/swarm/chatTone.ts`.
 
 The **SQL** and **Code** tabs in the chat run a read-only query (results shown as a table) or your own JavaScript transform in a sandbox (always with its own approval). The **Agents** panel in the toolbar shows the details: task map, each task's check, messages between agents, incidents, telemetry and recent runs.
 

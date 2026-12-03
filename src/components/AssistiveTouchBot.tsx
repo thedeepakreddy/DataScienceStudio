@@ -10,6 +10,7 @@ import { Send, X } from 'lucide-react';
 import type { OrbState } from 'thinking-orbs';
 import Orb from './Orb';
 import ChatRunCard from './ChatRunCard';
+import { smallTalk, startLine, wrapUp } from '../swarm/chatTone';
 import type { useSwarm } from '../swarm/useSwarm';
 import type { SwarmRun } from '../swarm/runtime';
 import { ApprovalSwitch } from './swarmBits';
@@ -67,7 +68,7 @@ export default function AssistiveTouchBot({ swarm, onUndoAll, onOpenDetails }: A
     {
       id: 'welcome-msg',
       role: 'assistant',
-      content: `Hi, I lead a team of specialist agents. Tell me what you need and they'll do it on this page, step by step, so you can watch.
+      content: `Hi! I lead a team of specialist agents. Tell me what you need and we'll do it right here on this page, step by step, so you can watch.
 
 Ask in plain English, or switch to **SQL** or **Code** below. For example:
 - Clean the data and train a model
@@ -248,8 +249,16 @@ Ask in plain English, or switch to **SQL** or **Code** below. For example:
       setActivity({ phase: 'writing' });
       setReveal({ id: msg.id, shown: 0 });
     }
-    setMessages(prev => [...prev, msg]);
+    setMessages(prev => (prev.some(m => m.id === msg.id) ? prev : [...prev, msg]));
   };
+
+  // When work this chat started ends, say what was done, with the evidence (once per run).
+  const ended = (r: SwarmRun | null) => !!r && ['completed', 'partial', 'failed', 'cancelled'].includes(r.status);
+  // (The runtime updates the run in place, so this looks at the run as it is now, not at a change.)
+  if (run?.report && ended(run) && run.tasks.some(t => t.attempts > 0 || t.startedAt)
+    && messages.some(m => m.runId === run.id) && !messages.some(m => m.id === `wrap-${run.id}`)) {
+    say(wrapUp(run), { id: `wrap-${run.id}` });
+  }
 
   const handleSendMessage = async (customText?: string) => {
     const raw = (customText ?? inputText).trim();
@@ -259,8 +268,12 @@ Ask in plain English, or switch to **SQL** or **Code** below. For example:
 
     setMessages(prev => [...prev, { id: crypto.randomUUID(), role: 'user', content: mode === 'english' ? raw : `[${mode === 'sql' ? 'SQL' : 'Code'}]\n${raw}`, timestamp: now() }]);
 
+    // Small talk (hello, thanks, who made you) is answered at once, without planning.
+    const chat = mode === 'english' ? smallTalk(raw) : null;
+    if (chat) { say(chat); return; }
+
     if (working) {
-      say('The team is still working on your last request. Pause or stop it first, or wait for it to finish.');
+      say('I’m still busy with your last request. Give me a moment to finish, or pause or stop it if you want me to switch to this.');
       return;
     }
 
@@ -278,16 +291,16 @@ Ask in plain English, or switch to **SQL** or **Code** below. For example:
         // The plan is attached to the reply; approve it there.
         const r = swarm.latestRun();
         const autoRun = r && r.tasks.every(t => t.approved);
-        say(outcome.reply || 'Here’s the plan.', { runId: r?.id, run: r ?? undefined });
+        say(startLine(outcome.reply, !autoRun), { runId: r?.id, run: r ?? undefined });
         // Plans that change nothing without your say-so start at once.
         if (autoRun) swarm.approveAndRun();
       } else if (outcome.tasks.length) {
-        say(outcome.reply ? `${outcome.reply} But the plan can’t run:` : 'I couldn’t make a plan that would work:', { problems: outcome.problems.map(p => p.message) });
+        say(outcome.reply ? `${outcome.reply} Hmm, but the plan won’t run as it is:` : 'I tried, but I couldn’t put together a plan that would work:', { problems: outcome.problems.map(p => p.message) });
       } else {
-        say(outcome.reply || 'I’m not sure what to do with that. Try describing the result you want.');
+        say(outcome.reply || 'I’m not quite sure what you’d like me to do there. Could you tell me the result you’re after?');
       }
     } catch (err: any) {
-      say(`That didn’t work: ${err?.message || 'the connection failed'}. Check that the server is running and try again.`);
+      say(`Sorry, something went wrong on my side: ${err?.message || 'the connection failed'}. Mind trying again in a moment?`);
     } finally {
       setIsGenerating(false);
       setActivity(prev => (prev?.phase === 'thinking' ? null : prev));
