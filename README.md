@@ -7,6 +7,31 @@
 
 <p align="center">
   <a href="https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml"><img src="https://github.com/thedeepakreddy/DataScienceStudio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-proprietary-black" alt="License: proprietary"></a>
+  <a href="https://github.com/thedeepakreddy/DataScienceStudio/commits/main"><img src="https://img.shields.io/github/last-commit/thedeepakreddy/DataScienceStudio/main" alt="Last commit"></a>
+  <a href="https://github.com/thedeepakreddy/DataScienceStudio/graphs/commit-activity"><img src="https://img.shields.io/github/commit-activity/m/thedeepakreddy/DataScienceStudio" alt="Commit activity"></a>
+  <a href="https://github.com/thedeepakreddy/DataScienceStudio/pulls?q=is%3Apr+is%3Aclosed"><img src="https://img.shields.io/github/issues-pr-closed/thedeepakreddy/DataScienceStudio" alt="Closed pull requests"></a>
+  <a href="https://github.com/thedeepakreddy/DataScienceStudio/issues"><img src="https://img.shields.io/github/issues/thedeepakreddy/DataScienceStudio" alt="Open issues"></a>
+  <a href="https://github.com/thedeepakreddy/DataScienceStudio"><img src="https://img.shields.io/github/languages/top/thedeepakreddy/DataScienceStudio" alt="Top language"></a>
+  <a href="https://github.com/thedeepakreddy/DataScienceStudio"><img src="https://img.shields.io/github/repo-size/thedeepakreddy/DataScienceStudio" alt="Repository size"></a>
+</p>
+<p align="center">
+  <a href="https://react.dev"><img src="https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white" alt="React 19"></a>
+  <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-5.8-3178C6?logo=typescript&logoColor=white" alt="TypeScript 5.8"></a>
+  <a href="https://vite.dev"><img src="https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white" alt="Vite 6"></a>
+  <a href="https://tailwindcss.com"><img src="https://img.shields.io/badge/Tailwind_CSS-4-06B6D4?logo=tailwindcss&logoColor=white" alt="Tailwind CSS 4"></a>
+  <a href="https://nodejs.org"><img src="https://img.shields.io/badge/Node.js-22-5FA04E?logo=nodedotjs&logoColor=white" alt="Node.js 22"></a>
+  <a href="https://expressjs.com"><img src="https://img.shields.io/badge/Express-4-000000?logo=express&logoColor=white" alt="Express 4"></a>
+  <a href="https://vitest.dev"><img src="https://img.shields.io/badge/tested_with-Vitest-6E9F18?logo=vitest&logoColor=white" alt="Tested with Vitest"></a>
+</p>
+<p align="center">
+  <a href="https://www.python.org"><img src="https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white" alt="Python 3.13"></a>
+  <a href="https://fastapi.tiangolo.com"><img src="https://img.shields.io/badge/engine-FastAPI-009688?logo=fastapi&logoColor=white" alt="Engine: FastAPI"></a>
+  <a href="https://duckdb.org"><img src="https://img.shields.io/badge/SQL-DuckDB-FFF000?logo=duckdb&logoColor=black" alt="SQL: DuckDB"></a>
+  <a href="https://jupyter.org"><img src="https://img.shields.io/badge/notebooks-Jupyter_(Python_%26_R)-F37626?logo=jupyter&logoColor=white" alt="Notebooks: Jupyter (Python and R)"></a>
+  <a href="https://www.anthropic.com/claude"><img src="https://img.shields.io/badge/AI-Claude-D97757?logo=claude&logoColor=white" alt="AI: Claude"></a>
+  <a href="#deploy"><img src="https://img.shields.io/badge/deploy-Google_Cloud_Run-4285F4?logo=googlecloud&logoColor=white" alt="Deploy: Google Cloud Run"></a>
+  <a href="https://github.com/thedeepakreddy/DataScienceEngine"><img src="https://img.shields.io/badge/engine_repo-DataScienceEngine-181717?logo=github" alt="Engine repository"></a>
 </p>
 
 > **The whole data science workflow in one place.** Query with SQL, clean, explore, test, train models, build dashboards and write the report, in order, on the same data, instead of moving between a SQL client, a Python notebook and a BI tool. Do every step yourself, or let a team of AI agents do it on your page. Every number comes from a real engine, never from an AI's imagination.
