@@ -28,7 +28,7 @@ import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
 import { acctOf, createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
 import { maskIp, openGeo, type GeoLookup } from './geo';
-import { appRoute, buildRobots, buildSitemap, sitemapFromPages } from './src/seo/site';
+import { appRoute, buildRobots, buildSitemap, canonicalRedirect, sitemapFromPages } from './src/seo/site';
 import { sourcePages } from './src/seo/files';
 import {
   METER_FIELD, TIER_NAMES, baseTier, ownKeysAllowed, chargeOf, createUsageLedger, describeStop, effectiveLimits, hashId, meterView, readUsagePolicy, scaleLimits,
@@ -38,6 +38,13 @@ import {
 const app = express();
 // Render (and most hosts) put the app behind one proxy; trust it so req.ip is the visitor's address.
 app.set('trust proxy', 1);
+// The bare domain (and any other listed address) goes to https://www.… in one permanent redirect.
+app.use((req, res, next) => {
+  const to = canonicalRedirect(req.headers.host, req.originalUrl, req.method);
+  if (!to) return next();
+  res.set('Cache-Control', 'public, max-age=3600');
+  res.redirect(to.status, to.location);
+});
 const PORT = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
 
 // --- SECURITY, SESSIONS AND WORKSPACES ---

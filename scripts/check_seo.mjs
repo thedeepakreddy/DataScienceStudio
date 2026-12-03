@@ -68,14 +68,28 @@ const missing = await get(`${base}/this-page-does-not-exist-${Date.now()}`);
 check(missing.status === 404, 'unknown address is 404', `got ${missing.status}`);
 
 if (base === CANONICAL) {
-  console.log('\nother hosts (should redirect to the canonical one)');
-  for (const other of [CANONICAL.replace('https://', 'http://'), CANONICAL.replace('://www.', '://')]) {
+  // Every other address must reach the canonical page in one permanent redirect (301 or 308).
+  console.log('\nother addresses (one permanent redirect to the canonical one)');
+  const others = [CANONICAL.replace('https://', 'http://'), CANONICAL.replace('://www.', '://'), CANONICAL.replace('https://www.', 'http://')];
+  for (const other of others) {
     try {
-      const r = await get(`${other}/`);
-      const to = r.headers.get('location') || '';
-      check(r.status >= 300 && r.status < 400 && to.startsWith(CANONICAL), `${other}/ redirects to ${CANONICAL}`, `got ${r.status}${to ? ` → ${to}` : ''}`);
+      const hops = [];
+      let url = `${other}/`;
+      for (let i = 0; i < 5; i++) {
+        const r = await get(url);
+        const to = r.headers.get('location');
+        hops.push(`${r.status}${to ? ` → ${to}` : ''}`);
+        if (!(r.status >= 300 && r.status < 400) || !to) break;
+        url = new URL(to, url).href;
+      }
+      const first = Number(hops[0].slice(0, 3));
+      const problems = [];
+      if (![301, 308].includes(first)) problems.push(`first answer is ${first}, not 301/308`);
+      if (url !== `${CANONICAL}/`) problems.push(`ends at ${url}`);
+      if (hops.length > 2) problems.push(`${hops.length - 1} redirects`);
+      check(!problems.length, `${other}/ → ${CANONICAL}/`, `${problems.join(', ')} (${hops.join(', ')})`);
     } catch (e) {
-      console.log(`  - ${other}/ doesn't answer (${e.cause?.code || e.message}); fine if nobody links to it`);
+      bad(`${other}/ doesn't answer (${e.cause?.code || e.message})`);
     }
   }
 }
