@@ -22,6 +22,26 @@ export const SITE_NAME = 'Data Science Studio';
  */
 export const CRAWL_DISALLOW = ['/api/'];
 
+/**
+ * Other addresses of the same site that must send visitors to the canonical one. Cloud Run's
+ * domain mapping serves the bare domain as-is and can't redirect between hosts, so the app does.
+ * (Its *.run.app address is left alone: deploy checks and sign-in callbacks may use it, and the
+ * canonical link already points search engines to www.)
+ */
+export const REDIRECT_HOSTS = ['datasciencestudio.run.place'];
+
+/**
+ * Where a request to another address of the site goes: one permanent redirect straight to the
+ * same path and query on the canonical address. 301 for GET and HEAD; 308 otherwise, so a form
+ * or API call keeps its method and body.
+ */
+export function canonicalRedirect(host: string | undefined, url: string, method: string): { status: 301 | 308; location: string } | null {
+  const name = (host || '').toLowerCase().replace(/:\d+$/, '').replace(/\.$/, '');
+  if (!REDIRECT_HOSTS.includes(name)) return null;
+  const path = url.startsWith('/') && !url.startsWith('//') ? url : '/';
+  return { status: method === 'GET' || method === 'HEAD' ? 301 : 308, location: SITE_ORIGIN + path };
+}
+
 /** Paths the single-page app answers itself. Anything else is a 404 (the app still loads). */
 const APP_ROUTES: { pattern: RegExp; index: boolean }[] = [
   { pattern: /^\/$/, index: true },                 // the front page, then the studio

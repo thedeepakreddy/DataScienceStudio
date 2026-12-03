@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { appRoute, buildRobots, buildSitemap, pageProblems, pathForFile, readMeta, sitemapFromPages, SITE_ORIGIN } from './site';
+import { appRoute, buildRobots, buildSitemap, canonicalRedirect, pageProblems, pathForFile, readMeta, sitemapFromPages, SITE_ORIGIN } from './site';
 import { sourcePages } from './files';
 
 const repo = path.resolve(__dirname, '../..');
@@ -198,5 +198,30 @@ describe('page addresses the server answers', () => {
     expect(pathForFile('privacy.html')).toBe('/privacy.html');
     expect(pathForFile('docs/index.html')).toBe('/docs/');
     expect(pathForFile('docs\\guide.html')).toBe('/docs/guide.html');
+  });
+});
+
+describe('redirects to the canonical address', () => {
+  it('sends the bare domain to www in one permanent redirect, keeping the path and query', () => {
+    expect(canonicalRedirect('datasciencestudio.run.place', '/', 'GET')).toEqual({ status: 301, location: `${SITE_ORIGIN}/` });
+    expect(canonicalRedirect('DataScienceStudio.run.place:443', '/privacy.html?x=1', 'HEAD')).toEqual({ status: 301, location: `${SITE_ORIGIN}/privacy.html?x=1` });
+    expect(canonicalRedirect('datasciencestudio.run.place.', '/sitemap.xml', 'GET')?.location).toBe(`${SITE_ORIGIN}/sitemap.xml`);
+  });
+
+  it('keeps the method for anything but GET and HEAD', () => {
+    expect(canonicalRedirect('datasciencestudio.run.place', '/api/auth/email/start', 'POST')).toEqual({ status: 308, location: `${SITE_ORIGIN}/api/auth/email/start` });
+  });
+
+  it('leaves the canonical host, Cloud Run and local addresses alone (no loop)', () => {
+    for (const host of ['www.datasciencestudio.run.place', 'askdeepakai-studio-123.us-central1.run.app', 'localhost:3000', '127.0.0.1:3100', undefined]) {
+      expect(canonicalRedirect(host, '/', 'GET')).toBeNull();
+    }
+    // The destination itself is never redirected again.
+    expect(canonicalRedirect(new URL(SITE_ORIGIN).host, '/', 'GET')).toBeNull();
+  });
+
+  it('never redirects off the site', () => {
+    expect(canonicalRedirect('datasciencestudio.run.place', '//evil.example/x', 'GET')?.location).toBe(`${SITE_ORIGIN}/`);
+    expect(canonicalRedirect('datasciencestudio.run.place', 'http://evil.example/', 'GET')?.location).toBe(`${SITE_ORIGIN}/`);
   });
 });
