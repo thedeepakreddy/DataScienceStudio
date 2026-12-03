@@ -35,13 +35,13 @@ def _plain(v: Any) -> Any:
         import numpy as np
         if isinstance(v, np.generic):
             return _plain(v.item())
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110 -- best effort; a message here would show in the user's cell
         pass
     try:
         import pandas as pd
         if v is pd.NaT or (not isinstance(v, (list, dict, str)) and pd.isna(v)):
             return None
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110 -- best effort; a message here would show in the user's cell
         pass
     if isinstance(v, (str, list, dict)):
         return v
@@ -143,7 +143,7 @@ def _column(df, name) -> dict[str, Any]:
                 import numpy as np
                 counts, _ = np.histogram(v.astype(float), bins=min(16, max(1, rec["distinct"] or 1)))
                 rec["bins"] = [int(c) for c in counts]
-            except Exception:  # noqa: BLE001
+            except Exception:  # noqa: BLE001, S110 -- best effort; a message here would show in the user's cell
                 pass
             if (rec["distinct"] or 0) <= 10:  # a few values (0/1, ratings): their counts say more than a histogram
                 top = v.value_counts().head(5)
@@ -158,7 +158,7 @@ def _column(df, name) -> dict[str, Any]:
         try:
             top = s.astype(str)[s.notna()].value_counts().head(3)
             rec["top"] = [{"value": str(k), "count": int(c)} for k, c in top.items()]
-        except Exception:  # noqa: BLE001
+        except Exception:  # noqa: BLE001, S110 -- best effort; a message here would show in the user's cell
             pass
     return rec
 
@@ -236,7 +236,7 @@ def _chart_style(ip) -> None:
             "font.size": 11, "legend.frameon": False, "patch.edgecolor": "none",
             "axes.prop_cycle": mpl.cycler(color=["#0a84ff", "#30d158", "#ff9f0a", "#bf5af2", "#ff375f", "#40c8e0", "#5e5ce6", "#ffd60a"]),
         })
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001, S110 -- best effort; a message here would show in the user's cell
         pass
 
 
