@@ -20,10 +20,11 @@ import {
   Database,
 } from 'lucide-react';
 import { Dataset, DatasetColumn, EdaReport as EdaReportType } from '../types';
+import { evenSample, numericValues, toNumber } from '../utils/numeric';
 import {
   calculateFullNumericSummaries,
   mapAllMissingValues,
-  detectDuplicateRecords,
+  findDuplicates,
   findExtremeOutliers,
   computeCorrelationMatrix,
   computeCategoricalFrequencies,
@@ -45,6 +46,9 @@ import AiPanel from './AiPanel';
 import { DatasetGlance } from './explore/ColumnGlance';
 import Discover from './explore/Discover';
 import { ModelToolbar } from './model/theatre/Scenes';
+
+/** A statistic for display: "—" when it can't be computed (no valid values), never 0. */
+const fmtStat = (v: number | null): string => (v === null ? '—' : v.toLocaleString());
 
 interface EDAReportProps {
   dataset: Dataset;
@@ -129,7 +133,8 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
   // Run analytic calculations
   const numSummaries = React.useMemo(() => calculateFullNumericSummaries(dataset.rows, dataset.columns), [dataset]);
   const missingDetails = React.useMemo(() => mapAllMissingValues(dataset.rows, dataset.columns), [dataset]);
-  const duplicates = React.useMemo(() => detectDuplicateRecords(dataset.rows), [dataset]);
+  const dupReport = React.useMemo(() => findDuplicates(dataset.rows), [dataset]);
+  const duplicates = dupReport.groups;
   const outlierDetails = React.useMemo(() => findExtremeOutliers(dataset.rows, dataset.columns), [dataset]);
   const corrMatrix = React.useMemo(() => computeCorrelationMatrix(dataset.rows, dataset.columns), [dataset]);
 
@@ -139,11 +144,11 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
   const overallMissingnessPercent = totalCellsCount > 0 ? parseFloat(((totalMissingCells / totalCellsCount) * 100).toFixed(2)) : 0;
 
   // Compute total outliers count
-  const totalOutliersCount = outlierDetails.reduce((sum, col) => sum + col.outliers.length, 0);
+  const totalOutliersCount = outlierDetails.reduce((sum, col) => sum + col.totalCount, 0);
 
   // Helper for computing active numerical values of selected column
   const activeColValues = selectedNumCol 
-    ? dataset.rows.map(r => r[selectedNumCol]).filter((v): v is number => typeof v === 'number' && !isNaN(v) && v !== null)
+    ? numericValues(dataset.rows, selectedNumCol).values
     : [];
 
   // Helper to calculate Histogram bins
@@ -344,14 +349,14 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                       {numSummaries.map((s, idx) => (
                         <tr key={idx} className="hover:bg-fill text-label">
                           <td className="py-3.5 px-3 tabular-nums font-semibold text-label truncate max-w-[160px]">{s.columnName}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-label-2">{s.count.toLocaleString()}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-green">{s.min.toLocaleString()}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-blue">{s.q1.toLocaleString()}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-blue font-semibold">{s.median.toLocaleString()}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-blue">{s.q3.toLocaleString()}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-red">{s.max.toLocaleString()}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-label font-medium">{s.mean.toLocaleString()}</td>
-                          <td className="py-3.5 px-3 text-right tabular-nums text-label-2">{s.stdDev.toLocaleString()}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-label-2" title={`${s.count.toLocaleString()} valid numbers; ${s.missing.toLocaleString()} empty and ${s.invalid.toLocaleString()} not numbers, left out`}>{s.count === 0 ? <span className="text-label-3">No valid values</span> : s.count.toLocaleString()}{s.missing + s.invalid > 0 && <span className="block text-[10px] text-label-3">{(s.missing + s.invalid).toLocaleString()} left out</span>}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-green">{fmtStat(s.min)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-blue">{fmtStat(s.q1)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-blue font-semibold">{fmtStat(s.median)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-blue">{fmtStat(s.q3)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-red">{fmtStat(s.max)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-label font-medium">{fmtStat(s.mean)}</td>
+                          <td className="py-3.5 px-3 text-right tabular-nums text-label-2">{fmtStat(s.stdDev)}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -455,12 +460,12 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
               {duplicates.length === 0 ? (
                 <div className="bg-green/5 border border-green/25 text-green p-4 rounded-xl flex items-center gap-3 font-medium">
                   <CheckCircle2 className="w-5 h-5 text-green shrink-0" />
-                  <span>Success: 0 duplicate records identified. Every row in this spreadsheet possesses distinct feature properties.</span>
+                  <span>Success: 0 duplicate records identified across all {dupReport.rowsChecked.toLocaleString()} rows. Every row is distinct.</span>
                 </div>
               ) : (
                 <div className="space-y-3">
                   <div className="bg-red/10 border border-red/20 text-red p-4 rounded-xl font-medium">
-                    Attention: We found <strong>{duplicates.length} duplicate groups</strong> in the active worksheet. Eliminating these redundant records is advised for robust ML training.
+                    Attention: We found <strong>{duplicates.length} duplicate groups</strong> ({dupReport.extraRows.toLocaleString()} repeated rows) across all {dupReport.rowsChecked.toLocaleString()} rows. Eliminating these redundant records is advised for robust ML training.
                   </div>
 
                   <div className="divide-y divide-separator border border-separator bg-well rounded-xl overflow-hidden">
@@ -543,24 +548,24 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                       <tbody className="divide-y divide-separator bg-surface">
                         {outlierDetails.map((det, idx) => {
                           const isExpanded = expandedOutlierCol === det.columnName;
-                          const ratePercent = dataset.rowCount > 0 ? parseFloat(((det.outliers.length / dataset.rowCount) * 100).toFixed(1)) : 0;
+                          const ratePercent = det.eligible > 0 ? parseFloat(((det.totalCount / det.eligible) * 100).toFixed(1)) : 0;
                           return (
                             <React.Fragment key={idx}>
                               <tr className="hover:bg-fill text-label">
                                 <td className="p-3 tabular-nums font-semibold text-label truncate max-w-[140px]">{det.columnName}</td>
-                                <td className="p-3 text-center tabular-nums text-label-2">{det.iqr.toLocaleString()}</td>
+                                <td className="p-3 text-center tabular-nums text-label-2">{fmtStat(det.iqr)}</td>
                                 <td className="p-3 text-center tabular-nums text-[11px] text-blue">
-                                  [{det.lowerBound.toLocaleString()} , {det.upperBound.toLocaleString()}]
+                                  {det.lowerBound === null ? 'n/a' : `[${det.lowerBound.toLocaleString()} , ${(det.upperBound as number).toLocaleString()}]`}
                                 </td>
                                 <td className="p-3 text-center">
                                   <span className={`px-2 py-0.5 rounded-full tabular-nums text-[11px] font-semibold ${
-                                    det.outliers.length > 0 ? 'bg-orange/15 text-orange border border-orange/20' : 'bg-green/10 text-green'
+                                    det.totalCount > 0 ? 'bg-orange/15 text-orange border border-orange/20' : 'bg-green/10 text-green'
                                   }`}>
-                                    {det.outliers.length} ({ratePercent}%)
+                                    {det.totalCount.toLocaleString()} ({ratePercent}%)
                                   </span>
                                 </td>
                                 <td className="p-3 text-right">
-                                  {det.outliers.length > 0 ? (
+                                  {det.totalCount > 0 ? (
                                     <button
                                       onClick={() => setExpandedOutlierCol(isExpanded ? null : det.columnName)}
                                       className="text-xs font-semibold text-blue hover:text-blue underline bg-transparent border-0 cursor-pointer"
@@ -582,6 +587,11 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                                     <div className="space-y-2">
                                       <p className="text-[11px] tabular-nums text-blue font-semibold">
                                         Anomalous Values Located (Row location & actual observation):
+                                      </p>
+                                      <p className="text-[11px] text-label-2">
+                                        {det.totalCount > det.outliers.length
+                                          ? `Showing the first ${det.outliers.length.toLocaleString()} of ${det.totalCount.toLocaleString()} outliers.`
+                                          : `All ${det.totalCount.toLocaleString()} outliers.`} {det.method}, over {det.eligible.toLocaleString()} valid values.
                                       </p>
                                       <div className="flex flex-wrap gap-2 max-h-40 overflow-y-auto p-1">
                                         {det.outliers.map((out, outIdx) => (
@@ -631,8 +641,12 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                   {/* Graphical Heatmap */}
                   <div className="overflow-x-auto border border-separator rounded-xl p-4 bg-well">
                     <div className="min-w-[600px] flex flex-col items-center">
-                      <p className="text-[11px] tabular-nums font-medium text-blue mb-6 bg-blue/5 px-3 py-1 rounded-full border border-blue/10">
+                      <p className="text-[11px] tabular-nums font-medium text-blue mb-2 bg-blue/5 px-3 py-1 rounded-full border border-blue/10">
                         Bidirectional Interactive Correlation Heatmap
+                      </p>
+                      <p className="text-[11px] text-label-2 mb-6 text-center max-w-xl">
+                        Pearson r, each pair over the rows where both columns have a value (hover a cell for its count).
+                        {corrMatrix.sampled ? ` Computed on ${corrMatrix.rowsUsed.toLocaleString()} evenly spaced rows of ${corrMatrix.totalRows.toLocaleString()}.` : ` All ${corrMatrix.totalRows.toLocaleString()} rows.`} “n/a”: too few shared values, or a column that doesn’t vary.
                       </p>
                       
                       {/* Grid representation */}
@@ -659,11 +673,14 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                             {/* Correlation cells */}
                             {corrMatrix.features.map(colFeat => {
                               const r = corrMatrix.matrix[rowFeat][colFeat];
+                              const pairN = corrMatrix.n[rowFeat][colFeat];
                               const isSelf = rowFeat === colFeat;
                               
                               // Shading logic depending on positive or negative correlation strength
                               let cellStyle = 'bg-surface border border-separator text-label-2 transition-all text-xs';
-                              if (isSelf) {
+                              if (r === null) {
+                                cellStyle = 'bg-surface border border-dashed border-separator text-label-3 text-xs';
+                              } else if (isSelf) {
                                 cellStyle = 'bg-blue font-semibold border border-blue text-white tabular-nums shadow';
                               } else if (r > 0.7) {
                                 cellStyle = 'bg-green/50 font-semibold text-label border border-green/60 transition-all';
@@ -683,9 +700,11 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                                 <div
                                   key={colFeat}
                                   className={`flex-1 py-3 text-xs tabular-nums rounded-md flex items-center justify-center select-none cursor-help ${cellStyle}`}
-                                  title={`${rowFeat} ↔ ${colFeat}: r = ${r}`}
+                                  title={r === null
+                                    ? `${rowFeat} ↔ ${colFeat}: can't be computed (${pairN} rows with both values; needs 3, and both columns must vary)`
+                                    : `${rowFeat} ↔ ${colFeat}: r = ${r}, from ${pairN.toLocaleString()} rows with both values`}
                                 >
-                                  {r > 0 && !isSelf ? `+${r.toFixed(3)}` : r.toFixed(3)}
+                                  {r === null ? 'n/a' : r > 0 && !isSelf ? `+${r.toFixed(3)}` : r.toFixed(3)}
                                 </div>
                               );
                             })}
@@ -771,27 +790,30 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                         <div className="space-y-3 pt-2 tabular-nums">
                           <div className="flex justify-between border-b border-separator pb-2.5">
                             <span className="text-label-2 text-xs">Mean</span>
-                            <span className="text-label font-semibold">{sumStats.mean.toLocaleString()}</span>
+                            <span className="text-label font-semibold">{fmtStat(sumStats.mean)}</span>
                           </div>
                           <div className="flex justify-between border-b border-separator pb-2.5">
                             <span className="text-label-2 text-xs">Standard deviation</span>
-                            <span className="text-label">{sumStats.stdDev.toLocaleString()}</span>
+                            <span className="text-label">{fmtStat(sumStats.stdDev)}</span>
                           </div>
                           <div className="flex justify-between border-b border-separator pb-2.5">
                             <span className="text-label-2 text-xs">Median</span>
-                            <span className="text-label font-semibold">{sumStats.median.toLocaleString()}</span>
+                            <span className="text-label font-semibold">{fmtStat(sumStats.median)}</span>
                           </div>
                           <div className="flex justify-between border-b border-separator pb-2.5">
                             <span className="text-label-2 text-xs">25th Percentile (Q1)</span>
-                            <span className="text-blue font-semibold">{sumStats.q1.toLocaleString()}</span>
+                            <span className="text-blue font-semibold">{fmtStat(sumStats.q1)}</span>
                           </div>
                           <div className="flex justify-between border-b border-separator pb-2.5">
                             <span className="text-label-2 text-xs">75th Percentile (Q3)</span>
-                            <span className="text-blue font-semibold">{sumStats.q3.toLocaleString()}</span>
+                            <span className="text-blue font-semibold">{fmtStat(sumStats.q3)}</span>
                           </div>
                           <div className="flex justify-between text-xs text-label-3 pt-1.5">
-                            <span>Min: {sumStats.min.toLocaleString()}</span>
-                            <span>Max: {sumStats.max.toLocaleString()}</span>
+                            <span>Min: {fmtStat(sumStats.min)}</span>
+                            <span>Max: {fmtStat(sumStats.max)}</span>
+                          </div>
+                          <div className="text-[11px] text-label-3">
+                            {sumStats.count.toLocaleString()} valid values{sumStats.missing + sumStats.invalid > 0 ? `; ${sumStats.missing.toLocaleString()} empty and ${sumStats.invalid.toLocaleString()} not numbers, left out` : ''}. Standard deviation uses n − 1, as pandas and R.
                           </div>
                         </div>
                       );
@@ -856,18 +878,19 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
 
                       {(() => {
                         const sumStats = numSummaries.find(s => s.columnName === selectedNumCol);
-                        if (!sumStats || sumStats.min === sumStats.max) return null;
+                        if (!sumStats || sumStats.min === null || sumStats.max === null || sumStats.q1 === null || sumStats.median === null || sumStats.q3 === null || sumStats.min === sumStats.max) return null;
                         
                         const min = sumStats.min;
                         const max = sumStats.max;
+                        const q1 = sumStats.q1, median = sumStats.median, q3 = sumStats.q3;
                         const range = max - min;
                         
                         // Percentage map function
                         const getPct = (val: number) => ((val - min) / range) * 100;
                         
-                        const q1Pct = getPct(sumStats.q1);
-                        const medianPct = getPct(sumStats.median);
-                        const q3Pct = getPct(sumStats.q3);
+                        const q1Pct = getPct(q1);
+                        const medianPct = getPct(median);
+                        const q3Pct = getPct(q3);
                         
                         return (
                           <div className="pt-6 pb-4 px-4 select-none relative">
@@ -900,9 +923,9 @@ export default function EDAReport({ dataset, aiAnalysis, loadingAI, onTriggerAI,
                             {/* Dynamic coordinates text */}
                             <div className="flex justify-between items-center text-[11px] tabular-nums text-label-3 pt-4 border-t border-separator">
                               <span className="text-label-2">Min: <strong className="text-label">{min.toLocaleString()}</strong></span>
-                              <span className="text-blue font-semibold">Q1 (25%): <strong className="text-label">{sumStats.q1.toLocaleString()}</strong></span>
-                              <span className="text-blue font-semibold">Median: <strong className="text-label">{sumStats.median.toLocaleString()}</strong></span>
-                              <span className="text-blue font-semibold">Q3 (75%): <strong className="text-label">{sumStats.q3.toLocaleString()}</strong></span>
+                              <span className="text-blue font-semibold">Q1 (25%): <strong className="text-label">{fmtStat(sumStats.q1)}</strong></span>
+                              <span className="text-blue font-semibold">Median: <strong className="text-label">{fmtStat(sumStats.median)}</strong></span>
+                              <span className="text-blue font-semibold">Q3 (75%): <strong className="text-label">{fmtStat(sumStats.q3)}</strong></span>
                               <span className="text-label-2">Max: <strong className="text-label">{max.toLocaleString()}</strong></span>
                             </div>
                           </div>
@@ -1227,15 +1250,14 @@ function FeatureRelationshipScatter({ dataset, numericCols }: FeatureRelationshi
 
   const allDataPoints = colX && colY
     ? dataset.rows.map((row, idx) => ({
-        x: Number(row[colX]),
-        y: Number(row[colY]),
+        x: toNumber(row[colX]),
+        y: toNumber(row[colY]),
         idx: idx + 1
-      })).filter(pt => !isNaN(pt.x) && !isNaN(pt.y))
+      })).filter((pt): pt is { x: number; y: number; idx: number } => pt.x !== null && pt.y !== null)
     : [];
 
-  // Limit to 1500 points for browser rendering performance to prevent call stack issues / crashes
-  const STEP = Math.max(1, Math.floor(allDataPoints.length / 1500));
-  const dataPoints = allDataPoints.filter((_, i) => i % STEP === 0);
+  // At most 1,500 points, evenly spread over every row with both values (deterministic, never over the cap).
+  const dataPoints = evenSample(allDataPoints, 1500);
 
   const minX = dataPoints.length > 0 ? dataPoints.reduce((min, p) => (p.x < min ? p.x : min), dataPoints[0].x) : 0;
   const maxX = dataPoints.length > 0 ? dataPoints.reduce((max, p) => (p.x > max ? p.x : max), dataPoints[0].x) : 100;

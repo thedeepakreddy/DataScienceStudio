@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { toNumber } from '../utils/numeric';
 import { useDashboardContext } from './DashboardContext';
 
 interface CorrelationHeatmapProps {
@@ -23,7 +24,8 @@ export default function CorrelationHeatmap({ columns }: CorrelationHeatmapProps)
       
       const num = (n * sumXY) - (sumX * sumY);
       const den = Math.sqrt(((n * sumX2) - (sumX * sumX)) * ((n * sumY2) - (sumY * sumY)));
-      if (den === 0) return 0;
+      // Fewer than 3 shared rows, or a column that doesn't vary: no correlation (not 0).
+      if (n < 3 || !(den > 0)) return null;
       return num / den;
     };
 
@@ -40,14 +42,14 @@ export default function CorrelationHeatmap({ columns }: CorrelationHeatmapProps)
           const xVec = [];
           const yVec = [];
           for (let k = 0; k < filteredData.length; k++) {
-            const vx = Number(filteredData[k][columns[j]]);
-            const vy = Number(filteredData[k][columns[i]]);
-            if (!isNaN(vx) && !isNaN(vy)) {
+            const vx = toNumber(filteredData[k][columns[j]]);
+            const vy = toNumber(filteredData[k][columns[i]]);
+            if (vx !== null && vy !== null) {
               xVec.push(vx);
               yVec.push(vy);
             }
           }
-          row.push({ x: columns[j], y: columns[i], val: calculatePearson(xVec, yVec) });
+          row.push({ x: columns[j], y: columns[i], val: calculatePearson(xVec, yVec), n: xVec.length });
         }
       }
       result.push({ rowCol: columns[i], cells: row });
@@ -65,7 +67,8 @@ export default function CorrelationHeatmap({ columns }: CorrelationHeatmapProps)
   }
 
   // Diverging scale: blue for positive, red for negative, strength as opacity.
-  const getColor = (val: number) => {
+  const getColor = (val: number | null) => {
+    if (val === null) return 'transparent';
     const strength = Math.round(Math.min(1, Math.abs(val)) * 85);
     if (val === 0) return 'transparent';
     return `color-mix(in srgb, var(${val > 0 ? '--chart-1' : '--chart-5'}) ${strength}%, transparent)`;
@@ -99,8 +102,8 @@ export default function CorrelationHeatmap({ columns }: CorrelationHeatmapProps)
                     onMouseEnter={() => setHoveredCell(cell)}
                     onMouseLeave={() => setHoveredCell(null)}
                   >
-                    <span className={`text-[11px] tabular-nums font-medium ${Math.abs(cell.val) > 0.55 ? 'text-white' : 'text-label'}`}>
-                      {cell.val.toFixed(2)}
+                    <span className={`text-[11px] tabular-nums font-medium ${cell.val !== null && Math.abs(cell.val) > 0.55 ? 'text-white' : cell.val === null ? 'text-label-3' : 'text-label'}`}>
+                      {cell.val === null ? 'n/a' : cell.val.toFixed(2)}
                     </span>
                   </div>
                 ))}
@@ -112,7 +115,8 @@ export default function CorrelationHeatmap({ columns }: CorrelationHeatmapProps)
        {hoveredCell && (
          <div className="absolute top-4 right-4 bg-raised p-2.5 rounded-lg text-xs shadow-md min-w-[120px] pointer-events-none">
            <div className="text-label-2">{hoveredCell.x} × {hoveredCell.y}</div>
-           <div className="tabular-nums text-label mt-1 pt-1 border-t border-separator font-semibold">{hoveredCell.val.toFixed(3)}</div>
+           <div className="tabular-nums text-label mt-1 pt-1 border-t border-separator font-semibold">{hoveredCell.val === null ? 'Not computable' : hoveredCell.val.toFixed(3)}</div>
+           {'n' in hoveredCell && <div className="text-[11px] text-label-3">{hoveredCell.val === null ? 'Too few shared values, or no variation' : `${(hoveredCell.n as number).toLocaleString()} rows with both values`}</div>}
          </div>
        )}
     </div>

@@ -116,8 +116,8 @@ export function computeReportFindings(dataset: Dataset, mlResult: MLResult | nul
   }
 
   const outliers = findExtremeOutliers(rows, cols)
-    .filter(o => o.outliers.length > 0)
-    .map(o => ({ name: o.columnName, n: o.outliers.length }))
+    .filter(o => o.totalCount > 0)
+    .map(o => ({ name: o.columnName, n: o.totalCount }))
     .sort((a, b) => b.n - a.n);
   if (outliers.length > 0) {
     observations.push(
@@ -128,16 +128,16 @@ export function computeReportFindings(dataset: Dataset, mlResult: MLResult | nul
 
   if (numeric.length >= 2) {
     const corr = computeCorrelationMatrix(rows, cols);
-    let best: { a: string; b: string; r: number } | null = null;
+    let best: { a: string; b: string; r: number; n: number } | null = null;
     corr.features.forEach((a, i) => corr.features.forEach((b, j) => {
       const r = corr.matrix[a]?.[b];
-      if (j > i && Number.isFinite(r) && (!best || Math.abs(r) > Math.abs(best.r))) {
-        best = { a, b, r };
+      if (j > i && typeof r === 'number' && Number.isFinite(r) && (!best || Math.abs(r) > Math.abs(best.r))) {
+        best = { a, b, r, n: corr.n[a][b] };
       }
     }));
     if (best) {
-      const b = best as { a: string; b: string; r: number };
-      observations.push(`Strongest relationship between numeric columns: ${b.a} and ${b.b} (correlation ${b.r.toFixed(2)}).`);
+      const b = best as { a: string; b: string; r: number; n: number };
+      observations.push(`Strongest relationship between numeric columns: ${b.a} and ${b.b} (correlation ${b.r.toFixed(2)}, from ${b.n.toLocaleString()} rows with both values${corr.sampled ? `, sampled from ${corr.totalRows.toLocaleString()}` : ''}).`);
     }
   }
 

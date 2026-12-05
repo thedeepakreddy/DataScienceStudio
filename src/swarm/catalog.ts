@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { toNumber } from '../utils/numeric';
 import type { Dataset, MLResult } from '../types';
 import type { PipelineStage } from '../contexts/PipelineContext';
 import { STAGE_ORDER } from '../stages';
@@ -206,7 +207,7 @@ const OTHER: Capability[] = [
       const ds = port.getDataset()!;
       const numeric = ds.columns.filter(c => c.type === 'numeric');
       const missing = ds.columns.reduce((a, c) => a + c.missingCount, 0);
-      const outliers = findExtremeOutliers(ds.rows, ds.columns).reduce((a, o) => a + o.outliers.length, 0);
+      const outliers = findExtremeOutliers(ds.rows, ds.columns).reduce((a, o) => a + o.totalCount, 0);
       return {
         summary: `${ds.rows.length.toLocaleString()} rows × ${ds.columns.length} columns (${numeric.length} numeric); ${missing} missing cells; ${outliers} outlying values.`,
         data: { rows: ds.rows.length, columns: ds.columns.length, numeric: numeric.length, missingCells: missing, outliers },
@@ -514,10 +515,12 @@ const OTHER: Capability[] = [
         if (!best || q.silhouetteScore > best.silhouette) best = { k, silhouette: q.silhouetteScore, assign: r.clusterAssignments };
       }
       if (!best) throw new Error('Too few rows to find segments.');
-      const overall = Object.fromEntries(cols.map(c => [c, mean(rows.map(r => Number(r[c])))]));
+      // Averages over valid numbers only (an empty cell is not a 0).
+      const validNums = (xs: unknown[]) => xs.map(toNumber).filter((v): v is number => v !== null);
+      const overall = Object.fromEntries(cols.map(c => [c, mean(validNums(rows.map(r => r[c])))]));
       const segments = Array.from({ length: best.k }, (_, s) => {
         const members = rows.filter((_, i) => best!.assign[i] === s);
-        const means = Object.fromEntries(cols.map(c => [c, mean(members.map(r => Number(r[c])))]));
+        const means = Object.fromEntries(cols.map(c => [c, mean(validNums(members.map(r => r[c])))]));
         // What sets this segment apart: the two columns furthest from the overall average.
         const distinct = [...cols].sort((a, b) => Math.abs(rel(means[b], overall[b])) - Math.abs(rel(means[a], overall[a]))).slice(0, 2);
         const standsOut = distinct.map(c => `${c} ${rel(means[c], overall[c]) >= 0 ? 'high' : 'low'} (${fmtNum(means[c])} vs ${fmtNum(overall[c])})`).join(', ');

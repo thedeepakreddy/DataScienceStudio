@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { toNumber } from '../utils/numeric';
 import type { Dataset } from '../types';
 import { OperationId, applyOperation } from '../operations/registry';
 import { Driver, UiError, findTarget, waitForLoggedRun } from './interaction';
@@ -280,7 +281,8 @@ export const UI_SCRIPTS: Record<string, UiScript> = {
       const lo = p.min !== undefined ? Number(p.min) : -Infinity, hi = p.max !== undefined ? Number(p.max) : Infinity;
       d.wait(clear ? `Clear the ${column} range` : `Keep ${column} from ${p.min ?? 'its lowest'} to ${p.max ?? 'its highest'}`);
       await applyToDashboard({ ranges: { [column]: clear ? null : { min: p.min !== undefined ? lo : undefined, max: p.max !== undefined ? hi : undefined } } }, signal);
-      const kept = clear ? ds.rows.length : ds.rows.filter(r => { const v = Number(r[column]); return Number.isNaN(v) || (v >= lo && v <= hi); }).length;
+      // As the dashboard's range filter: rows without a number in the column stay in view.
+      const kept = clear ? ds.rows.length : ds.rows.filter(r => { const v = toNumber(r[column]); return v === null || (v >= lo && v <= hi); }).length;
       d.done(`${kept.toLocaleString()} rows in view`);
       return { summary: clear ? `Cleared the ${column} range.` : `Showing ${kept.toLocaleString()} rows with ${column} from ${p.min ?? 'its lowest'} to ${p.max ?? 'its highest'}.`, data: { column, min: p.min, max: p.max, rows: kept } };
     }

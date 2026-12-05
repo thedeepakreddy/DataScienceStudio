@@ -1,4 +1,5 @@
 import React from 'react';
+import { maxOf, minOf, numericValues } from '../utils/numeric';
 import { useDashboardContext } from './DashboardContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -11,7 +12,7 @@ export default function SmartHistogram({ column }: SmartHistogramProps) {
 
   if (!filteredData || filteredData.length === 0) return null;
 
-  const values = filteredData.map(d => Number(d[column])).filter(v => !isNaN(v));
+  const values = numericValues(filteredData, column).values; // empty cells are not 0s
   if (values.length === 0) {
     return (
       <div className="card p-4 sm:p-4 min-h-[300px] flex flex-col items-center justify-center">
@@ -21,8 +22,8 @@ export default function SmartHistogram({ column }: SmartHistogramProps) {
     );
   }
 
-  const min = Math.min(...values);
-  const max = Math.max(...values);
+  const min = minOf(values) as number;
+  const max = maxOf(values) as number;
   
   // Freedman-Diaconis rule or simple binning
   const binCount = Math.min(20, Math.max(5, Math.ceil(Math.sqrt(values.length))));

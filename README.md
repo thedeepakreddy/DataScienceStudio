@@ -356,6 +356,9 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 
 ### 3. Explore
 
+**How numbers are counted (everywhere: Explore, dashboards, KPIs, cleaning, reports, agents).** One rule decides what a number is (`src/utils/numeric.ts`): 0 and negative values are real values; empty cells and text that isn't a number are left out of every calculation and counted separately, never turned into 0. A statistic with no valid values shows "—" or "No valid values". KPI cards show the N they were computed from (the mean of 10, empty, 20 and a blank is 15, N = 2). Correlations use only the rows where both columns have a value and show that count; a column that doesn't vary gives "n/a", not 0. Outliers report their full count, with the first 100 listed as examples. Duplicates are found across every row (not only the first 20,000). Standard deviation is the sample one (n − 1) and quantiles are linear, as in pandas and R, so Explore, the engine and exported notebooks agree. Charts sample evenly and never more points than their cap, and a bar chart says when categories are hidden.
+
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/media/explore-column-dark.webp">
   <img src="docs/media/explore-column-light.webp" alt="Explore: a column up close" width="100%">

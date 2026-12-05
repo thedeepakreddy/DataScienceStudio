@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { maxOf, minOf, sampleStdOf, sumOf, toNumber as sharedToNumber } from '../utils/numeric';
 import type { Dataset, DatasetColumn } from '../types';
 import { isEmpty, rebuildDataset } from '../utils/columnProfile';
 
@@ -96,11 +97,9 @@ function requireNewName(ds: Dataset, name: string) {
   return clean;
 }
 
-const toNumber = (v: unknown): number | null => {
-  if (isEmpty(v) || typeof v === 'boolean') return null;
-  const n = Number(v);
-  return Number.isFinite(n) ? n : null;
-};
+// The studio's one definition of a number (../utils/numeric). Messy text such as "$1,200" is
+// converted on purpose by parseNumberLoose, only in the cleaning operations that say so.
+const toNumber = sharedToNumber;
 
 function castValue(type: ColumnType, v: unknown): unknown {
   if (v === null || v === undefined || v === '') return null;
@@ -309,10 +308,11 @@ const BASE_OPERATIONS: { [K in Exclude<OperationId, MoreId>]: OperationDef<K> } 
 
       const xs = ds.rows.map(r => toNumber(r[source]));
       const present = xs.filter((n): n is number => n !== null);
-      const min = Math.min(...present);
-      const max = Math.max(...present);
-      const mean = present.reduce((a, b) => a + b, 0) / (present.length || 1);
-      const sd = Math.sqrt(present.reduce((a, v) => a + (v - mean) ** 2, 0) / (present.length || 1));
+      // Spread-free (large columns) and the sample standard deviation, as the exported pandas code (.std()).
+      const min = minOf(present) ?? 0;
+      const max = maxOf(present) ?? 0;
+      const mean = present.length ? sumOf(present) / present.length : 0;
+      const sd = sampleStdOf(present) ?? 0;
 
       // A value that can't be computed (missing input, log of a negative,
       // division by zero) is left empty rather than replaced with a made-up 0.
@@ -422,8 +422,8 @@ function aggregate(values: unknown[], fn: AggregateFn): number | null {
   switch (fn) {
     case 'sum': return round6(nums.reduce((a, b) => a + b, 0));
     case 'mean': return round6(nums.reduce((a, b) => a + b, 0) / nums.length);
-    case 'min': return Math.min(...nums);
-    case 'max': return Math.max(...nums);
+    case 'min': return minOf(nums);
+    case 'max': return maxOf(nums);
     case 'median': {
       const s = [...nums].sort((a, b) => a - b);
       const m = Math.floor(s.length / 2);

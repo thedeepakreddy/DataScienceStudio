@@ -1,4 +1,5 @@
 import { CHART_COLORS } from '../utils/chartTheme';
+import { evenSample, toNumber } from '../utils/numeric';
 import React from 'react';
 import { useDashboardContext } from './DashboardContext';
 import { ScatterChart, Scatter, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell } from 'recharts';
@@ -29,15 +30,17 @@ export default function SmartScatterPlot({ xColumn, yColumn, colorColumn }: Smar
     categories = Array.from(new Set(rawCats));
   }
 
-  const chartData = filteredData
+  // Rows where both values are numbers (an empty cell is not a point at 0), then at most 500
+  // points evenly spread over all of them (not just the first rows), the same every time.
+  const allPoints = filteredData
     .map(row => ({
-      x: Number(row[xColumn]),
-      y: Number(row[yColumn]),
+      x: toNumber(row[xColumn]),
+      y: toNumber(row[yColumn]),
       colorVal: colorColumn ? row[colorColumn] : null,
       __raw: row
     }))
-    .filter(d => !isNaN(d.x) && !isNaN(d.y))
-    .slice(0, 500); // Max 500 points to prevent lag
+    .filter((d): d is { x: number; y: number; colorVal: any; __raw: any } => d.x !== null && d.y !== null);
+  const chartData = evenSample(allPoints, 500);
 
   const CustomTooltip = ({ active, payload }: any) => {
     if (active && payload && payload.length) {

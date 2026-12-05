@@ -14,7 +14,7 @@ describe('dashboard summaries', () => {
   });
   it('groups rows, skipping missing values but counting rows', () => {
     const g = byGroup(rows, 'g', 'v', 'avg');
-    expect(g.find(x => x.name === 'b')).toEqual({ name: 'b', value: 10, n: 2 });
+    expect(g.find(x => x.name === 'b')).toEqual({ name: 'b', value: 10, n: 2, valid: 1 });
     expect(byGroup(rows, 'g', undefined, 'count').find(x => x.name === 'b')!.value).toBe(2);
     expect(g.find(x => x.name === 'Unknown')!.value).toBe(4);
   });

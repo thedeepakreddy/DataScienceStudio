@@ -4,18 +4,30 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
-import { Dataset, DatasetColumn } from '../types';
+import { DatasetColumn } from '../types';
+import { isMissing, maxOf, meanOf, minOf, numericValues, quantileSorted, roundOrNull, sampleStdOf, sortedCopy, toNumber } from './numeric';
+
+// Explore's statistics. Missing and invalid cells are never counted as 0 (see ./numeric): a column
+// with no valid numbers has null summaries, correlations use only the rows where both columns have
+// a value, outliers report their full count with a capped list of examples, and duplicates are
+// found across every row.
 
 export interface NumericSummary {
   columnName: string;
-  min: number;
-  max: number;
-  mean: number;
-  median: number;
-  stdDev: number;
-  q1: number;
-  q3: number;
+  /** Null when the column has no valid numbers (shown as "No valid values", never as 0). */
+  min: number | null;
+  max: number | null;
+  mean: number | null;
+  median: number | null;
+  /** Sample standard deviation (n - 1), as pandas and R; null below two values. */
+  stdDev: number | null;
+  q1: number | null;
+  q3: number | null;
+  /** Valid numbers used. */
   count: number;
+  /** Empty cells, and cells that aren't numbers; both left out. */
+  missing: number;
+  invalid: number;
 }
 
 export interface MissingValueDetails {
@@ -30,14 +42,34 @@ export interface DuplicateGroup {
   indices: number[]; // 1-indexed row numbers
 }
 
+/** Duplicates across the whole dataset, and how much of it was checked. */
+export interface DuplicateReport {
+  groups: DuplicateGroup[];
+  /** Rows that repeat an earlier row (the ones removing duplicates would drop). */
+  extraRows: number;
+  rowsChecked: number;
+  totalRows: number;
+  /** True when every row was checked. */
+  complete: boolean;
+}
+
+/** How many outlier rows are listed as examples; the count is always complete. */
+export const OUTLIER_EXAMPLE_CAP = 100;
+
 export interface OutlierDetail {
   columnName: string;
-  q1: number;
-  q3: number;
-  iqr: number;
-  lowerBound: number;
-  upperBound: number;
-  outliers: { rowIndex: number; value: number }[]; // rowIndex is 1-indexed
+  q1: number | null;
+  q3: number | null;
+  iqr: number | null;
+  lowerBound: number | null;
+  upperBound: number | null;
+  /** Every outlier in the column. */
+  totalCount: number;
+  /** Valid numbers checked. */
+  eligible: number;
+  method: 'IQR (1.5 x IQR beyond Q1 and Q3)';
+  /** The first OUTLIER_EXAMPLE_CAP outliers, in row order (rowIndex is 1-indexed). */
+  outliers: { rowIndex: number; value: number }[];
 }
 
 export interface CategoricalValue {
@@ -47,77 +79,32 @@ export interface CategoricalValue {
 }
 
 /**
- * Computes statistical quartiles and summary metrics for numerical values
+ * Quartiles of a list of numbers (linear interpolation, as pandas). Null when there are none.
  */
-export function getQuartiles(values: number[]): { q1: number; q2: number; q3: number } {
-  if (values.length === 0) return { q1: 0, q2: 0, q3: 0 };
-  
-  const sorted = [...values].sort((a, b) => a - b);
-  
-  const getPercentile = (p: number) => {
-    const pos = (sorted.length - 1) * p;
-    const base = Math.floor(pos);
-    const rest = pos - base;
-    if (sorted[base + 1] !== undefined) {
-      return sorted[base] + rest * (sorted[base + 1] - sorted[base]);
-    } else {
-      return sorted[base];
-    }
-  };
-
-  return {
-    q1: parseFloat(getPercentile(0.25).toFixed(4)),
-    q2: parseFloat(getPercentile(0.50).toFixed(4)),
-    q3: parseFloat(getPercentile(0.75).toFixed(4))
-  };
+export function getQuartiles(values: number[]): { q1: number | null; q2: number | null; q3: number | null } {
+  const sorted = sortedCopy(values);
+  return { q1: roundOrNull(quantileSorted(sorted, 0.25)), q2: roundOrNull(quantileSorted(sorted, 0.5)), q3: roundOrNull(quantileSorted(sorted, 0.75)) };
 }
 
 /**
- * Formulate full summary statistics for all numeric columns
+ * Summary statistics for every numeric column, over its valid numbers only.
  */
 export function calculateFullNumericSummaries(rows: any[], columns: DatasetColumn[]): NumericSummary[] {
-  const numericCols = columns.filter(col => col.type === 'numeric');
-  
-  return numericCols.map(col => {
-    const vals = rows
-      .map(r => r[col.name])
-      .filter((v): v is number => typeof v === 'number' && !isNaN(v) && v !== null);
-
-    if (vals.length === 0) {
-      return {
-        columnName: col.name,
-        min: 0,
-        max: 0,
-        mean: 0,
-        median: 0,
-        stdDev: 0,
-        q1: 0,
-        q3: 0,
-        count: 0
-      };
-    }
-
-    const min = vals.reduce((a, b) => (a < b ? a : b), vals[0]);
-    const max = vals.reduce((a, b) => (a > b ? a : b), vals[0]);
-    const sum = vals.reduce((a, b) => a + b, 0);
-    const mean = sum / vals.length;
-    
-    // Std dev
-    const variance = vals.reduce((acc, val) => acc + Math.pow(val - mean, 2), 0) / vals.length;
-    const stdDev = Math.sqrt(variance);
-    
-    const { q1, q2: median, q3 } = getQuartiles(vals);
-
+  return columns.filter(col => col.type === 'numeric').map(col => {
+    const { values, missing, invalid } = numericValues(rows, col.name);
+    const sorted = sortedCopy(values);
     return {
       columnName: col.name,
-      min: parseFloat(min.toFixed(4)),
-      max: parseFloat(max.toFixed(4)),
-      mean: parseFloat(mean.toFixed(4)),
-      median: parseFloat(median.toFixed(4)),
-      stdDev: parseFloat(stdDev.toFixed(4)),
-      q1,
-      q3,
-      count: vals.length
+      min: roundOrNull(minOf(values)),
+      max: roundOrNull(maxOf(values)),
+      mean: roundOrNull(meanOf(values)),
+      median: roundOrNull(quantileSorted(sorted, 0.5)),
+      stdDev: roundOrNull(sampleStdOf(values)),
+      q1: roundOrNull(quantileSorted(sorted, 0.25)),
+      q3: roundOrNull(quantileSorted(sorted, 0.75)),
+      count: values.length,
+      missing,
+      invalid,
     };
   });
 }
@@ -127,191 +114,155 @@ export function calculateFullNumericSummaries(rows: any[], columns: DatasetColum
  */
 export function mapAllMissingValues(rows: any[], columns: DatasetColumn[]): MissingValueDetails[] {
   return columns.map(col => {
-    const colName = col.name;
     const locations: number[] = [];
-    
-    rows.forEach((row, idx) => {
-      const val = row[colName];
-      if (val === undefined || val === null || val === '') {
-        locations.push(idx + 1); // 1-indexed row numbers for business users
-      }
-    });
-
+    rows.forEach((row, idx) => { if (isMissing(row[col.name])) locations.push(idx + 1); });
     const percent = rows.length > 0 ? (locations.length / rows.length) * 100 : 0;
-
-    return {
-      columnName: colName,
-      count: locations.length,
-      percent: parseFloat(percent.toFixed(2)),
-      locations
-    };
+    return { columnName: col.name, count: locations.length, percent: parseFloat(percent.toFixed(2)), locations };
   });
 }
 
+// A row's identity: every key in sorted order, each value tagged with its type, so 1 and "1",
+// or null and "null", are different values, while a blank and a missing cell are the same.
+function canonicalRow(row: Record<string, unknown>): string {
+  const keys = Object.keys(row).sort();
+  let out = '';
+  for (const k of keys) {
+    const v = row[k];
+    let c: string;
+    if (isMissing(v)) c = 'm';
+    else if (typeof v === 'number') c = Number.isNaN(v) ? 'nan' : `n${Object.is(v, -0) ? 0 : v}`;
+    else if (typeof v === 'string') c = `s${v}`;
+    else if (typeof v === 'boolean') c = `b${v}`;
+    else if (v instanceof Date) c = `d${Number.isNaN(v.getTime()) ? 'invalid' : v.toISOString()}`;
+    else c = `o${JSON.stringify(v)}`;
+    out += `${JSON.stringify(k)}=${JSON.stringify(c)};`;
+  }
+  return out;
+}
+
+// cyrb53: a fast 53-bit string hash. Rows that share a hash are compared in full before they count.
+function hash53(str: string): number {
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let i = 0; i < str.length; i++) {
+    const ch = str.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return 4294967296 * (2097151 & h2) + (h1 >>> 0);
+}
+
 /**
- * Explicitly detects duplicate records. Counts and tracks index lists of identical rows.
+ * Finds identical rows across the whole dataset. Only a hash per row is kept while scanning, so
+ * large datasets don't run out of memory; candidates are confirmed by comparing the rows in full.
  */
-export function detectDuplicateRecords(rows: any[]): DuplicateGroup[] {
-  const rowHashMaps: Record<string, number[]> = {};
-
-  // For extreme datasets, limit duplicate search to the first 20,000 stringified elements to prevent browser crashes
-  const sampleRows = rows.slice(0, 20000);
-
-  sampleRows.forEach((row, idx) => {
-    // Sort keys to normalize row string signature across any potential key ordering
-    const sortedKeys = Object.keys(row).sort();
-    const normalizedObj = sortedKeys.reduce((acc, key) => {
-      const val = row[key];
-      // Normalize dates or nested structures slightly to ensure consistent string comparing
-      if (val instanceof Date) {
-        acc[key] = val.toISOString();
-      } else if (typeof val === 'object' && val !== null) {
-        acc[key] = JSON.stringify(val);
-      } else {
-        acc[key] = val;
-      }
-      return acc;
-    }, {} as any);
-
-    const serialized = JSON.stringify(normalizedObj);
-    if (!rowHashMaps[serialized]) {
-      rowHashMaps[serialized] = [];
+export function findDuplicates(rows: any[]): DuplicateReport {
+  const byHash = new Map<number, number[]>();
+  for (let i = 0; i < rows.length; i++) {
+    const h = hash53(canonicalRow(rows[i] ?? {}));
+    const list = byHash.get(h);
+    if (list) list.push(i); else byHash.set(h, [i]);
+  }
+  const groups: DuplicateGroup[] = [];
+  for (const idx of byHash.values()) {
+    if (idx.length < 2) continue;
+    // Confirm: same hash must also be the same row (split true groups apart on a collision).
+    const exact = new Map<string, number[]>();
+    for (const i of idx) {
+      const key = canonicalRow(rows[i] ?? {});
+      const g = exact.get(key);
+      if (g) g.push(i); else exact.set(key, [i]);
     }
-    rowHashMaps[serialized].push(idx + 1); // 1-indexed for reader
-  });
+    for (const g of exact.values()) {
+      if (g.length < 2) continue;
+      const row = rows[g[0]] ?? {};
+      const shown = Object.fromEntries(Object.keys(row).sort().map(k => [k, row[k] instanceof Date ? (row[k] as Date).toISOString() : row[k]]));
+      groups.push({ rowString: JSON.stringify(shown), indices: g.map(i => i + 1) });
+    }
+  }
+  groups.sort((a, b) => a.indices[0] - b.indices[0]);
+  return { groups, extraRows: groups.reduce((a, g) => a + g.indices.length - 1, 0), rowsChecked: rows.length, totalRows: rows.length, complete: true };
+}
 
-  // Filter to find row collections where string representation exists more than once
-  return Object.entries(rowHashMaps)
-    .filter(([_, indices]) => indices.length > 1)
-    .map(([rowString, indices]) => ({
-      rowString,
-      indices
-    }));
+/** Duplicate groups across every row (see findDuplicates for the counts). */
+export function detectDuplicateRecords(rows: any[]): DuplicateGroup[] {
+  return findDuplicates(rows).groups;
 }
 
 /**
- * Discovers outliers using the Interquartile Range (IQR) method
+ * Outliers by the IQR rule. The count covers every row; the list of examples is capped.
  */
 export function findExtremeOutliers(rows: any[], columns: DatasetColumn[]): OutlierDetail[] {
-  const numericCols = columns.filter(col => col.type === 'numeric');
-  
-  return numericCols.map(col => {
-    const colName = col.name;
-    const vals = rows
-      .map(r => r[colName])
-      .filter((v): v is number => typeof v === 'number' && !isNaN(v) && v !== null);
-
-    if (vals.length === 0) {
-      return {
-        columnName: colName,
-        q1: 0,
-        q3: 0,
-        iqr: 0,
-        lowerBound: 0,
-        upperBound: 0,
-        outliers: []
-      };
+  return columns.filter(col => col.type === 'numeric').map(col => {
+    const { values } = numericValues(rows, col.name);
+    const sorted = sortedCopy(values);
+    const q1 = quantileSorted(sorted, 0.25), q3 = quantileSorted(sorted, 0.75);
+    const base = { columnName: col.name, eligible: values.length, method: 'IQR (1.5 x IQR beyond Q1 and Q3)' as const };
+    if (q1 === null || q3 === null) {
+      return { ...base, q1: null, q3: null, iqr: null, lowerBound: null, upperBound: null, totalCount: 0, outliers: [] };
     }
-
-    const { q1, q3 } = getQuartiles(vals);
-    const iqr = q3 - q1;
-    const lowerBound = q1 - 1.5 * iqr;
-    const upperBound = q3 + 1.5 * iqr;
-
+    const iqr = q3 - q1, lowerBound = q1 - 1.5 * iqr, upperBound = q3 + 1.5 * iqr;
     const outliers: { rowIndex: number; value: number }[] = [];
+    let totalCount = 0;
     rows.forEach((row, idx) => {
-      const val = row[colName];
-      if (typeof val === 'number' && !isNaN(val) && val !== null) {
-        if (val < lowerBound || val > upperBound) {
-          if (outliers.length < 100) {
-            outliers.push({
-              rowIndex: idx + 1,
-              value: val
-            });
-          }
-        }
-      }
+      const v = toNumber(row[col.name]);
+      if (v === null || (v >= lowerBound && v <= upperBound)) return;
+      totalCount++;
+      if (outliers.length < OUTLIER_EXAMPLE_CAP) outliers.push({ rowIndex: idx + 1, value: v });
     });
-
-    return {
-      columnName: colName,
-      q1: parseFloat(q1.toFixed(4)),
-      q3: parseFloat(q3.toFixed(4)),
-      iqr: parseFloat(iqr.toFixed(4)),
-      lowerBound: parseFloat(lowerBound.toFixed(4)),
-      upperBound: parseFloat(upperBound.toFixed(4)),
-      outliers
-    };
+    return { ...base, q1: roundOrNull(q1), q3: roundOrNull(q3), iqr: roundOrNull(iqr), lowerBound: roundOrNull(lowerBound), upperBound: roundOrNull(upperBound), totalCount, outliers };
   });
 }
 
-/**
- * Calculates Pearson Correlation Matrix between numeric features
- */
-export function computeCorrelationMatrix(rows: any[], columns: DatasetColumn[]): {
+/** Above this many rows, correlations use evenly spaced rows (and say so). */
+export const CORRELATION_ROW_CAP = 20000;
+
+export interface CorrelationMatrix {
   features: string[];
-  matrix: Record<string, Record<string, number>>;
-} {
-  const numericCols = columns.filter(col => col.type === 'numeric').map(col => col.name);
-  const matrix: Record<string, Record<string, number>> = {};
-  
-  if (numericCols.length === 0) {
-    return { features: [], matrix: {} };
+  /** Pearson r for each pair; null when it can't be computed (under 3 shared rows, or a column that doesn't vary). */
+  matrix: Record<string, Record<string, number | null>>;
+  /** Rows where both columns have a valid number (pairwise-complete). */
+  n: Record<string, Record<string, number>>;
+  method: 'pearson';
+  /** Rows the matrix was computed on, out of all rows. */
+  rowsUsed: number;
+  totalRows: number;
+  sampled: boolean;
+}
+
+/**
+ * Pearson correlations between numeric columns, each pair over the rows where both have a value.
+ */
+export function computeCorrelationMatrix(rows: any[], columns: DatasetColumn[]): CorrelationMatrix {
+  const features = columns.filter(col => col.type === 'numeric').map(col => col.name);
+  const step = Math.max(1, Math.ceil(rows.length / CORRELATION_ROW_CAP));
+  const used = step === 1 ? rows : rows.filter((_, i) => i % step === 0);
+  const data: Record<string, (number | null)[]> = {};
+  for (const f of features) data[f] = used.map(r => toNumber(r[f]));
+  const matrix: CorrelationMatrix['matrix'] = {}, n: CorrelationMatrix['n'] = {};
+  for (const a of features) { matrix[a] = {}; n[a] = {}; }
+  for (let i = 0; i < features.length; i++) {
+    for (let j = i; j < features.length; j++) {
+      const a = features[i], b = features[j], xa = data[a], xb = data[b];
+      let cnt = 0, sa = 0, sb = 0;
+      for (let k = 0; k < xa.length; k++) { const u = xa[k], v = xb[k]; if (u !== null && v !== null) { cnt++; sa += u; sb += v; } }
+      let r: number | null = null;
+      if (cnt >= 3) {
+        const ma = sa / cnt, mb = sb / cnt;
+        let num = 0, da = 0, db = 0;
+        for (let k = 0; k < xa.length; k++) {
+          const u = xa[k], v = xb[k];
+          if (u === null || v === null) continue;
+          num += (u - ma) * (v - mb); da += (u - ma) ** 2; db += (v - mb) ** 2;
+        }
+        r = da > 0 && db > 0 ? Math.max(-1, Math.min(1, num / Math.sqrt(da * db))) : null;
+      }
+      matrix[a][b] = matrix[b][a] = r === null ? null : parseFloat(r.toFixed(4));
+      n[a][b] = n[b][a] = cnt;
+    }
   }
-
-  // Pre-extract and clean valid arrays
-  const columnData: Record<string, number[]> = {};
-  
-  // Downsample to limit time complexity
-  const STEP = Math.max(1, Math.floor(rows.length / 5000));
-  const sampleRows = rows.filter((_, i) => i % STEP === 0);
-
-  numericCols.forEach(colName => {
-    columnData[colName] = sampleRows.map(r => {
-      const val = r[colName];
-      return typeof val === 'number' && !isNaN(val) && val !== null ? val : 0;
-    });
-  });
-
-  const rowCount = sampleRows.length;
-
-  // Initialize matrix
-  numericCols.forEach(colA => {
-    matrix[colA] = {};
-    numericCols.forEach(colB => {
-      if (colA === colB) {
-        matrix[colA][colB] = 1.0;
-        return;
-      }
-
-      const arrA = columnData[colA];
-      const arrB = columnData[colB];
-
-      const meanA = arrA.reduce((sum, v) => sum + v, 0) / rowCount;
-      const meanB = arrB.reduce((sum, v) => sum + v, 0) / rowCount;
-
-      let num = 0;
-      let denA = 0;
-      let denB = 0;
-
-      for (let i = 0; i < rowCount; i++) {
-        const diffA = arrA[i] - meanA;
-        const diffB = arrB[i] - meanB;
-        num += diffA * diffB;
-        denA += diffA * diffA;
-        denB += diffB * diffB;
-      }
-
-      const denom = Math.sqrt(denA * denB);
-      const coefficient = denom === 0 ? 0 : num / denom;
-      matrix[colA][colB] = parseFloat(coefficient.toFixed(4));
-    });
-  });
-
-  return {
-    features: numericCols,
-    matrix
-  };
+  return { features, matrix, n, method: 'pearson', rowsUsed: used.length, totalRows: rows.length, sampled: step > 1 };
 }
 
 /**

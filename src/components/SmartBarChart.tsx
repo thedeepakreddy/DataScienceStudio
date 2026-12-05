@@ -14,6 +14,9 @@ interface SmartBarChartProps {
 
 const COLORS = CHART_COLORS;
 
+/** Most categories a bar chart shows; the rest are counted in a note. */
+const BAR_LIMIT = 15;
+
 export default function SmartBarChart({ categoryColumn, valueColumn, aggregation: initialAgg = 'avg' }: SmartBarChartProps) {
   const { filteredData, categoryFilters, toggleCategoryFilter } = useDashboardContext();
   const selected = categoryFilters[categoryColumn] ?? [];
@@ -31,11 +34,16 @@ export default function SmartBarChart({ categoryColumn, valueColumn, aggregation
     );
   }
 
-  // Summarise each category (missing values never pull an average toward zero).
-  const chartData = byGroup(filteredData, categoryColumn, aggregation === 'count' ? undefined : valueColumn, aggregation)
+  // Summarise each category (missing values never pull an average toward zero). Categories with no
+  // valid values have no bar (not a 0), and when there are more than 15 the chart says so.
+  const groups = byGroup(filteredData, categoryColumn, aggregation === 'count' ? undefined : valueColumn, aggregation);
+  const ranked = groups
+    .filter((g): g is typeof g & { value: number } => g.value !== null)
     .map(g => ({ name: g.name, value: Math.round(g.value * 100) / 100 }))
-    .sort((a, b) => b.value - a.value)
-    .slice(0, 15); // limit to top 15
+    .sort((a, b) => b.value - a.value);
+  const chartData = ranked.slice(0, BAR_LIMIT);
+  const noValues = groups.length - ranked.length;
+  const hidden = ranked.length - chartData.length;
 
   const toggleLayout = () => {
     setLayout(prev => prev === 'horizontal' ? 'vertical' : 'horizontal');
@@ -58,6 +66,13 @@ export default function SmartBarChart({ categoryColumn, valueColumn, aggregation
         </div>
       </div>
 
+      {(hidden > 0 || noValues > 0) && (
+        <p className="-mt-2 mb-2 text-[11px] text-label-3">
+          {hidden > 0 && `Top ${chartData.length} of ${ranked.length.toLocaleString()} categories shown.`}
+          {hidden > 0 && noValues > 0 && ' '}
+          {noValues > 0 && `${noValues.toLocaleString()} ${noValues === 1 ? 'category has' : 'categories have'} no ${valueColumn} values.`}
+        </p>
+      )}
       <div className="w-full h-[280px]">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={chartData} layout={layout} margin={{ top: 10, right: 20, left: 0, bottom: 20 }}>

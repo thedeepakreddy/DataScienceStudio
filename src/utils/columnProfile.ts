@@ -5,6 +5,7 @@
  */
 
 import type { Dataset, DatasetColumn } from '../types';
+import { quantileSorted, sampleStdOf, sortedCopy, sumOf, toNumber } from './numeric';
 
 export const isEmpty = (v: unknown) => v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
 
@@ -18,26 +19,16 @@ export function profileColumn(name: string, type: DatasetColumn['type'], rows: R
   const statistics: DatasetColumn['statistics'] = {};
 
   if (type === 'numeric') {
-    const nums = filled.map(Number).filter(Number.isFinite);
+    // The shared definition of a number (./numeric): text such as "12" counts, true/false and words don't.
+    const nums = filled.map(toNumber).filter((v): v is number => v !== null);
     if (nums.length > 0) {
-      let min = nums[0];
-      let max = nums[0];
-      let sum = 0;
-      for (const v of nums) {
-        if (v < min) min = v;
-        if (v > max) max = v;
-        sum += v;
-      }
-      const mean = sum / nums.length;
-      const sorted = [...nums].sort((a, b) => a - b);
-      const mid = Math.floor(sorted.length / 2);
-      const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
-      const stdDev = Math.sqrt(nums.reduce((a, v) => a + (v - mean) ** 2, 0) / nums.length);
-      statistics.min = round4(min);
-      statistics.max = round4(max);
-      statistics.mean = round4(mean);
-      statistics.median = round4(median);
-      statistics.stdDev = round4(stdDev);
+      const sorted = sortedCopy(nums);
+      statistics.min = round4(sorted[0]);
+      statistics.max = round4(sorted[sorted.length - 1]);
+      statistics.mean = round4(sumOf(nums) / nums.length);
+      statistics.median = round4(quantileSorted(sorted, 0.5) as number);
+      // Sample standard deviation (n - 1), as pandas, R and Explore; a single value has none (0 spread).
+      statistics.stdDev = round4(sampleStdOf(nums) ?? 0);
     }
   }
 

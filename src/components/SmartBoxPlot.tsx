@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import { numericValues, toNumber } from '../utils/numeric';
 import { useDashboardContext } from './DashboardContext';
 
 interface SmartBoxPlotProps {
@@ -19,11 +20,11 @@ export default function SmartBoxPlot({ column, groupColumn }: SmartBoxPlotProps)
         // false and 0 are real values, not missing ones.
         key = key === undefined || key === null || key === '' ? 'Unknown' : String(key);
         if (!groups[key]) groups[key] = [];
-        const val = Number(row[column]);
-        if (!isNaN(val)) groups[key].push(val);
+        const val = toNumber(row[column]);
+        if (val !== null) groups[key].push(val);
       });
     } else {
-      const vals = filteredData.map(r => Number(r[column])).filter(v => !isNaN(v));
+      const vals = numericValues(filteredData, column).values;
       groups['All'] = vals;
     }
 

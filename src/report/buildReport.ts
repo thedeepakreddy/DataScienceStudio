@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { toNumber } from '../utils/numeric';
 import type { Dataset, MLResult } from '../types';
 import type { DatasetVersion, PinRecord, PinView, RunRecord, SavedDashboard } from '../utils/workspaceStore';
 import type { RegisteredModel } from '../utils/modelRegistry';
@@ -194,20 +195,21 @@ export function buildReport(x: ReportInputs): ReportDoc {
   const corrCols = nums.slice(0, 8).map(c => c.name);
   const matrix = corrCols.map(a => corrCols.map(b => {
     if (a === b) return 1;
-    const pairs = sample.map(row => [Number(row[a]), Number(row[b])]).filter(([u, v]) => isNum(u) && isNum(v));
+    // Pairwise-complete: only rows where both are numbers (an empty cell is not a 0).
+    const pairs = sample.map(row => [toNumber(row[a]), toNumber(row[b])]).filter((p): p is [number, number] => p[0] !== null && p[1] !== null);
     return pearson(pairs.map(p => p[0]), pairs.map(p => p[1]));
   }));
   sections.push({
     id: 'exploration', title: 'Exploratory analysis', intro: 'How the values are distributed and how the columns relate.',
     blocks: [
       ...findings.observations.length ? [{ id: 'eda-observations', kind: 'bullets' as const, title: 'Observations', items: findings.observations }] : [],
-      ...nums.slice(0, 4).map(c => ({ id: `hist-${c.name}`, kind: 'histogram' as const, caption: `Distribution of ${c.name}`, data: histogram(sample.map(r => Number(r[c.name])).filter(isNum)) })),
+      ...nums.slice(0, 4).map(c => ({ id: `hist-${c.name}`, kind: 'histogram' as const, caption: `Distribution of ${c.name}`, data: histogram(sample.map(r => toNumber(r[c.name])).filter((v): v is number => v !== null)) })),
       ...cats.map(c => {
         const counts = new Map<string, number>();
         for (const r of ds.rows) { const v = r[c.name]; if (v !== null && v !== undefined && v !== '') counts.set(String(v), (counts.get(String(v)) ?? 0) + 1); }
         return { id: `cat-${c.name}`, kind: 'bars' as const, caption: `Most common values of ${c.name}`, format: 'num' as const, data: [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([label, value]) => ({ label, value })) };
       }),
-      ...(corrCols.length >= 2 ? [{ id: 'eda-corr', kind: 'heatmap' as const, caption: 'Correlation between numeric columns (Pearson r)', columns: corrCols, matrix }] : []),
+      ...(corrCols.length >= 2 ? [{ id: 'eda-corr', kind: 'heatmap' as const, caption: `Correlation between numeric columns (Pearson r, each pair over the rows where both have a value${sample.length < ds.rows.length ? `; ${sample.length.toLocaleString()} evenly spaced rows of ${ds.rows.length.toLocaleString()}` : ''}; blank: too few values or no variation)`, columns: corrCols, matrix }] : []),
       ...runs.filter(r => r.kind === 'deep-eda').slice(0, 1).map(r => {
         const e = r.result as any;
         return { id: `deep-${r.id}`, kind: 'table' as const, caption: `Deep analysis (pandas, ${Number(e?.rowCount ?? 0).toLocaleString()} rows): unusual values`, columns: [{ key: 'column', label: 'Column' }, { key: 'n', label: 'Unusual', align: 'right' as const }, { key: 'share', label: 'Share', align: 'right' as const }, { key: 'range', label: 'Usual range' }],

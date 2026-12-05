@@ -1,6 +1,7 @@
 import React from 'react';
 import { useDashboardContext } from './DashboardContext';
 import { LineChart, Line, ResponsiveContainer, YAxis } from 'recharts';
+import { columnSummary } from '../utils/numeric';
 
 interface KPICardProps {
   column: string;
@@ -11,8 +12,9 @@ export default function KPICard({ column }: KPICardProps) {
 
   if (!filteredData || filteredData.length === 0) return null;
 
-  const values = filteredData.map(d => Number(d[column])).filter(v => !isNaN(v));
-  if (values.length === 0) {
+  // Only valid numbers count: an empty cell is not a 0 (Number(null) and Number('') are 0 in JavaScript).
+  const { values, n, missing, invalid, mean, min, max } = columnSummary(filteredData, column);
+  if (n === 0) {
     return (
       <div className="card p-4 flex flex-col justify-center min-h-32">
         <span className="text-xs text-label-2 truncate" title={column}>{column}</span>
@@ -21,10 +23,7 @@ export default function KPICard({ column }: KPICardProps) {
     );
   }
 
-  const sum = values.reduce((a, b) => a + b, 0);
-  const avg = sum / values.length;
-  const max = Math.max(...values);
-  const min = Math.min(...values);
+  const avg = mean as number;
   const format = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 
   // Sparkline of the most recent rows, for a sense of spread.
@@ -49,7 +48,10 @@ export default function KPICard({ column }: KPICardProps) {
       </div>
 
       <p className="mt-2 shrink-0 text-xs text-label-2 tabular-nums">
-        Range {format(min)} – {format(max)}
+        Range {format(min as number)} – {format(max as number)}
+      </p>
+      <p className="shrink-0 text-[11px] text-label-3 tabular-nums" title={missing + invalid ? `${missing.toLocaleString()} empty and ${invalid.toLocaleString()} not numbers, left out` : undefined}>
+        N = {n.toLocaleString()}{missing + invalid ? ` of ${filteredData.length.toLocaleString()} rows` : ''}
       </p>
     </div>
   );

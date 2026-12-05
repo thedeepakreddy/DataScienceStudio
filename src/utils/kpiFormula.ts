@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { maxOf, minOf } from './numeric';
 import { isEmpty } from './columnProfile';
 
 // KPI formulas such as  SUM(revenue) / COUNT()  or  AVG([Monthly Charges]) * 12.
@@ -128,8 +129,8 @@ function aggregate(fn: Fn, column: string | null, rows: Record<string, any>[]): 
   switch (fn) {
     case 'SUM': return nums.reduce((a, b) => a + b, 0);
     case 'AVG': return nums.reduce((a, b) => a + b, 0) / nums.length;
-    case 'MIN': return Math.min(...nums);
-    case 'MAX': return Math.max(...nums);
+    case 'MIN': return minOf(nums);
+    case 'MAX': return maxOf(nums);
     case 'MEDIAN': {
       const s = [...nums].sort((a, b) => a - b);
       const m = Math.floor(s.length / 2);

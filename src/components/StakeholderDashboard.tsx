@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { columnSummary, toNumber } from '../utils/numeric';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { usePipelineContext } from '../contexts/PipelineContext';
 import L from 'leaflet';
@@ -752,8 +753,8 @@ if __name__ == "__main__":
 
       // 2. Multiple numeric threshold checks
       for (const filter of numericFilters) {
-        const val = Number(row[filter.columnName]);
-        if (!isNaN(val)) {
+        const val = toNumber(row[filter.columnName]);
+        if (val !== null) {
           if (val < filter.currentMin || val > filter.currentMax) {
             return false;
           }
@@ -796,26 +797,14 @@ if __name__ == "__main__":
   );
 
   // Dynamic values computation for KPIs
-  const cumulativeValue = useMemo(() => {
-    if (filteredRows.length === 0 || !selectedKpiSumCol) return 0;
-    const sum = filteredRows.reduce((acc, r) => acc + (Number(r[selectedKpiSumCol]) || 0), 0);
-    return parseFloat(sum.toFixed(2));
-  }, [filteredRows, selectedKpiSumCol]);
-
-  const averageRatio = useMemo(() => {
-    if (filteredRows.length === 0 || !selectedKpiAvgCol) return 0;
-    const sum = filteredRows.reduce((acc, r) => acc + (Number(r[selectedKpiAvgCol]) || 0), 0);
-    return parseFloat((sum / filteredRows.length).toFixed(2));
-  }, [filteredRows, selectedKpiAvgCol]);
-
-  const maxValue = useMemo(() => {
-    if (filteredRows.length === 0 || !selectedKpiSumCol) return 0;
-    const max = filteredRows.reduce((a, r) => {
-      const val = Number(r[selectedKpiSumCol]) || 0;
-      return val > a ? val : a;
-    }, -Infinity);
-    return max === -Infinity ? 0 : parseFloat(max.toFixed(2));
-  }, [filteredRows, selectedKpiSumCol]);
+  // KPIs over valid numbers only: an empty cell is neither a 0 nor part of the average's denominator.
+  // Null when there are no valid values (shown as a dash), never 0.
+  const sumSummary = useMemo(() => (selectedKpiSumCol ? columnSummary(filteredRows, selectedKpiSumCol) : null), [filteredRows, selectedKpiSumCol]);
+  const avgSummary = useMemo(() => (selectedKpiAvgCol ? columnSummary(filteredRows, selectedKpiAvgCol) : null), [filteredRows, selectedKpiAvgCol]);
+  const cumulativeValue = sumSummary && sumSummary.n ? parseFloat(sumSummary.values.reduce((a, b) => a + b, 0).toFixed(2)) : null;
+  const averageRatio = avgSummary && avgSummary.mean !== null ? parseFloat(avgSummary.mean.toFixed(2)) : null;
+  const maxValue = sumSummary && sumSummary.max !== null ? parseFloat(sumSummary.max.toFixed(2)) : null;
+  const kpiText = (v: number | null) => (v === null ? '—' : v.toLocaleString());
 
   // Chart data 1: Volume segment counts matching the selected categorical display
   const [segmentDisplayCol, setSegmentDisplayCol] = useState(categoricalCols[0]?.name || '');
@@ -1062,8 +1051,8 @@ if __name__ == "__main__":
                 Sum Metric Value
               </p>
               
-              <p className="text-lg font-semibold text-label tabular-nums leading-none truncate" title={`$${cumulativeValue.toLocaleString()}`}>
-                ${cumulativeValue.toLocaleString()}
+              <p className="text-lg font-semibold text-label tabular-nums leading-none truncate" title={`${kpiText(cumulativeValue)} over ${sumSummary?.n.toLocaleString() ?? 0} values`}>
+                {kpiText(cumulativeValue)}
               </p>
             </div>
             
@@ -1096,8 +1085,11 @@ if __name__ == "__main__":
                 Average Value
               </p>
               
-              <p className="text-lg font-semibold text-label tabular-nums leading-none truncate" title={averageRatio.toString()}>
-                {averageRatio}
+              <p className="text-lg font-semibold text-label tabular-nums leading-none truncate" title={`${kpiText(averageRatio)}: mean over ${avgSummary?.n.toLocaleString() ?? 0} valid values (empty cells left out)`}>
+                {kpiText(averageRatio)}
+              </p>
+              <p className="text-[10px] text-label-3 tabular-nums leading-none">
+                N = {avgSummary?.n.toLocaleString() ?? 0}
               </p>
             </div>
             
@@ -1126,8 +1118,8 @@ if __name__ == "__main__":
         <div className="bg-surface border border-separator p-3 rounded-xl shadow-sm flex items-center justify-between hover:border-separator-strong transition-all duration-300">
           <div className="space-y-0.5 block truncate">
             <p className="text-[11px] font-medium text-label-2 tabular-nums">Extreme Ceiling Peak</p>
-            <p className="text-lg font-semibold text-label tabular-nums leading-none truncate" title={`$${maxValue.toLocaleString()}`}>
-              ${maxValue.toLocaleString()}
+            <p className="text-lg font-semibold text-label tabular-nums leading-none truncate" title={kpiText(maxValue)}>
+              {kpiText(maxValue)}
             </p>
             <p className="text-[11px] text-blue font-semibold tabular-nums">
               Max of active sum metrics

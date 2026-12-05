@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react';
+import { columnSummary, toNumber } from '../utils/numeric';
 import AiIcon from './AiIcon';
 import { useDashboardContext } from './DashboardContext';
 import { usePipelineContext } from '../contexts/PipelineContext';
@@ -56,8 +57,8 @@ function buildLocalInsights(rows: any[], metrics: { name: string; average: numbe
   for (const m of metrics.filter(m => m.count > 0).slice(0, 2)) {
     let min = Infinity, max = -Infinity;
     for (const r of rows) {
-      const v = Number(r[m.name]);
-      if (!isNaN(v)) { if (v < min) min = v; if (v > max) max = v; }
+      const v = toNumber(r[m.name]);
+      if (v !== null) { if (v < min) min = v; if (v > max) max = v; }
     }
     insights.push(`${m.name} averages ${fmt(m.average)}, ranging from ${fmt(min)} to ${fmt(max)}.`);
   }
@@ -247,8 +248,8 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
     // Numeric slicers (simulating logic)
     for (const [col, slicer] of Object.entries(numericSlicers as Record<string, any>)) {
       _data = _data.filter((r: any) => {
-        const val = Number(r[col]);
-        if (isNaN(val)) return true; // skip non-numbers
+        const val = toNumber(r[col]);
+        if (val === null) return true; // empty or not a number: the slicer doesn't apply
         return val >= (slicer.currentMin ?? -Infinity) && val <= (slicer.currentMax ?? Infinity);
       });
     }
@@ -337,9 +338,9 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
       const summary = {
          rowCount: filteredData.length,
          metrics: config?.topKPIs?.map((kpi: string) => {
-           const vals = filteredData.map(d => Number(d[kpi])).filter(n => !isNaN(n));
+           const { values: vals, mean } = columnSummary(filteredData, kpi);
            const sum = vals.reduce((a, b) => a + b, 0);
-           return { name: kpi, average: vals.length ? (sum / vals.length) : 0, sum, count: vals.length };
+           return { name: kpi, average: mean, sum, count: vals.length };
          })
       };
       const response = await apiFetch('/api/dashboard/insight-banner', {
@@ -374,8 +375,8 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
 
   // Built-in insights are recomputed from the rows on screen, so they follow the filters.
   const localMetrics = (config?.topKPIs ?? []).map((kpi: string) => {
-    const vals = filteredData.map((d: any) => Number(d[kpi])).filter((n: number) => !isNaN(n));
-    return { name: kpi, average: vals.length ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : 0, count: vals.length };
+    const { n, mean } = columnSummary(filteredData, kpi);
+    return { name: kpi, average: mean ?? 0, count: n };
   });
   const shownInsights: string[] | null = insightBannerData && !insightsAreAi
     ? buildLocalInsights(filteredData, localMetrics)
