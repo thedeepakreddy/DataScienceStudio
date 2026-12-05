@@ -389,7 +389,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
 
         <div className="mt-4" />
         <ImportSources upload={<>
-        <div className={`grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
+        <div className={`grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : ''}`}>
           <ImportHero compact dragging={isDragging} reading={readingFile} maxMb={MAX_FILE_BYTES / 1048576}
             onOpen={() => fileInputRef.current?.click()}
             dropHandlers={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}
@@ -443,7 +443,7 @@ export default function DataUploader({ onDatasetLoaded, currentDataset, onProcee
       <section aria-labelledby="source-heading">
         <h2 id="source-heading" className="sr-only">Add your data</h2>
         <ImportSources upload={<>
-        <div className={`grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[1.35fr_1fr]' : ''}`}>
+        <div className={`grid grid-cols-1 gap-5 ${expertMode ? 'lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]' : ''}`}>
           <ImportHero dragging={isDragging} reading={readingFile} maxMb={MAX_FILE_BYTES / 1048576}
             onOpen={() => fileInputRef.current?.click()}
             dropHandlers={{ onDragOver: handleDragOver, onDragLeave: handleDragLeave, onDrop: handleDrop }}

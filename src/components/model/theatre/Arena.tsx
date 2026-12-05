@@ -43,7 +43,7 @@ export default function Arena({ runners, previousOrder, metric = 'Accuracy', dar
 
   const colour = (i: number) => sys(SERIES[i % SERIES.length], dark);
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_300px] gap-6 lg:gap-8" style={{ fontFamily: SF }}>
+    <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-6 lg:gap-8" style={{ fontFamily: SF }}>
       <figure className="min-w-0 m-0">
         <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto block overflow-visible" role="img" aria-label={`${metric} after each fold, per algorithm`}>
           <defs>

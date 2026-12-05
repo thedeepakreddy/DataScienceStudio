@@ -156,8 +156,8 @@ function AskScene({ f, dataset, advanced, setAdvanced, showAll, setShowAll, pick
   const shown = showAll ? candidates : [candidates.find(c => c.name === f.target), ...candidates.filter(c => c.name !== f.target)].filter(Boolean).slice(0, 6) as typeof candidates;
   const kind = f.task === 'regression' ? 'An amount (regression)' : f.binary ? 'Yes / no (binary classification)' : 'A category (classification)';
   return (
-    <section className="grid grid-cols-1 xl:grid-cols-[1.2fr_1fr] gap-8 animate-fade-in">
-      <div className="space-y-6">
+    <section className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-8 animate-fade-in">
+      <div className="space-y-6 min-w-0">
         <div>
           <h2 className="text-[30px] sm:text-[38px] leading-[1.08] font-bold tracking-[-0.02em] text-label">What do you want to predict?</h2>
           <p className="mt-2 text-[17px] text-label-2 max-w-xl">Choose a column. The studio tries every suitable algorithm on your {dataset.rowCount.toLocaleString()} rows, tunes each one, and shows how well the best really works on rows it never saw.</p>
@@ -181,7 +181,7 @@ function AskScene({ f, dataset, advanced, setAdvanced, showAll, setShowAll, pick
       </div>
 
       {/* Every training setting, in one settings panel. */}
-      <div className="space-y-6">
+      <div className="space-y-6 min-w-0">
         <Group title="What to predict" footer={kind}>
           <Row label="Predict" htmlFor="automl-target" last>
             <RowSelect id="automl-target" data-agent="automl-target" value={f.target} onChange={e => f.setTarget(e.target.value)}>
