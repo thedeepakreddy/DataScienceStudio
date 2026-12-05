@@ -340,7 +340,15 @@ function createOidcClient(cfg: AuthConfig, provider: OidcProvider | null, deps: 
         client_secret: provider.clientSecret, code_verifier: flow.verifier }).toString(),
       signal: AbortSignal.timeout(15_000),
     });
-    if (!tokenRes.ok) return { error: 'token_exchange_failed' };
+    if (!tokenRes.ok) {
+      // Log only Google's short machine-readable error code; never log the response body,
+      // which could contain sensitive authentication data.
+      const body = await tokenRes.json().catch(() => ({})) as { error?: unknown };
+      const errorCode = typeof body.error === 'string' && /^[a-z0-9_]{1,80}$/i.test(body.error)
+        ? body.error : `http_${tokenRes.status}`;
+      console.error(`[auth] ${provider.id} token exchange rejected: ${errorCode}`);
+      return { error: 'token_exchange_failed' };
+    }
     const tokens = await tokenRes.json() as { id_token?: string };
     if (!tokens.id_token) return { error: 'no_id_token' };
     let claims: Record<string, unknown>;
