@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import React, { useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
 import AiIcon from './components/AiIcon';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -25,12 +25,6 @@ import {
   X,
 } from 'lucide-react';
 import { Dataset, MLResult } from './types';
-import DataUploader from './components/DataUploader';
-import DataCleaning from './components/DataCleaning';
-import EDAReport from './components/EDAReport';
-import MLPipeline from './components/MLPipeline';
-import StakeholderDashboard from './components/StakeholderDashboard';
-import ReportsHub from './components/ReportsHub';
 import AssistiveTouchBot from './components/AssistiveTouchBot';
 import StageNavigation from './components/StageNavigation';
 import StageHeader from './components/StageHeader';
@@ -51,16 +45,12 @@ import RemoveDatasetButton from './components/RemoveDatasetButton';
 import { usePipelineContext, PipelineStage } from './contexts/PipelineContext';
 import { STAGES, STAGE_ORDER } from './stages';
 import { apiFetch, API_SETTLED_EVENT } from './utils/api';
-import StatisticsStage from './components/StatisticsStage';
 import HistorySheet from './components/HistorySheet';
 import JobsButton from './components/JobsButton';
-import ExperimentsPanel from './components/ExperimentsPanel';
-import ModelStage from './components/model/ModelStage';
 import StageKeep, { stageDirection } from './components/StageKeep';
 import AboutYouPanel from './components/auth/AboutYouPanel';
 import { PinTargetContext } from './components/pins/PinButton';
 import { StudioDataContext } from './components/engine/UseEngineDataset';
-import DeployPanel from './components/DeployPanel';
 import SwarmPanel from './components/SwarmPanel';
 import MoreMenu from './components/MoreMenu';
 import AgentCursorLayer from './components/AgentCursorLayer';
@@ -79,13 +69,52 @@ import { WorkspaceContext, RunInput } from './contexts/WorkspaceContext';
 import { describeChange } from './utils/describeChange';
 import { usageAnalyticsAllowed } from './utils/privacy';
 import CatalogSyncBar from './components/CatalogSyncBar';
-import NotebookView from './components/notebook/NotebookView';
-import JupyterNotebookView from './components/notebook/JupyterNotebookView';
 import { followCatalog, syncActiveVersion } from './engine/catalogSync';
 import type { AppliedOperation } from './operations/registry';
 import {
   DatasetVersion, clearWorkspace, exportWorkspace, getVersion, importWorkspace, listVersions, loadSession, recordRun, saveModelFile, saveSession, saveVersion,
 } from './utils/workspaceStore';
+
+// The studio's screens load on their own (the front page doesn't wait for them), and are fetched
+// in the background once the page is idle, so they're ready when someone opens the studio.
+const screens = {
+  DataUploader: () => import('./components/DataUploader'),
+  DataCleaning: () => import('./components/DataCleaning'),
+  EDAReport: () => import('./components/EDAReport'),
+  MLPipeline: () => import('./components/MLPipeline'),
+  StakeholderDashboard: () => import('./components/StakeholderDashboard'),
+  ReportsHub: () => import('./components/ReportsHub'),
+  StatisticsStage: () => import('./components/StatisticsStage'),
+  ExperimentsPanel: () => import('./components/ExperimentsPanel'),
+  ModelStage: () => import('./components/model/ModelStage'),
+  DeployPanel: () => import('./components/DeployPanel'),
+  NotebookView: () => import('./components/notebook/NotebookView'),
+  JupyterNotebookView: () => import('./components/notebook/JupyterNotebookView'),
+};
+/** A screen that loads on its own, inside its own loading boundary (nothing around it waits or re-runs). */
+function screen<P extends object>(L: React.LazyExoticComponent<React.ComponentType<P>>): React.FC<P> {
+  return function Screen(props: P) {
+    return (
+      <Suspense fallback={<div role="status" className="flex items-center justify-center py-24"><Orb state="weaving" size={64} label="Opening" /></div>}>
+        <L {...props} />
+      </Suspense>
+    );
+  };
+}
+const DataUploader = screen(lazy(screens.DataUploader));
+const DataCleaning = screen(lazy(screens.DataCleaning));
+const EDAReport = screen(lazy(screens.EDAReport));
+const MLPipeline = screen(lazy(screens.MLPipeline));
+const StakeholderDashboard = screen(lazy(screens.StakeholderDashboard));
+const ReportsHub = screen(lazy(screens.ReportsHub));
+const StatisticsStage = screen(lazy(screens.StatisticsStage));
+const ExperimentsPanel = screen(lazy(screens.ExperimentsPanel));
+const ModelStage = screen(lazy(screens.ModelStage));
+const DeployPanel = screen(lazy(screens.DeployPanel));
+const NotebookView = screen(lazy(screens.NotebookView));
+const JupyterNotebookView = screen(lazy(screens.JupyterNotebookView));
+const preloadScreens = () => { for (const load of Object.values(screens)) void load().catch(() => {}); };
+
 
 type Theme = 'light' | 'dark';
 
@@ -104,6 +133,14 @@ export default function App() {
   const closeLanding = useCallback(() => {
     setShowLanding(false);
     try { sessionStorage.setItem('studio.entered', '1'); } catch { /* the front page shows again next time */ }
+  }, []);
+  // Fetch the studio's screens once the page is idle (at once when the studio is what shows).
+  useEffect(() => {
+    if (!showLanding) { preloadScreens(); return; }
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number };
+    const t = setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(preloadScreens, { timeout: 4000 }) : preloadScreens()), 2500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   // Back from signing in on the front page (?studio=1): straight into the studio once signed in.
   const [enterAfterSignIn] = useState(() => new URLSearchParams(window.location.search).get('studio') === '1');
@@ -795,7 +832,9 @@ export default function App() {
     <div className="min-h-screen flex flex-col bg-canvas text-label" id="workstation_app">
 
       {/* Toolbar: identity on the left, global controls on the right. */}
-      <header className="bg-canvas">
+      {/* While the front page covers the studio, the studio isn't laid out (state is kept): nothing
+          shifts unseen behind it (layout shift counts it), and a phone does less work while it loads. */}
+      <header className="bg-canvas" hidden={showLanding}>
         <div className="mx-auto max-w-[1400px] h-14 px-4 sm:px-6 flex items-center justify-between gap-2 sm:gap-3">
           <button
             type="button"
@@ -902,7 +941,7 @@ export default function App() {
       </header>
 
       {/* Stage bar: the seven-step workflow. Stays in view while the page scrolls. */}
-      <div className="material sticky top-0 z-40 border-b border-separator">
+      <div className="material sticky top-0 z-40 border-b border-separator" hidden={showLanding}>
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <div className="hidden xl:block flex-1" aria-hidden="true" />
           {/* The steps scroll inside their own box on narrow screens; the notebooks wrap to their own row. */}
@@ -974,7 +1013,7 @@ export default function App() {
 
       <CatalogSyncBar onKeepMine={keepMineInCatalog} />
 
-      <main className="flex-1 w-full mx-auto max-w-[1400px] px-4 sm:px-6 pt-8 sm:pt-12 pb-16">
+      <main className="flex-1 w-full mx-auto max-w-[1400px] px-4 sm:px-6 pt-8 sm:pt-12 pb-16" hidden={showLanding}>
         {errorLine && (
           <div role="alert" className="mb-6 flex items-start gap-3 rounded-2xl bg-red/10 px-4 py-3 text-sm text-red">
             <AlertTriangle className="w-[18px] h-[18px] shrink-0 mt-0.5" />
@@ -1227,7 +1266,7 @@ export default function App() {
         </div>
       </main>
 
-      <footer className="border-t border-separator">
+      <footer className="border-t border-separator" hidden={showLanding}>
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-label-3">
           <span className="font-brand text-label-2">Data Science Studio</span>
           <span>

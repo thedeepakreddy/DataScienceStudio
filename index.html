@@ -85,12 +85,29 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Geist:wght@300;400;500;600&family=Geist+Mono:wght@400;500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <style>
-      /* The prerendered front page (added by scripts/seo_build.ts) is for clients without
-         JavaScript, such as crawlers that don't run scripts. With JavaScript, the app draws it. */
-      .js #root > [data-prerender] { display: none; }
+      /* The prerendered front page (added by scripts/seo_build.ts) is the same page React draws.
+         It shows at once (no waiting for the app's JavaScript) wherever the app would open on the
+         front page, and React replaces it when it starts; elsewhere (the studio, /owner, a sign-in
+         window) it stays hidden. Crawlers without JavaScript always read it. */
+      .js:not(.show-prerender) #root > [data-prerender] { display: none; }
+      /* The page was already on screen: React's copy doesn't play the entrance again. */
+      .show-prerender [data-landing] .lp-rise { animation: none; }
     </style>
     <script>
       document.documentElement.classList.add('js');
+      // Show the prerendered front page only where the app opens on it: "/", not yet entered in
+      // this tab (App.tsx: sessionStorage studio.entered), not returning from sign-in (?studio=1)
+      // and not a GitHub sign-in window.
+      (function () {
+        try {
+          var entered = false;
+          try { entered = sessionStorage.getItem('studio.entered') === '1'; } catch (e) {}
+          var q = location.search;
+          if (location.pathname === '/' && !entered && !/[?&]studio=1/.test(q) && !/[?&](github|code|installation_id)=/.test(q)) {
+            document.documentElement.classList.add('show-prerender');
+          }
+        } catch (e) {}
+      })();
       // Apply the saved (or system) appearance before first paint to avoid a flash.
       (function () {
         try {

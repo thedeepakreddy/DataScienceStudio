@@ -17,7 +17,7 @@ import type { DatasetVersion } from '../utils/workspaceStore';
 
 const URL_ = process.env.ENGINE_IT_URL;
 const tenant = `it-${Math.random().toString(36).slice(2, 10)}`;
-const withTenant = (f: typeof fetch): typeof fetch => (input, init = {}) =>
+const withTenant = (f: typeof fetch): typeof fetch => (input, init: RequestInit = {}) =>
   f(input, { ...init, headers: { ...(init.headers as Record<string, string> | undefined), 'X-Engine-Tenant': tenant } });
 const client = URL_ ? createEngineClient({ base: `${URL_}/v2`, fetch: withTenant(fetch), plainFetch: withTenant(fetch) }) : null;
 
