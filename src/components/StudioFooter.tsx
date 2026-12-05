@@ -17,8 +17,11 @@ function Links({ title, links, wide = false }: { title: string; links: FooterLin
         {links.map(l => (
           <li key={l.href}>
             <a href={l.href} {...(l.external ? { target: '_blank', rel: 'noopener' } : {})}
-              className="inline-flex items-center gap-1 text-[13px] text-label-2 hover:text-label transition-colors">
-              {l.label}{l.external && <ArrowUpRight className="w-3 h-3 text-label-3" aria-label="(opens in a new tab)" />}
+              className="group block text-[13px] text-label-2 hover:text-label transition-colors">
+              <span className="inline-flex items-center gap-1">
+                {l.label}{l.external && <ArrowUpRight className="w-3 h-3 text-label-3" aria-label="(opens in a new tab)" />}
+              </span>
+              {l.note && <span className="mt-0.5 block text-[12px] leading-snug text-label-3">{l.note}</span>}
             </a>
           </li>
         ))}
@@ -50,12 +53,9 @@ export default function StudioFooter({ hidden }: { hidden?: boolean }) {
         </nav>
       </div>
       <div className="border-t border-separator">
-        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-4 flex flex-col-reverse sm:flex-row items-center justify-between gap-2 text-[12px] text-label-3">
-          <span>{COPYRIGHT}. All rights reserved.</span>
-          <span className="flex items-center gap-3">
-            {LEGAL.map(l => <a key={l.href} href={l.href} className="hover:text-label transition-colors">{l.label}</a>)}
-          </span>
-        </div>
+        <p className="mx-auto max-w-[1400px] px-4 sm:px-6 py-4 text-center sm:text-left text-[12px] text-label-3">
+          {COPYRIGHT}. All rights reserved.
+        </p>
       </div>
     </footer>
   );

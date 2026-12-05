@@ -571,9 +571,6 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
           <div className="lg:border-r lg:border-dashed pr-8" style={{ borderColor: C.line }}>
             <div className="flex items-center gap-2.5"><AppIcon size={28} tone="onDark" /><span className="font-brand text-[20px] leading-none">Data Science Studio</span></div>
             <p className="mt-4 text-[14px]" style={{ color: C.mute }}>{COPYRIGHT}</p>
-            <p className="mt-2 text-[14px]" style={{ color: C.mute }}>
-              <a href="/privacy.html" className="lp-foot">Privacy</a> · <a href="/terms.html" className="lp-foot">Terms</a>
-            </p>
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <LinkedinLink tone="dark" />
               <SupportLink tone="dark" />
@@ -608,8 +605,11 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               <ul className="mt-4 space-y-3">
                 {PRODUCTS.map(l => (
                   <li key={l.href}>
-                    <a className="lp-foot inline-flex items-center gap-1" href={l.href} {...(l.external ? { target: '_blank', rel: 'noopener' } : {})}>
-                      {l.label}{l.external && <ArrowUpRight className="w-3.5 h-3.5" aria-label="(opens in a new tab)" />}
+                    <a className="lp-foot block" href={l.href} {...(l.external ? { target: '_blank', rel: 'noopener' } : {})}>
+                      <span className="inline-flex items-center gap-1">
+                        {l.label}{l.external && <ArrowUpRight className="w-3.5 h-3.5" aria-label="(opens in a new tab)" />}
+                      </span>
+                      {l.note && <span className="mt-1 block text-[13px] leading-snug opacity-60">{l.note}</span>}
                     </a>
                   </li>
                 ))}

@@ -18,7 +18,7 @@ export const GUIDES: FooterLink[] = [
 /** Deepak Reddy's products. */
 export const PRODUCTS: FooterLink[] = [
   { href: '/', label: 'Data Science Studio' },
-  { href: 'https://arc-ai.run.place', label: 'ARC', external: true },
+  { href: 'https://arc-ai.run.place', label: 'ARC', note: 'AI Runtime & Connectivity', external: true },
 ];
 
 export const LEGAL: FooterLink[] = [
