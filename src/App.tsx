@@ -1269,16 +1269,15 @@ export default function App() {
       <footer className="border-t border-separator" hidden={showLanding}>
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-label-3">
           <span className="font-brand text-label-2">Data Science Studio</span>
-          <span>
-            Designed and engineered by{' '}
-            <button
-              type="button"
-              onClick={() => setIsAboutModalOpen(true)}
-              className="text-blue hover:underline rounded"
-            >
-              Deepak Reddy
-            </button>
-          </span>
+          <a
+            href="https://www.linkedin.com/company/ai-datasciencestudio"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Data Science Studio on LinkedIn"
+            className="text-blue hover:underline rounded"
+          >
+            <Linkedin className="w-4 h-4" aria-hidden="true" />
+          </a>
         </div>
       </footer>
 
