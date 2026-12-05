@@ -428,15 +428,13 @@ export async function createGpuField(canvas: HTMLCanvasElement, opts: {
   const rectOn = new Array(MAX_RECTS).fill(0);
   let viewW = 1, viewH = 1, worldH = 1;
 
-  // The intro: collapse, charge, detonate, write the name, flow into the globe as the page rises.
+  // The intro, behind the page (which is already visible): collapse, charge, detonate, and the
+  // burst settles into the globe. It no longer writes the name: the headline says it, and the page
+  // must not wait for the intro (search engines and slow phones would see a black screen).
   type Intro = { at: number; from: number; to: number; dur: number; spring?: number; turb?: number; shock?: number; heat?: number; done?: boolean };
   const introSteps: Intro[] = opts.intro ? [
     { at: 0.0, from: 6, to: 6, dur: 0.1, spring: 2.5, turb: 0.15, heat: 0.2 },
-    { at: 1.7, from: 6, to: 5, dur: 1.1, spring: 13, turb: 2.6, shock: 3.2, heat: 1 },
-    // The name locks crisp: no turbulence, tight springs, held about three seconds.
-    { at: 2.7, from: 5, to: 5, dur: 0.1, spring: 34, turb: 0, heat: 0.35 },
-    // Then the letters flow softly into the globe (no burst) while the page rises over them.
-    { at: 6.2, from: 5, to: 0, dur: 2.4, spring: 8, turb: 0.45, heat: 0.4, done: true },
+    { at: 1.7, from: 6, to: 0, dur: 2.4, spring: 9, turb: 2.2, shock: 3.2, heat: 1, done: true },
   ] : [];
   let chargeHold = 0, introClock = 0, introAt = 0, introStep = -1, introOn = opts.intro, introA = 0, introB = 0, introMix = 1, introMixDur = 1, introSince = 0;
 

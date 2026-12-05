@@ -30,6 +30,7 @@ import { acctOf, createTelemetry, isOwner, ownerEmails, type OwnerState } from '
 import { maskIp, openGeo, type GeoLookup } from './geo';
 import { appRoute, buildRobots, buildSitemap, canonicalRedirect, sitemapFromPages } from './src/seo/site';
 import { sourcePages } from './src/seo/files';
+import { isPrivateBuildFile } from './publicFiles';
 import {
   METER_FIELD, TIER_NAMES, baseTier, ownKeysAllowed, chargeOf, createUsageLedger, describeStop, effectiveLimits, hashId, meterView, readUsagePolicy, scaleLimits,
   usageKey, usedIn, type Charge, type Meter, type PersonRule, type Stop, type Subject, type Ticket, type Tier, type TierLimits, type Win,
@@ -3268,6 +3269,8 @@ async function start() {
   } else {
     // Production serving from dist/
     const distPath = path.join(process.cwd(), 'dist');
+    // The server bundle lives in dist/ too: never serve it, or any source map.
+    app.use((req, res, next) => (isPrivateBuildFile(req.path) ? res.status(404).type('text/plain').send('Not found') : next()));
     // Hashed assets never change, so they're kept for a year; the page itself is always checked
     // again, so a new deploy reaches people on their next load.
     app.use(express.static(distPath, {

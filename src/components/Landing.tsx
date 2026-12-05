@@ -269,7 +269,9 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
   const demo = useMemo(() => demoResults(), []);
   const [menu, setMenu] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // The opening: the 3D intro plays while the page waits; 'done' reveals the page.
+  // The opening: the 3D field gathers and bursts behind the page, which is visible from the first
+  // moment (content never waits for the intro: crawlers, slow phones and failed WebGL all see it).
+  // 'done' only tells the motion that the burst is over (the hero's agents arrive then).
   const [intro, setIntro] = useState<'playing' | 'done'>(() => (still() ? 'done' : 'playing'));
   const skipRef = useRef<() => void>(() => setIntro('done'));
   const scroller = useRef<HTMLDivElement>(null);
@@ -286,8 +288,8 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
     // ?lpintro=0.2 plays the intro in slow motion (for checking it frame by frame).
     const introSpeed = Math.min(1, Math.max(0.05, Number(new URLSearchParams(window.location.search).get('lpintro')) || 1));
     const reveal = () => { if (!cancelled) setIntro('done'); };
-    // If anything goes wrong or is slow, the page shows anyway: 12 s to start,
-    // then at most 7 s of intro.
+    // If anything goes wrong or is slow, the burst is marked over anyway: 12 s to start,
+    // then at most 9.5 s (the page itself is visible all along).
     let safety = setTimeout(reveal, 12000);
     Promise.all([import('./landingScene'), import('./landingMotion'), import('./landingGpu')]).then(async ([{ createDataField }, { initLandingMotion }, gpuMod]) => {
       if (cancelled) return;
@@ -421,7 +423,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
 
   return (
     <div ref={scroller} role="dialog" aria-modal="true" aria-label="Data Science Studio" data-landing data-intro={intro}
-      className={`fixed inset-0 z-[10000] overflow-x-hidden ${intro === 'done' ? 'overflow-y-auto' : 'overflow-hidden'}`}
+      className="fixed inset-0 z-[10000] overflow-x-hidden overflow-y-auto"
       style={{ background: C.bg, color: C.text, opacity: leaving ? 0 : 1, transition: 'opacity 380ms ease', fontFamily: LP_SANS, colorScheme: 'dark', fontFeatureSettings: '"ss01", "cv11"', WebkitFontSmoothing: 'antialiased' }}>
 
       {/* Try for free: sign in first, then straight into the studio. */}
@@ -431,13 +433,6 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
       <canvas ref={canvas} aria-hidden="true" className="fixed inset-0 w-full h-full pointer-events-none" style={{ zIndex: 0 }} />
       <PageCursors />
 
-      {/* While the intro plays: a quiet line and a way to skip it. */}
-      {intro === 'playing' && (
-        <div className="fixed inset-x-0 bottom-0 z-40 flex flex-col items-center gap-3 pb-10 pointer-events-none lp-intro-ui">
-          <p className="font-eyebrow text-[15px] tracking-[0.2em]" style={{ color: 'rgba(245,245,245,0.55)' }}>SQL · statistics · machine learning · dashboards · one studio</p>
-          <button type="button" onClick={() => skipRef.current()} className="pointer-events-auto text-[13px] px-4 py-1.5 rounded-full lp-dark-btn" style={{ background: 'rgba(29,29,29,0.7)' }}>Skip intro</button>
-        </div>
-      )}
 
       {/* Header */}
       <header className="sticky top-0 z-30" style={{ background: 'rgba(10,10,10,0.82)', backdropFilter: 'blur(14px)', WebkitBackdropFilter: 'blur(14px)', borderBottom: `1px solid ${C.line}` }}>

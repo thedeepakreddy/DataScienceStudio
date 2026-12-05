@@ -1070,10 +1070,6 @@
 [data-landing] [data-tilt], [data-landing] [data-burst], [data-landing] [data-flip], [data-landing] [data-step] { transform-style: preserve-3d; will-change: transform; }
 
 /* ---- Front page intro (landingGpu.ts): the page waits in the dark, then rises in ---- */
-[data-landing] > :not(canvas):not(.lp-intro-ui) { transition: opacity 900ms cubic-bezier(.16,.8,.24,1); }
-[data-landing][data-intro="playing"] > :not(canvas):not(.lp-intro-ui) { opacity: 0; pointer-events: none; }
-[data-landing]:not([data-intro="done"]) .lp-rise { animation: none; opacity: 0; }
-.lp-intro-ui { animation: lp-fade-in 800ms ease 600ms both; }
 @keyframes lp-fade-in { from { opacity: 0; } to { opacity: 1; } }
 
 /* ---- Panels and the field as one ---- */
