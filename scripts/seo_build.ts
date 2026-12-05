@@ -7,13 +7,14 @@
  *      hide it (index.html adds the "js" class) and the app draws the page as before.
  *   2. Checks every built HTML page's title, description, canonical link, sharing tags and
  *      JSON-LD (src/seo/site.ts), and stops the build if one is wrong.
- *   3. Writes dist/sitemap.xml from those pages (noindex pages left out) and dist/robots.txt.
+ *   3. Writes dist/sitemap.xml from those pages (noindex pages left out), dist/robots.txt, and
+ *      dist/llms.txt (a guide for AI assistants made from the same pages' titles and descriptions).
  *
  *   npx tsx scripts/seo_build.ts [distDir]
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { buildRobots, buildSitemap, sitemapFromPages, SITE_ORIGIN } from '../src/seo/site';
+import { buildLlmsTxt, buildRobots, buildSitemap, INDEXNOW_KEY_FILE, llmsPages, sitemapFromPages, SITE_ORIGIN } from '../src/seo/site';
 import { htmlPages } from '../src/seo/files';
 
 const dist = path.resolve(process.argv[2] || 'dist');
@@ -44,12 +45,15 @@ if (!index.includes(ROOT)) fail(`dist/index.html has no empty ${ROOT} to prerend
 fs.writeFileSync(indexPath, index.replace(ROOT, `<div id="root"><div data-prerender>${markup}</div></div>`));
 
 // ---------------------------------------------------------------- 2 + 3. check pages, write the files
-const { urls, problems } = sitemapFromPages(htmlPages(dist));
+const built = htmlPages(dist);
+const { urls, problems } = sitemapFromPages(built);
 if (problems.length) {
   fail(`Fix these pages (or mark a private page <meta name="robots" content="noindex">):\n  - ${problems.join('\n  - ')}`);
 }
 if (!urls.includes(`${SITE_ORIGIN}/`)) fail('The front page is missing from the sitemap.');
 fs.writeFileSync(path.join(dist, 'sitemap.xml'), buildSitemap(urls));
 fs.writeFileSync(path.join(dist, 'robots.txt'), buildRobots());
-console.log(`[seo] front page prerendered (${Math.round(markup.length / 1024)} KB); sitemap: ${urls.length} pages`);
+fs.writeFileSync(path.join(dist, 'llms.txt'), buildLlmsTxt(llmsPages(built, urls)));
+if (!/^[0-9a-f]{32}\n?$/.test(fs.readFileSync(path.join(dist, INDEXNOW_KEY_FILE), 'utf8'))) fail(`dist/${INDEXNOW_KEY_FILE} should hold one IndexNow key (32 hex characters).`);
+console.log(`[seo] front page prerendered (${Math.round(markup.length / 1024)} KB); sitemap and llms.txt: ${urls.length} pages`);
 for (const u of urls) console.log(`  ${u}`);

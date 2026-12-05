@@ -28,7 +28,7 @@ import { createGitHub } from './github';
 import { LiveHub, RELAYED_TYPES, sseFrame } from './live';
 import { acctOf, createTelemetry, isOwner, ownerEmails, type OwnerState } from './telemetry';
 import { maskIp, openGeo, type GeoLookup } from './geo';
-import { appRoute, buildRobots, buildSitemap, canonicalRedirect, sitemapFromPages } from './src/seo/site';
+import { appRoute, buildLlmsTxt, buildRobots, buildSitemap, canonicalRedirect, llmsPages, sitemapFromPages } from './src/seo/site';
 import { sourcePages } from './src/seo/files';
 import { isPrivateBuildFile } from './publicFiles';
 import {
@@ -3276,13 +3276,17 @@ function startKeepAwake() {
 
 async function start() {
   if (process.env.NODE_ENV !== 'production') {
-    // The build writes robots.txt and sitemap.xml into dist/ (scripts/seo_build.ts); while
+    // The build writes robots.txt, sitemap.xml and llms.txt into dist/ (scripts/seo_build.ts); while
     // developing they're made from the source pages, so they can be checked here too.
     app.get('/robots.txt', (_req, res) => { res.type('text/plain').send(buildRobots()); });
     app.get('/sitemap.xml', (_req, res) => {
       const { urls, problems } = sitemapFromPages(sourcePages(process.cwd()));
       if (problems.length) console.warn(`[seo] pages left out of the sitemap:\n  ${problems.join('\n  ')}`);
       res.type('application/xml').send(buildSitemap(urls));
+    });
+    app.get('/llms.txt', (_req, res) => {
+      const pages = sourcePages(process.cwd());
+      res.type('text/plain').send(buildLlmsTxt(llmsPages(pages, sitemapFromPages(pages).urls)));
     });
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({

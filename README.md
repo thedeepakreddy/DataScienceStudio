@@ -862,7 +862,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 ├── telemetry.ts, geo.ts      What the owner dashboard knows (users, places, uses, errors) and suspensions
 ├── public/privacy.html, terms.html   Privacy policy and terms (drafts)
 ├── public/og-image.png       The sharing image (Open Graph, X/Twitter)
-├── scripts/seo_build.ts      After vite build: prerender the front page, check every page, write sitemap.xml and robots.txt
+├── scripts/seo_build.ts      After vite build: prerender the front page, check every page, write sitemap.xml, robots.txt and llms.txt
 ├── scripts/check_seo.mjs     Check what search engines see on a running studio
 ├── scripts/setup_lb_cloudrun.sh  Load balancer: one 301 from every other address to https://www
 ├── src/
@@ -872,7 +872,7 @@ Free services sleep when idle. The studio wakes the ML service for you ("Wake ML
 │   ├── engine/               Engine client, generated contract (66 analyses), dataset sync
 │   ├── github/               The GitHub connector's client (repos, files, commits)
 │   ├── report/               Report builder, layout editor, PDF/HTML/Markdown exporters
-│   ├── seo/                  Canonical address, page metadata rules, sitemap and robots.txt
+│   ├── seo/                  Canonical address, page metadata rules, sitemap, robots.txt and llms.txt
 │   ├── swarm/                Agent team: catalog, planner, runtime, UI scripts,
 │   │                         interaction engine, review, recovery, human motion
 │   ├── operations/           Data operations registry (shared by UI and agents)
@@ -943,7 +943,10 @@ The public pages are the front page (`/`), fourteen feature pages and their inde
 - **Titles, descriptions and sharing previews.** Each page has its own title and description, plus Open Graph and X/Twitter tags that use a 1200 × 630 image ([`public/og-image.png`](public/og-image.png)).
 - **Structured data.** The front page describes the organisation, the website and the app in JSON-LD. It states only facts found elsewhere in the repository: the owner named in the license, the logo, and the Free plan's price. A test checks each against its source.
 - **Readable without JavaScript.** The build prerenders the front page into `index.html` from the same React component visitors see ([`scripts/seo_build.ts`](scripts/seo_build.ts)), so crawlers that don't run scripts read the real page. In a browser with JavaScript it stays hidden and the app draws the page as before, so nothing changes for visitors.
-- **`/sitemap.xml` and `/robots.txt`.** Both are written at build time from the built HTML pages. A new page in `public/` is listed as soon as it has a canonical link to its own address. A page that should stay out of search says `<meta name="robots" content="noindex">`. The build stops if a page is missing its title, description, canonical link or sharing tags. `robots.txt` lets crawlers in, keeps them out of `/api/` and points to the sitemap.
+- **`/sitemap.xml` and `/robots.txt`.** Both are written at build time from the built HTML pages. A new page in `public/` is listed as soon as it has a canonical link to its own address. A page that should stay out of search says `<meta name="robots" content="noindex">`. The build stops if a page is missing its title, description, canonical link or sharing tags. `robots.txt` lets crawlers in, keeps them out of `/api/` and points to the sitemap. It also names the AI crawlers and assistants (OpenAI's GPTBot, OAI-SearchBot and ChatGPT-User; Anthropic's ClaudeBot, Claude-SearchBot and Claude-User; Google-Extended for Gemini; Perplexity, Apple, Bing, Meta, Amazon, DuckDuckGo, Mistral and Common Crawl) with the same rules, so it's plain they're welcome (`AI_CRAWLERS` in [`src/seo/site.ts`](src/seo/site.ts)).
+- **`/llms.txt`.** A short Markdown guide to the site for AI assistants ([llmstxt.org](https://llmstxt.org)): the front page's description, then a link to every other page in the sitemap with that page's own title and description. It's written at build time from the same pages, so it never says anything the pages don't.
+- **Structured data on the feature pages.** Each feature page has JSON-LD: a `WebPage` (`CollectionPage` for `/features/`) with its title and description, a breadcrumb (Data Science Studio › All features › the page), and links to the front page's `#website` and `#app`, so search engines and AI assistants know which app it describes.
+- **IndexNow.** [`public/indexnow.txt`](public/indexnow.txt) holds the site's IndexNow key (not a secret: search engines check it by reading the file). After a deploy with `PUBLIC_URL` set, the deploy script sends every sitemap address to IndexNow, so Bing (which ChatGPT and Copilot search draw on), Yandex and others hear about changes at once; `SKIP_INDEXNOW=1` turns it off. Add the site in [Bing Webmaster Tools](https://www.bing.com/webmasters) (it can import it from Google Search Console) to see what Bing has read.
 - **One address.** Every other address reaches `https://www.datasciencestudio.run.place` in one permanent redirect (301), with the path and query kept. Cloud Run's domain mappings answer `http://` with a 302 and can't redirect between hosts, so a Google Cloud load balancer sits in front of the studio: `bash scripts/setup_lb_cloudrun.sh` sets it up (see Deploy). Until then, the app itself sends the domain without www to www (`REDIRECT_HOSTS` in `src/seo/site.ts`; 301, or 308 for non-GET requests).
 - **Honest status codes.** Unknown addresses answer 404 (the app still loads), and `/owner` carries `X-Robots-Tag: noindex`.
 

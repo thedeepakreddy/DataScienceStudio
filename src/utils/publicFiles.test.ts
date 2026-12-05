@@ -15,7 +15,7 @@ describe('server files are never public', () => {
     }
   });
   it('serves the app, its assets and public files', () => {
-    for (const p of ['/', '/index.html', '/assets/index-AijgABFc.js', '/assets/index-Ct7dJ0dR.css', '/logo.png', '/robots.txt', '/sitemap.xml', '/privacy.html', '/avatars/default.webp', '/fonts/SourceSerif4-Variable.woff2']) {
+    for (const p of ['/', '/index.html', '/assets/index-AijgABFc.js', '/assets/index-Ct7dJ0dR.css', '/logo.png', '/robots.txt', '/sitemap.xml', '/llms.txt', '/indexnow.txt', '/privacy.html', '/avatars/default.webp', '/fonts/SourceSerif4-Variable.woff2']) {
       expect(isPrivateBuildFile(p), p).toBe(false);
     }
   });

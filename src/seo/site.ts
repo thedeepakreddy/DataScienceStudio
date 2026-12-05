@@ -188,14 +188,80 @@ export function buildSitemap(urls: string[]): string {
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${body}\n</urlset>\n`;
 }
 
+/**
+ * AI crawlers and assistants, named so it's plain they're welcome: the training and search
+ * crawlers and the agents that fetch a page when someone asks about it. A crawler that finds its
+ * own name obeys only that group (RFC 9309), so the group repeats the same rules as everyone's.
+ */
+export const AI_CRAWLERS = [
+  'GPTBot', 'OAI-SearchBot', 'ChatGPT-User',                          // OpenAI
+  'ClaudeBot', 'Claude-SearchBot', 'Claude-User',                     // Anthropic
+  'Google-Extended', 'Google-CloudVertexBot',                         // Google (Gemini)
+  'PerplexityBot', 'Perplexity-User',                                 // Perplexity
+  'Applebot', 'Applebot-Extended',                                    // Apple
+  'bingbot', 'meta-externalagent', 'Amazonbot', 'DuckAssistBot', 'MistralAI-User', 'CCBot',
+];
+
 export function buildRobots(origin = SITE_ORIGIN): string {
+  const rules = ['Allow: /', ...CRAWL_DISALLOW.map(p => `Disallow: ${p}`)];
   return [
     `# ${SITE_NAME}`,
+    '# Search engines, AI assistants and agents are welcome to read every page.',
     'User-agent: *',
-    'Allow: /',
-    ...CRAWL_DISALLOW.map(p => `Disallow: ${p}`),
+    ...rules,
+    '',
+    '# AI crawlers and assistants, by name: the same rules.',
+    ...AI_CRAWLERS.map(a => `User-agent: ${a}`),
+    ...rules,
     '',
     `Sitemap: ${origin}/sitemap.xml`,
     '',
   ].join('\n');
 }
+
+/** A public page as llms.txt lists it: its address, its title without the site name, and its description. */
+export interface LlmsPage { url: string; title: string; description: string }
+
+/** The pages llms.txt lists: those in the sitemap, in its order, with their own title and description. */
+export function llmsPages(pages: BuiltPage[], urls: string[], origin = SITE_ORIGIN): LlmsPage[] {
+  const byUrl = new Map(pages.map(p => [origin + pathForFile(p.file), readMeta(p.html)]));
+  return urls.map(url => ({ url, title: byUrl.get(url)?.title ?? '', description: byUrl.get(url)?.description ?? '' }));
+}
+
+/**
+ * llms.txt (llmstxt.org): a short Markdown guide to the site for AI assistants, made from the
+ * public pages' own titles and descriptions, so it says nothing the pages don't.
+ */
+export function buildLlmsTxt(pages: LlmsPage[], origin = SITE_ORIGIN): string {
+  const home = pages.find(p => p.url === `${origin}/`);
+  const name = (t: string) => t.replace(/\s*[·–|-]\s*Data Science Studio\s*$/, '').replace(/^Data Science Studio\s*[–-]\s*/, '').trim();
+  const line = (p: LlmsPage) => `- [${name(p.title)}](${p.url}): ${p.description}`;
+  const policies = pages.filter(p => /\/(privacy|terms)\.html$/.test(p.url));
+  const features = pages.filter(p => p !== home && !policies.includes(p)).sort((a, b) => (a.url.endsWith('/features/') ? -1 : b.url.endsWith('/features/') ? 1 : 0));
+  return [
+    `# ${SITE_NAME}`,
+    '',
+    `> ${home?.description ?? ''}`,
+    '',
+    `The studio runs in the browser at ${origin}/. It's free to start: sign in, then bring a file or try a sample dataset. Every page below is plain HTML and readable without JavaScript.`,
+    '',
+    '## Features',
+    '',
+    ...features.map(line),
+    '',
+    '## Policies',
+    '',
+    ...policies.map(line),
+    '',
+    '## Optional',
+    '',
+    `- [Sitemap](${origin}/sitemap.xml): every public page`,
+    '',
+  ].join('\n');
+}
+
+/**
+ * IndexNow (indexnow.org): the deploy tells Bing and other search engines which pages changed.
+ * The key isn't a secret; search engines check it by reading this file on the site.
+ */
+export const INDEXNOW_KEY_FILE = 'indexnow.txt';

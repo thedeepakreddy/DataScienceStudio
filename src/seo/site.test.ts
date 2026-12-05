@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { JSDOM } from 'jsdom';
-import { appRoute, buildRobots, buildSitemap, canonicalRedirect, pageProblems, pathForFile, readMeta, sitemapFromPages, SITE_ORIGIN } from './site';
+import { AI_CRAWLERS, appRoute, buildLlmsTxt, buildRobots, buildSitemap, canonicalRedirect, INDEXNOW_KEY_FILE, llmsPages, pageProblems, pathForFile, readMeta, sitemapFromPages, SITE_ORIGIN } from './site';
 import { sourcePages } from './files';
 
 const repo = path.resolve(__dirname, '../..');
@@ -189,6 +189,18 @@ describe('robots.txt', () => {
     for (const l of robots.split('\n').filter(l => l && !l.startsWith('#'))) expect(l).toMatch(/^(User-agent|Allow|Disallow|Sitemap): \S+$/);
   });
 
+  it('names the AI crawlers and assistants, with the same rules as everyone', () => {
+    const groups = robots.split('\n\n').map(g => g.split('\n').filter(l => l && !l.startsWith('#')));
+    const ai = groups.find(g => g.includes('User-agent: GPTBot'))!;
+    for (const a of ['GPTBot', 'OAI-SearchBot', 'ChatGPT-User', 'ClaudeBot', 'Claude-User', 'Google-Extended', 'PerplexityBot', 'Applebot-Extended']) {
+      expect(AI_CRAWLERS).toContain(a);
+      expect(ai).toContain(`User-agent: ${a}`);
+    }
+    const rules = (g: string[]) => g.filter(l => !l.startsWith('User-agent:'));
+    expect(rules(ai)).toEqual(rules(groups.find(g => g.includes('User-agent: *'))!));
+    expect(rules(ai)).toEqual(['Allow: /', 'Disallow: /api/']);
+  });
+
   it('doesn\'t block a page listed in the sitemap', () => {
     for (const u of sitemapFromPages(pages).urls) expect(new URL(u).pathname.startsWith('/api/')).toBe(false);
   });
@@ -234,5 +246,54 @@ describe('redirects to the canonical address', () => {
   it('never redirects off the site', () => {
     expect(canonicalRedirect('datasciencestudio.run.place', '//evil.example/x', 'GET')?.location).toBe(`${SITE_ORIGIN}/`);
     expect(canonicalRedirect('datasciencestudio.run.place', 'http://evil.example/', 'GET')?.location).toBe(`${SITE_ORIGIN}/`);
+  });
+});
+
+describe('llms.txt', () => {
+  const { urls } = sitemapFromPages(pages);
+  const listed = llmsPages(pages, urls);
+  const txt = buildLlmsTxt(listed);
+
+  it('follows llmstxt.org: a title, a summary, then sections of links', () => {
+    const lines = txt.split('\n');
+    expect(lines[0]).toBe('# Data Science Studio');
+    expect(lines[2]).toBe(`> ${readMeta(page('index.html').html).description}`);
+    expect(lines).toContain('## Features');
+    expect(lines).toContain('## Policies');
+    for (const l of lines.filter(l => l.startsWith('- '))) expect(l).toMatch(/^- \[[^\]]+\]\(https:\/\/www\.datasciencestudio\.run\.place\/[^)]*\)(: .+)?$/);
+  });
+
+  it('lists every page in the sitemap except the front page, in the pages\' own words', () => {
+    for (const p of listed.filter(p => p.url !== `${SITE_ORIGIN}/`)) {
+      expect(p.description.length).toBeGreaterThan(50);
+      expect(txt).toContain(`](${p.url}): ${p.description}`);
+    }
+    expect(txt.match(/^- \[/gm)).toHaveLength(urls.length);   // every page but the front page, plus the sitemap
+  });
+});
+
+describe('feature pages: structured data', () => {
+  const features = pages.filter(p => /\/index\.html$/.test(p.file) && p.file !== 'index.html');
+
+  it.each(features.map(p => [p.file]))('%s says what it is, where it sits and which app it describes', file => {
+    const meta = readMeta(page(file).html);
+    const url = SITE_ORIGIN + pathForFile(file);
+    const graph = (meta.jsonLd[0] as { '@graph': Record<string, any>[] })['@graph'];
+    const web = graph.find(n => n['@type'] === 'WebPage' || n['@type'] === 'CollectionPage')!;
+    expect(web).toMatchObject({ '@id': `${url}#webpage`, url, name: meta.title, description: meta.description, isPartOf: { '@id': `${SITE_ORIGIN}/#website` }, about: { '@id': `${SITE_ORIGIN}/#app` } });
+    const crumbs = graph.find(n => n['@type'] === 'BreadcrumbList')!.itemListElement.map((i: any) => i.item);
+    expect(crumbs[0]).toBe(`${SITE_ORIGIN}/`);
+    expect(crumbs[crumbs.length - 1]).toBe(url);
+    // The ids it points to exist on the front page.
+    const home = JSON.stringify(readMeta(page('index.html').html).jsonLd);
+    expect(home).toContain(`"${SITE_ORIGIN}/#website"`);
+    expect(home).toContain(`"${SITE_ORIGIN}/#app"`);
+  });
+});
+
+describe('IndexNow', () => {
+  it('has one key in a public file the deploy reads', () => {
+    expect(fs.readFileSync(path.join(repo, 'public', INDEXNOW_KEY_FILE), 'utf8')).toMatch(/^[0-9a-f]{32}\n?$/);
+    expect(fs.readFileSync(path.join(repo, 'scripts/deploy_studio_cloudrun.sh'), 'utf8')).toContain('api.indexnow.org/indexnow');
   });
 });

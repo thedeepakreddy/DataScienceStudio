@@ -196,6 +196,27 @@ EOF
   gcloud storage buckets update "$BUCKET" --cors-file=/tmp/studio-cors.json >/dev/null && echo "  bucket accepts direct uploads from $URL${CUSTOM_DOMAIN:+ and https://${CUSTOM_DOMAIN#https://}}"
 fi
 
+# ---------------------------------------------------------------- tell search engines
+# IndexNow: Bing (which ChatGPT and Copilot search draw on), Yandex and others hear about
+# every page in the sitemap right away instead of on their next crawl. Only for the public
+# address, and only once it serves the key in public/indexnow.txt. SKIP_INDEXNOW=1 turns it off.
+if [ -n "${PUBLIC_URL:-}" ] && [ -z "${SKIP_INDEXNOW:-}" ] && [ -f public/indexnow.txt ]; then
+  SITE="${PUBLIC_URL%/}"; HOST="${SITE#https://}"; HOST="${HOST%%/*}"
+  KEY=$(tr -d '[:space:]' < public/indexnow.txt)
+  LIVE_KEY=$(curl -fsS "$SITE/indexnow.txt" 2>/dev/null | tr -d '[:space:]' || true)
+  if [ "$KEY" = "$LIVE_KEY" ]; then
+    PAGES=$(curl -fsS "$SITE/sitemap.xml" 2>/dev/null | sed -n 's:.*<loc>\(.*\)</loc>.*:"\1":p' | paste -sd, - || true)
+    if [ -n "$PAGES" ]; then
+      code=$(curl -s -o /dev/null -w '%{http_code}' -X POST https://api.indexnow.org/indexnow \
+        -H 'Content-Type: application/json; charset=utf-8' \
+        --data "{\"host\":\"$HOST\",\"key\":\"$KEY\",\"keyLocation\":\"$SITE/indexnow.txt\",\"urlList\":[$PAGES]}" || true)
+      echo "  IndexNow: told search engines about $(echo "$PAGES" | tr ',' '\n' | wc -l | tr -d ' ') pages -> $code (200 or 202 means accepted)"
+    fi
+  else
+    echo "  IndexNow skipped: $SITE/indexnow.txt doesn't show the new key yet (a custom domain can take a minute)"
+  fi
+fi
+
 say "Done"
 echo "  Studio:  $URL"
 echo "  Engine:  $ENGINE_URL"
