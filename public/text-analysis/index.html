@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Text analysis: sentiment, topics and entities · Data Science Studio</title>
+<meta name="description" content="Analyse a text column: sentiment, keywords, topics by meaning, people, organisations and places, your own categories without training, and similar-text search.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/text-analysis/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/text-analysis/">
+<meta property="og:title" content="Text analysis: sentiment, topics and entities · Data Science Studio">
+<meta property="og:description" content="Analyse a text column: sentiment, keywords, topics by meaning, people, organisations and places, your own categories without training, and similar-text search.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Text analysis: sentiment, topics and entities · Data Science Studio">
+<meta name="twitter:description" content="Analyse a text column: sentiment, keywords, topics by meaning, people, organisations and places, your own categories without training, and similar-text search.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/text-analysis/" aria-current="page">Text analysis</a></span>
+</nav>
+</header>
+<main>
+<h1>Analyse a text column: sentiment, topics, names and more</h1>
+<p class="lede">Reviews, tickets, survey answers or messages: point the studio at a text column and its analysis engine runs eight kinds of text analysis, from word counts to transformer models.</p>
+
+<table>
+  <tr><th>Analysis</th><th>What you get</th></tr>
+  <tr><td>Text overview</td><td>Sentiment per row (VADER) and overall, keywords (TF-IDF), topics (NMF) with their top words and shares, text length statistics, duplicates and comparisons by group.</td></tr>
+  <tr><td>Sentiment (transformer)</td><td>Negative, neutral or positive per text from a pretrained RoBERTa model, with probabilities, overall shares, the strongest examples and a comparison by group.</td></tr>
+  <tr><td>People, organisations and places</td><td>Named entities found by a pretrained BERT model, with the most mentioned per type and the exact spans.</td></tr>
+  <tr><td>Topics by meaning</td><td>Transformer embeddings reduced with UMAP and clustered with HDBSCAN; each topic has its distinctive words, size and most typical texts.</td></tr>
+  <tr><td>Your own categories (zero-shot)</td><td>Texts sorted into categories you name, with no training data, by a natural-language-inference model: the best label per text with scores and each category's share.</td></tr>
+  <tr><td>Semantic search and duplicates</td><td>The texts closest in meaning to a query, or pairs that say the same thing, using transformer embeddings.</td></tr>
+  <tr><td>Similar and duplicate text</td><td>The rows most similar to a query, or near-duplicate pairs, by TF-IDF cosine similarity. This one is quick.</td></tr>
+  <tr><td>Text embeddings</td><td>A meaning vector for each text from a sentence-transformer, for maps, search, clustering or model features, optionally saved as a dataset.</td></tr>
+</table>
+
+<h2>Good to know</h2>
+<ul>
+  <li>The transformer analyses run as background jobs and can take a while on large columns; the quick ones answer at once.</li>
+  <li>These are pretrained models, not tuned to your domain: read the examples they give before relying on a label.</li>
+  <li>Find them in <a href="/data-exploration/">Explore</a>, run them from the <a href="/notebooks/">notebooks</a>, or ask the <a href="/ai-agents/">AI agents</a>. When a full analysis finds a free-text column, the agents add text analysis on their own.</li>
+  <li>To find personal data in text before sharing it, see the personal data scan in <a href="/data-cleaning/">data cleaning and quality</a>.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/" aria-current="page">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

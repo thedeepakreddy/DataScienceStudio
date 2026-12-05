@@ -31,6 +31,12 @@ import type { OrbState } from 'thinking-orbs';
 
 const ENGINE_COUNT = Object.keys(ENGINE_CAPABILITIES).length;
 const AGENT_COUNT = Object.keys(AGENTS).length;
+/** Feature pages (public/<name>/index.html) linked from the footer; /features/ links to every one. */
+const GUIDES: Array<[string, string]> = [
+  ['/features/', 'All features'], ['/data-import/', 'Data import'], ['/statistics/', 'Statistics'],
+  ['/machine-learning/', 'Machine learning'], ['/time-series/', 'Time series'], ['/text-analysis/', 'Text analysis'],
+  ['/dashboards/', 'Dashboards'], ['/notebooks/', 'Notebooks'], ['/ai-agents/', 'AI agents'],
+];
 const WORDS = ['clean', 'test', 'model', 'forecast', 'explain', 'report'];
 const LP_SANS = '"Geist", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -572,7 +578,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               <a href="/privacy.html" className="lp-foot">Privacy</a> · <a href="/terms.html" className="lp-foot">Terms</a>
             </p>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-8 text-[16px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 text-[16px]">
             <div>
               <p>Studio</p>
               <ul className="mt-4 space-y-3">{STAGE_ORDER.map(s => <li key={s}><button type="button" onClick={start} className="lp-foot">{STAGES[s].label}</button></li>)}</ul>
@@ -580,6 +586,13 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
             <div>
               <p>Agents</p>
               <ul className="mt-4 space-y-3">{(['orchestrator', 'data_engineer', 'statistician', 'ml_engineer', 'dashboard_designer', 'verifier'] as const).map(r => <li key={r}><span className="lp-foot">{AGENTS[r].name}</span></li>)}</ul>
+            </div>
+            <div>
+              <p>Guides</p>
+              {/* Normal links to the feature pages in public/, so search engines can follow them. */}
+              <ul className="mt-4 space-y-3">
+                {GUIDES.map(([href, label]) => <li key={href}><a className="lp-foot" href={href}>{label}</a></li>)}
+              </ul>
             </div>
             <div>
               <p>Explore</p>

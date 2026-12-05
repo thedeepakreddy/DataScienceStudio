@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exploratory data analysis in the browser · Data Science Studio</title>
+<meta name="description" content="See what stands out in your data: every column up close, how columns relate, a correlation heatmap with scatter plots, and SQL over your table.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/data-exploration/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/data-exploration/">
+<meta property="og:title" content="Exploratory data analysis in the browser · Data Science Studio">
+<meta property="og:description" content="See what stands out in your data: every column up close, how columns relate, a correlation heatmap with scatter plots, and SQL over your table.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Exploratory data analysis in the browser · Data Science Studio">
+<meta name="twitter:description" content="See what stands out in your data: every column up close, how columns relate, a correlation heatmap with scatter plots, and SQL over your table.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/data-exploration/" aria-current="page">Data exploration</a></span>
+</nav>
+</header>
+<main>
+<h1>Explore your data and see what stands out</h1>
+<p class="lede">The Explore step checks every column and every pair of number columns, shows you what stands out, and lets you look closely at any column or relationship.</p>
+
+<h2>What stands out</h2>
+<p>The first view sums up rows, columns, missing cells and duplicates, then lists what stands out: the strongest relationship, the most lopsided column, the column with the most unusual values,
+a value that dominates a category and the biggest gaps. Each comes with a small chart of the real rows and <em>Look closer</em>.</p>
+
+<h2>Every column, up close</h2>
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/explore-column-dark.webp">
+  <img src="/media/explore-column-light.webp" alt="Explore: one number column up close, with its histogram, median, average and unusual values" width="1800" height="1053" decoding="async">
+</picture>
+<figcaption>A column up close.</figcaption>
+</figure>
+<ul>
+  <li><strong>Numbers</strong>: a histogram with the median, average and unusual values marked, what the column moves with, and its average in each group.</li>
+  <li><strong>Categories</strong>: every value's count and share, and the average of any number column in each.</li>
+  <li><strong>Dates</strong>: a timeline of rows, or of a number column's average, per day, month or year.</li>
+</ul>
+
+<h2>How columns relate</h2>
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/explore-relate-dark.webp">
+  <img src="/media/explore-relate-light.webp" alt="Explore: a correlation heatmap and the scatter plot for one pair of columns" width="1800" height="839" loading="lazy" decoding="async">
+</picture>
+<figcaption>A correlation heatmap; tap a pair for its scatter plot.</figcaption>
+</figure>
+<p>A correlation heatmap shows every pair of number columns. Tap a pair for its scatter plot with the trend line, the correlation and the slope.
+Correlations use only rows where both columns have a value, and show that count.</p>
+
+<h2>More in Explore</h2>
+<ul>
+  <li>Deep analysis on the full data with pandas.</li>
+  <li>The engine's analyses: <a href="/segmentation/">segments and maps of the data</a>, <a href="/time-series/">time series</a>, <a href="/text-analysis/">text analysis</a>, a correlation matrix with p-values and normality tests.</li>
+  <li>A read-only <strong>SQL editor</strong> (Expert mode) whose result can become the working data, and the full <a href="/notebooks/">SQL notebook</a>.</li>
+  <li>Any column or relationship can be pinned to the <a href="/dashboards/">dashboard</a>.</li>
+</ul>
+
+<h2>Good to know</h2>
+<ul>
+  <li>On tables over 20,000 rows, the charts and findings use an evenly spread sample of 20,000 rows, and the page says so.</li>
+  <li>Standard deviation is the sample one (n − 1) and quantiles are linear, as in pandas and R, so Explore, the engine and exported notebooks agree.</li>
+  <li>To test whether a pattern is real, use <a href="/statistics/">statistical tests</a>.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/" aria-current="page">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

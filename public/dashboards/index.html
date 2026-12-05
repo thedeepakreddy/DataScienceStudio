@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build interactive dashboards from your data · Data Science Studio</title>
+<meta name="description" content="Add charts by picking fields, filter every chart at once, arrange panels on a grid, pin results from any step and present the dashboard full screen.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/dashboards/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/dashboards/">
+<meta property="og:title" content="Build interactive dashboards from your data · Data Science Studio">
+<meta property="og:description" content="Add charts by picking fields, filter every chart at once, arrange panels on a grid, pin results from any step and present the dashboard full screen.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Build interactive dashboards from your data · Data Science Studio">
+<meta name="twitter:description" content="Add charts by picking fields, filter every chart at once, arrange panels on a grid, pin results from any step and present the dashboard full screen.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/dashboards/" aria-current="page">Dashboards</a></span>
+</nav>
+</header>
+<main>
+<h1>Build an interactive dashboard from your data</h1>
+<p class="lede">The Dashboard step turns your table and results into charts, KPIs and filters that you arrange like a desktop and present full screen.</p>
+
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/dashboard-dark.webp">
+  <img src="/media/dashboard-light.webp" alt="A dashboard with KPI cards, charts and a filter bar on the churn sample" width="1800" height="1645" decoding="async">
+</picture>
+<figcaption>A dashboard on the churn sample.</figcaption>
+</figure>
+
+<h2>Add charts by picking fields</h2>
+<p>Tap the fields you want to see and the studio picks a chart that shows them: bar, line, area, donut, scatter, histogram, box, correlation or table.
+Change every role (group by, value, along, colour by), choose how to summarise (average, total, count, median, smallest, largest) and see the real chart on the current rows as you go.</p>
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/dashboard-builder-dark.webp">
+  <img src="/media/dashboard-builder-light.webp" alt="The chart builder: fields picked on one side, a live preview of the chart on the other" width="1800" height="1125" loading="lazy" decoding="async">
+</picture>
+<figcaption>The chart builder with its live preview.</figcaption>
+</figure>
+
+<h2>Filter everything at once</h2>
+<p>The filter bar says how many rows are shown, with a chip for every filter. Add a filter for any column: tick values of a category, or keep a number between two values. Clicking a bar or a slice filters too, and every chart follows.</p>
+
+<h2>Arrange, style and present</h2>
+<ul>
+  <li>Panels sit on a 12-column grid: drag a corner to resize, drag to move, and <strong>Clean up</strong> lines everything into tidy rows.</li>
+  <li><strong>Customize</strong>: the business question to design for, charts per row, colour themes or your own six colours, and quick filters.</li>
+  <li><strong>KPI formulas</strong> such as <code>SUM(revenue) / COUNT()</code>, and <strong>Download as image</strong> for any card.</li>
+  <li><strong>Present</strong> shows the dashboard full screen, with its filters.</li>
+</ul>
+
+<h2>Pin results from anywhere</h2>
+<p>Every result has <strong>Pin to Dashboard</strong>: statistical tests, Explore findings, SQL results, forecasts, models, agent analyses and notebook cells. Pinned engine results can be refreshed when the data changes, or kept as snapshots.</p>
+
+<h2>Good to know</h2>
+<ul>
+  <li>A saved dashboard reopens exactly as saved, on any device, and the <a href="/reports/">report</a> describes every card in words.</li>
+  <li>The Dashboard Designer and BI Analyst <a href="/ai-agents/">agents</a> build and filter dashboards from plain English, using the same controls.</li>
+  <li>Coming from Tableau or Power BI? See <a href="/tableau-power-bi-import/">importing workbooks</a>.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/" aria-current="page">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

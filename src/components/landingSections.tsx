@@ -91,7 +91,7 @@ export function Problems() {
 // ------------------------------------------------------------------ what sets it apart
 
 /** A feature tile: its live picture on top, its name and one line below; a light follows the pointer. */
-function Tile({ label, title, text, className = '', children }: { label: string; title: string; text: string; className?: string; children: React.ReactNode }) {
+function Tile({ label, title, text, className = '', children, href, linkText }: { label: string; title: string; text: string; className?: string; children: React.ReactNode; /** A page that explains the feature (a normal link, so search engines follow it). */ href?: string; linkText?: string }) {
   const onMove = (e: React.PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty('--sx', `${e.clientX - r.left}px`);
@@ -104,6 +104,7 @@ function Tile({ label, title, text, className = '', children }: { label: string;
         <div className="relative px-7 pb-8 pt-6 sm:px-9 sm:pb-9">
           <h3 className="text-[25px] sm:text-[28px] font-semibold leading-tight tracking-[-0.01em]" style={{ fontFamily: 'var(--font-display)' }}>{title}</h3>
           <p className="mt-2.5 text-[16px] sm:text-[17px] leading-relaxed max-w-[560px]" style={{ color: C.mute }}>{text}</p>
+          {href && <a href={href} className="lp-foot mt-4 inline-block text-[15px] underline underline-offset-4">{linkText}</a>}
         </div>
       </article>
     </Reveal>
@@ -255,15 +256,15 @@ export function Standout() {
         </p>
       </Reveal>
       <div className="mt-14 grid grid-cols-1 lg:grid-cols-6 gap-5">
-        <Tile label="Agents that do the work" className="lg:col-span-4" title={`${AGENT_COUNT} agents that do the work, on your page`}
+        <Tile label="Agents that do the work" className="lg:col-span-4" title={`${AGENT_COUNT} agents that do the work, on your page`} href="/ai-agents/" linkText="How the AI agents work"
           text="Give a goal in plain English. They plan it, split it across specialists and run every step where you can watch, pause or undo it."><AgentsVisual /></Tile>
         <Tile label="Numbers from real engines" className="lg:col-span-2" title="Numbers you can trust"
-          text="AI never writes a metric. The engine computes it; a second agent checks it."><ZeroVisual /></Tile>
-        <Tile label="Notebooks in sync" className="lg:col-span-3" title="Notebooks in live sync"
+          text="AI never writes a metric. The engine computes it, and a second agent re-checks risky results."><ZeroVisual /></Tile>
+        <Tile label="Notebooks in sync" className="lg:col-span-3" title="Notebooks in live sync" href="/notebooks/" linkText="About the notebooks"
           text="Save a table in a Python or R cell and it is in the studio about a second later, with lineage and reactive cells."><SyncVisual /></Tile>
-        <Tile label="Engine analyses" className="lg:col-span-3" title="Serious statistics, no code"
+        <Tile label="Engine analyses" className="lg:col-span-3" title="Serious statistics, no code" href="/statistics/" linkText="Statistical tests without code"
           text="Causal inference, Bayesian tests, survival, forecasting and AutoML across 12+ model families, with assumptions checked."><AnalysesVisual /></Tile>
-        <Tile label="Tableau and Power BI" className="lg:col-span-3" title="Bring your Tableau and Power BI"
+        <Tile label="Tableau and Power BI" className="lg:col-span-3" title="Bring your Tableau and Power BI" href="/tableau-power-bi-import/" linkText="Importing Tableau and Power BI files"
           text="Open a workbook and get a dashboard you can edit, filter and pin to your report."><BiVisual /></Tile>
         <Tile label="Reproducible" className="lg:col-span-3" title="Every result, reproducible"
           text="Each analysis keeps its code, parameters, seed and data version, and exports as a notebook."><ReproVisual /></Tile>
@@ -289,7 +290,7 @@ export function ClaudeInside() {
           <span style={{ color: C.coralLight }}>Claude</span> <Em color={C.text}>inside</Em>.
         </h2>
         <p className="mt-8 mx-auto max-w-[780px] text-[18px] sm:text-[21px] leading-relaxed" style={{ color: C.soft }}>
-          Claude&rsquo;s frontier models power the studio. They understand what you ask, think it through like a senior data scientist and drive every agent, while the numbers still come from real engines.
+          Claude, by Anthropic, is the studio&rsquo;s AI. It reads what you ask, plans the work and drives every agent, while the numbers still come from real engines. If Claude can&rsquo;t answer, a backup model may step in, and without any AI the studio uses built-in answers.
         </p>
       </Reveal>
       <div className="mt-16 grid grid-cols-1 md:grid-cols-3">
@@ -379,7 +380,7 @@ export function Plans({ cta, onStart, reserved, busy, note, onReserve, onCancel 
                       <button type="button" disabled={busy} onClick={onCancel} className="h-10 px-4 rounded-full text-[14px] lp-foot">Cancel</button>
                     </div>
                   )}
-                  {paid && <p className="mt-3 text-center text-[13px]" style={{ color: C.dim }}>Free to reserve. No card, nothing to pay now.</p>}
+                  {paid && <p className="mt-3 text-center text-[13px]" style={{ color: C.dim }}>Planned, not available yet. Reserving is free: no card, nothing to pay now.</p>}
                 </div>
               </div>
             </div>

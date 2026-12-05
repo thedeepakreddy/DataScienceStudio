@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data cleaning and data quality checks · Data Science Studio</title>
+<meta name="description" content="Fill gaps, remove duplicates, fix types and encode categories, then profile the full data, check rules, find outliers and find or mask personal data.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/data-cleaning/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/data-cleaning/">
+<meta property="og:title" content="Data cleaning and data quality checks · Data Science Studio">
+<meta property="og:description" content="Fill gaps, remove duplicates, fix types and encode categories, then profile the full data, check rules, find outliers and find or mask personal data.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Data cleaning and data quality checks · Data Science Studio">
+<meta name="twitter:description" content="Fill gaps, remove duplicates, fix types and encode categories, then profile the full data, check rules, find outliers and find or mask personal data.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/data-cleaning/" aria-current="page">Data cleaning and quality</a></span>
+</nav>
+</header>
+<main>
+<h1>Clean your data and check its quality</h1>
+<p class="lede">The Clean step puts your table at the centre, shows what needs fixing and lets you fix it in place. Deeper checks run on the full data in the analysis engine.</p>
+
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/clean-dark.webp">
+  <img src="/media/clean-light.webp" alt="The Clean step: the live table with column actions and tools beside it" width="1800" height="1068" decoding="async">
+</picture>
+<figcaption>The Clean step: the live table, with tools beside it.</figcaption>
+</figure>
+
+<h2>Data health</h2>
+<p>A ring shows the share of filled cells, with what needs fixing listed below it: columns with empty cells, repeated rows, ID-like columns and columns with a single value, each with its fix one tap away.
+<strong>Fix all</strong> fills the gaps (median for numbers, most common value for text) and removes repeated rows in one step you can undo. It never removes columns on its own.</p>
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/clean-health-dark.webp">
+  <img src="/media/clean-health-light.webp" alt="The data health strip: the share of filled cells and the fixes it suggests" width="1800" height="221" loading="lazy" decoding="async">
+</picture>
+<figcaption>Data health, with one-tap fixes.</figcaption>
+</figure>
+
+<h2>Fixes, from the table or the tools</h2>
+<ul>
+  <li>Click a column's name to sort, fill gaps (median, average, zero or most common), tidy text, replace a value, rename, change type or remove it.</li>
+  <li>Create log, square-root, standardised or 0–1 columns, and encode categories as one-hot (1/0) columns or label numbers.</li>
+  <li>Change types that understand <code>$1,200</code>, <code>(300)</code> and <code>1.234,5</code>; add calculated columns; filter rows; remove duplicates.</li>
+  <li>Join or append a second file, group and summarise, or pivot. Each of these is previewed before it is applied.</li>
+  <li>Every change lights up the changed cells, marks new columns and says what changed. <strong>Undo</strong>, <strong>Reset to original</strong> and <strong>Workflows</strong> (replay your steps on a new file) are always there.</li>
+</ul>
+
+<h2>Data quality on the full data</h2>
+<table>
+  <tr><th>Check</th><th>What it does</th></tr>
+  <tr><td>Profile</td><td>Every column's type, missing values, distinct count, statistics, histogram, top values and patterns, plus duplicates and correlations, over the whole dataset.</td></tr>
+  <tr><td>Data rules</td><td>Not null, unique, ranges, allowed values, patterns, row counts, types and custom conditions, with the failing rows as examples. Rules are re-checked after every change.</td></tr>
+  <tr><td>Outliers</td><td>Unusual values per column (IQR, z-score, robust MAD) or unusual rows across columns (Isolation Forest, Local Outlier Factor), with counts and examples.</td></tr>
+  <tr><td>Personal data scan</td><td>Emails, phone numbers, card numbers (with a Luhn check), IP addresses, national IDs, IBANs and postcodes in text columns, plus suspicious column names.</td></tr>
+  <tr><td>Masking</td><td>A new dataset with chosen columns hashed (salted SHA-256), redacted, partly masked, generalised (for example dates to months) or dropped.</td></tr>
+  <tr><td>Recipes</td><td>Repeatable preparation steps (filter, derive, bin, date parts, encode, scale, clip, group, pivot, window, join, SQL) saved as a new dataset.</td></tr>
+  <tr><td>Estimate from a sample</td><td>A fast estimate of a mean, proportion or total with a confidence interval, and the exact value to compare.</td></tr>
+</table>
+
+<h2>Good to know</h2>
+<ul>
+  <li>Empty cells and text that isn't a number are never turned into 0: they are left out of calculations and counted separately.</li>
+  <li>Each fix makes a new version of the table, with its pandas code, so it can be undone or replayed. See <a href="/workspace/">versions</a>.</li>
+  <li>Next: <a href="/data-exploration/">explore the data</a>, or ask the <a href="/ai-agents/">AI agents</a> to clean it for you.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/" aria-current="page">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

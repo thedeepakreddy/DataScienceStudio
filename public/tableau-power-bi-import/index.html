@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import Tableau and Power BI files · Data Science Studio</title>
+<meta name="description" content="Upload a Tableau .twbx or .hyper file or a Power BI .pbix file: its data tables are read, charts and simple measures rebuilt, and a report lists the rest.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/tableau-power-bi-import/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/tableau-power-bi-import/">
+<meta property="og:title" content="Import Tableau and Power BI files · Data Science Studio">
+<meta property="og:description" content="Upload a Tableau .twbx or .hyper file or a Power BI .pbix file: its data tables are read, charts and simple measures rebuilt, and a report lists the rest.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Import Tableau and Power BI files · Data Science Studio">
+<meta name="twitter:description" content="Upload a Tableau .twbx or .hyper file or a Power BI .pbix file: its data tables are read, charts and simple measures rebuilt, and a report lists the rest.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/tableau-power-bi-import/" aria-current="page">Tableau and Power BI</a></span>
+</nav>
+</header>
+<main>
+<h1>Bring Tableau and Power BI workbooks into an editable dashboard</h1>
+<p class="lede">Upload a Tableau or Power BI file in the Import step. The studio reads the data tables inside it, rebuilds the charts and simple calculations it has an equivalent for, and tells you exactly what it couldn't.</p>
+
+<h2>Files you can upload</h2>
+<table>
+  <tr><th>File</th><th>What is read</th></tr>
+  <tr><td>Tableau packaged workbook (<code>.twbx</code>)</td><td>The workbook's sheets and the data packaged with it (Hyper extracts, CSV or Excel files)</td></tr>
+  <tr><td>Tableau extract (<code>.hyper</code>)</td><td>The data tables, read with Tableau's Hyper API</td></tr>
+  <tr><td>Power BI file (<code>.pbix</code>)</td><td>The data model's tables and DAX measures, and the report's visuals</td></tr>
+  <tr><td>Tableau workbook without data (<code>.twb</code>)</td><td>The design only, since the data lives elsewhere</td></tr>
+</table>
+<p>Up to two million rows are read from each table by default.</p>
+
+<h2>What is rebuilt</h2>
+<ul>
+  <li><strong>Charts</strong>: each sheet or visual becomes a studio chart where there is a match: bar, line, area, scatter, pie, histogram, table and KPI cards.</li>
+  <li><strong>Calculations</strong>: simple Tableau calculations and DAX measures built from <code>SUM</code>, <code>AVG</code>/<code>AVERAGE</code>, <code>MIN</code>, <code>MAX</code>, <code>MEDIAN</code>, <code>COUNT</code>, distinct counts and arithmetic become dashboard KPIs.</li>
+  <li><strong>The numbers</strong> are recomputed from the imported data on the Dashboard step, not copied from the file.</li>
+</ul>
+<p><strong>Open and build the dashboard</strong> loads the main table and lays out the rebuilt charts and KPIs. From there the data is an ordinary studio table: clean it, run <a href="/statistics/">statistical tests</a>, train <a href="/machine-learning/">models</a> or query it in the <a href="/notebooks/">SQL notebook</a>.</p>
+
+<h2>The conversion report</h2>
+<p>Every sheet and calculation is listed as <strong>rebuilt</strong>, a <strong>close match</strong>, or <strong>not rebuilt</strong>, with the reason, so nothing is silently dropped.</p>
+
+<h2>What isn't carried over</h2>
+<p>The import rebuilds the essentials, not a pixel copy. Only Tableau and Power BI themselves draw and calculate their files exactly.</p>
+<ul>
+  <li>Formatting, maps, parameters, table calculations and level-of-detail expressions.</li>
+  <li>DAX beyond simple aggregates, such as <code>CALCULATE</code>, <code>FILTER</code>, time intelligence, iterators like <code>SUMX</code>, and <code>IF</code> or <code>SWITCH</code>.</li>
+  <li>Old <code>.tde</code> extracts, which can't be read, and live database connections, whose data isn't in the file.</li>
+</ul>
+<p>Files are unpacked with safety limits (no XML entities, a cap on archive size) before anything is read.</p>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/" aria-current="page">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

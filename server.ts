@@ -1009,6 +1009,21 @@ function currentAiStatus() {
   return { state: 'unknown' as const, reason: null, message: 'No AI request has been made yet.', detail: null, model: null };
 }
 
+/**
+ * What a visitor is told about the studio's AI: whether it answers, and in plain words why not.
+ * Which providers are set up, their keys, billing, raw provider errors and setup instructions stay
+ * with the owner (the full status below, or the owner dashboard).
+ */
+function visitorAiStatus(status: ReturnType<typeof currentAiStatus>) {
+  if (status.state === 'ok') return { state: status.state, reason: null, message: 'AI is answering.' };
+  if (status.state === 'unknown') return { state: status.state, reason: null, message: 'No AI request has been made yet.' };
+  const kind = status.reason;
+  if (kind === 'no_key') return { state: status.state, reason: 'not_set_up' as const, message: 'The studio’s AI isn’t set up on this server.' };
+  if (kind === 'quota' || kind === 'billing') return { state: status.state, reason: 'limit' as const, message: 'The studio’s AI has reached its limit for now. It comes back on its own.' };
+  if (kind === 'busy' || kind === 'network') return { state: status.state, reason: 'busy' as const, message: 'The AI service isn’t answering right now. Try again in a minute.' };
+  return { state: status.state, reason: 'error' as const, message: 'The AI service couldn’t answer just now.' };
+}
+
 app.get('/api/ai/status', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (req.query.probe === '1' && aiKeyAvailable() && Date.now() - lastAiProbeAt > AI_PROBE_MIN_INTERVAL_MS) {
@@ -1021,17 +1036,26 @@ app.get('/api/ai/status', async (req, res) => {
   }
   const visitorKeyResult = aiKeyContext.getStore()?.visitorKeyResult;
   const status = currentAiStatus();
+  const visitorKeyFields = {
+    // Whether this visitor sent their own key, and - if the probe fell back to
+    // it - whether it worked. The key itself is never echoed back.
+    visitorKey: !!visitorGeminiKey(),
+    visitorKeyOk: visitorKeyResult ? visitorKeyResult.ok : null,
+    visitorKeyMessage: visitorKeyResult && visitorKeyResult.ok === false ? (visitorKeyResult.arc ? describeVisitorArcFailure(visitorKeyResult.kind) : describeVisitorKeyFailure(visitorKeyResult.kind)) : null,
+  };
+  // Visitors: only what the AI notice needs. The Gemini model list goes only to someone using
+  // their own key (the key sheet's "update model" works on it). AI_STATUS_DETAILS=1 (local
+  // diagnostics only, e.g. scripts/arc-smoke.ts) shows everything, as the owner sees it.
+  if (!isOwner(req, OWNERS) && process.env.AI_STATUS_DETAILS !== '1') {
+    return res.json({ ...visitorAiStatus(status), detail: null, ...visitorKeyFields, models: visitorKeyFields.visitorKey ? geminiModelInfo : undefined });
+  }
   // When ARC isn't set up, say so: it's the usual way to keep AI working without a paid Gemini key.
   const arcHint = !ARC && status.state === 'unavailable' ? ' ARC isn’t set up on this server: add ARC_API_KEY (and ARC_BASE_URL for your own ARC) to route AI through ARC.' : '';
   res.json({
     ...status,
     message: status.message + arcHint,
     models: geminiModelInfo,
-    // Whether this visitor sent their own key, and - if the probe fell back to
-    // it - whether it worked. The key itself is never echoed back.
-    visitorKey: !!visitorGeminiKey(),
-    visitorKeyOk: visitorKeyResult ? visitorKeyResult.ok : null,
-    visitorKeyMessage: visitorKeyResult && visitorKeyResult.ok === false ? (visitorKeyResult.arc ? describeVisitorArcFailure(visitorKeyResult.kind) : describeVisitorKeyFailure(visitorKeyResult.kind)) : null,
+    ...visitorKeyFields,
     visitorKeyKind: visitorGeminiKey() ? (isArcKey(visitorGeminiKey()) ? 'arc' : 'gemini') : null,
     visitorKeys: { arc: !!visitorArcKey(), gemini: !!visitorGoogleKey() },
     source: aiKeyContext.getStore()?.source ?? 'studio',

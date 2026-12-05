@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Forecasting, anomalies and change points · Data Science Studio</title>
+<meta name="description" content="Forecast a time series with backtested models and prediction intervals, find anomalies and change points, and split a series into trend and seasonality.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/time-series/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/time-series/">
+<meta property="og:title" content="Forecasting, anomalies and change points · Data Science Studio">
+<meta property="og:description" content="Forecast a time series with backtested models and prediction intervals, find anomalies and change points, and split a series into trend and seasonality.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Forecasting, anomalies and change points · Data Science Studio">
+<meta name="twitter:description" content="Forecast a time series with backtested models and prediction intervals, find anomalies and change points, and split a series into trend and seasonality.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/time-series/" aria-current="page">Time series</a></span>
+</nav>
+</header>
+<main>
+<h1>Forecast a time series, and find what changed in it</h1>
+<p class="lede">Give the studio a date column and a number. Its analysis engine forecasts the series, flags unusual points, finds where the level shifted and separates trend from seasonality.</p>
+
+<h2>Forecast</h2>
+<p>The forecast compares several methods on your series: naive, seasonal naive, drift, ETS (chosen by AICc), auto-ARIMA/SARIMA, Theta and a LightGBM lag model.
+They are scored with rolling-origin backtests (MASE, sMAPE, RMSE), the best are combined into an ensemble, and prediction intervals are calibrated on the backtest errors.</p>
+<p><strong>Hierarchical forecasts</strong> cover every level of a hierarchy, such as total, region and store, and reconcile them so the pieces add up to the totals.</p>
+
+<h2>Find anomalies</h2>
+<p>Unusual points are flagged after trend and seasonality are removed (STL), using a robust z-score of what is left, so normal peaks aren't flagged. Every point gets its expected value and normal band.</p>
+
+<h2>Find change points</h2>
+<p>An exact search (PELT with a BIC-style penalty) finds where the series' level shifts, with the mean of each segment and a test of each shift.</p>
+
+<h2>Break a series into trend and seasonality</h2>
+<p>Decomposition (STL) splits the series into trend, seasonality and remainder and measures the strength of each. It also reports autocorrelation (ACF and PACF) and stationarity tests (ADF and KPSS).</p>
+
+<h2>Where to find it</h2>
+<ul>
+  <li>Forecasts are in the Model step; anomalies, change points and decomposition are in <a href="/data-exploration/">Explore</a>.</li>
+  <li>Any forecast can be pinned to the <a href="/dashboards/">dashboard</a> and appears in the <a href="/reports/">report</a>.</li>
+  <li>From code: <code>studio.run("ts.forecast", …)</code> in the <a href="/notebooks/">notebooks</a>. The <a href="/ai-agents/">Time-Series Analyst agent</a> can run them from a plain-English request.</li>
+  <li>Every number comes from the engine's own calculation; AI only describes the result in words.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/" aria-current="page">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AutoML on your own data, with explanations · Data Science Studio</title>
+<meta name="description" content="Train and compare machine learning models on a CSV or table with AutoML, see what each model learned, make predictions and watch for drift.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/machine-learning/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/machine-learning/">
+<meta property="og:title" content="AutoML on your own data, with explanations · Data Science Studio">
+<meta property="og:description" content="Train and compare machine learning models on a CSV or table with AutoML, see what each model learned, make predictions and watch for drift.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AutoML on your own data, with explanations · Data Science Studio">
+<meta name="twitter:description" content="Train and compare machine learning models on a CSV or table with AutoML, see what each model learned, make predictions and watch for drift.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/machine-learning/" aria-current="page">Machine learning</a></span>
+</nav>
+</header>
+<main>
+<h1>Train, compare and explain machine learning models on your data</h1>
+<p class="lede">The Model step trains every suitable model family on your table, picks a winner by cross-validation, explains what it learned and keeps it in a registry you can predict with.</p>
+
+<h2>Choose what to predict</h2>
+<p>Pick the column you want to predict. Each column shows real facts first: yes/no or category columns with the commonest share, number columns with their range, and missing values.
+ID and date columns are left out of the features. All settings sit in one panel: the search time, the metric to judge by and how to split the rows.</p>
+
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/model-ask-dark.webp">
+  <img src="/media/model-ask-light.webp" alt="The Model step asking which column to predict, with facts about each column and the training settings" width="1800" height="1051" decoding="async">
+</picture>
+<figcaption>Choosing what to predict, with every setting in one panel.</figcaption>
+</figure>
+
+<h2>Compare all algorithms, or train one</h2>
+<p>One switch on the Train tab chooses between <strong>Compare all algorithms</strong> (AutoML on the engine) and <strong>One algorithm</strong>, a quick single-model trainer with all its options.</p>
+<p>AutoML tries every suitable family: linear models, elastic net, k-nearest neighbours, support vector machines, naive Bayes, random forest, extra trees, histogram gradient boosting, XGBoost, LightGBM, CatBoost and a neural net. It then:</p>
+<ul>
+  <li>tunes each family with Optuna under cross-validation, within the time you set;</li>
+  <li>adds a stacked ensemble and compares everything against a fair baseline;</li>
+  <li>picks a champion with confidence intervals and a significance test against the runner-up;</li>
+  <li>reports calibration, cost-based thresholds, conformal prediction intervals, leakage warnings and fairness checks.</li>
+</ul>
+<p>Rows are split 80/20 into train and test by default, or 70/15/15 or 60/20/20 with a validation set. Validation and test scores are shown side by side, with a warning when they differ.</p>
+
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/model-result-dark.webp">
+  <img src="/media/model-result-light.webp" alt="An AutoML result: the verdict and the comparison of model families on rows the model never saw" width="1800" height="1974" loading="lazy" decoding="async">
+</picture>
+<figcaption>The verdict and the race between model families, scored on rows the model never saw.</figcaption>
+</figure>
+
+<h2>Understand and use the model</h2>
+<ul>
+  <li><strong>Explain</strong>: SHAP values, permutation importance and partial dependence show what the model learned.</li>
+  <li><strong>Predict</strong>: score one row in a form, a file you upload, or the whole dataset.</li>
+  <li><strong>Registry</strong>: versions and stages (staging and production), an approver, a model card and a download.</li>
+</ul>
+
+<h2>Keep it working over time</h2>
+<p><strong>Monitor</strong> checks new data for drift (population stability index, Kolmogorov–Smirnov or chi-squared tests, new categories) and for falling accuracy.
+<strong>Retrain when drift is found</strong> can run now or on a schedule; production only changes when the new version beats the current one on the new data.</p>
+<p>The Model step also covers <a href="/time-series/"><strong>forecasting</strong></a> (with backtesting, intervals and hierarchical forecasts), <strong>decisions</strong> (linear and integer optimisation, Monte Carlo simulation and what-if scenarios with a model) and <strong>checks</strong> (fairness audits and feature selection).
+To group rows rather than predict, see <a href="/segmentation/">segments and patterns</a>.</p>
+
+<h2>Good to know</h2>
+<ul>
+  <li>Every score comes from the engine's own evaluation on your data; AI only writes the explanation in words.</li>
+  <li>On the free hosting the engine has little memory and sleeps when idle, so very large datasets, or training many models at once, can be slow.</li>
+  <li>To test a specific question rather than predict, see <a href="/statistics/">statistical tests</a>. Models can also be trained from code in the <a href="/notebooks/">notebooks</a> or by the <a href="/ai-agents/">AI agents</a>.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/" aria-current="page">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

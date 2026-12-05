@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Import CSV, Excel, Parquet, databases and APIs · Data Science Studio</title>
+<meta name="description" content="Bring data in from CSV, Excel, JSON or Parquet files, multi-gigabyte files, web addresses, JSON APIs, PostgreSQL, MySQL, BigQuery, Cloud Storage or GitHub.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/data-import/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/data-import/">
+<meta property="og:title" content="Import CSV, Excel, Parquet, databases and APIs · Data Science Studio">
+<meta property="og:description" content="Bring data in from CSV, Excel, JSON or Parquet files, multi-gigabyte files, web addresses, JSON APIs, PostgreSQL, MySQL, BigQuery, Cloud Storage or GitHub.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Import CSV, Excel, Parquet, databases and APIs · Data Science Studio">
+<meta name="twitter:description" content="Bring data in from CSV, Excel, JSON or Parquet files, multi-gigabyte files, web addresses, JSON APIs, PostgreSQL, MySQL, BigQuery, Cloud Storage or GitHub.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/data-import/" aria-current="page">Data import</a></span>
+</nav>
+</header>
+<main>
+<h1>Import data from files, databases, APIs and the cloud</h1>
+<p class="lede">The Import step brings data in from almost anywhere it lives, detects each column's type and turns it into a versioned table the whole studio works on.</p>
+
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/import-dark.webp">
+  <img src="/media/import-light.webp" alt="The Import step with its row of source tabs and the churn sample dataset loaded" width="1800" height="759" decoding="async">
+</picture>
+<figcaption>The Import step: every source in one row of tabs.</figcaption>
+</figure>
+
+<h2>Files</h2>
+<ul>
+  <li><strong>CSV and TSV</strong>, with the delimiter detected for you.</li>
+  <li><strong>Excel</strong> (<code>.xlsx</code>), with a picker when the workbook has several sheets.</li>
+  <li><strong>JSON and JSON Lines</strong>, with nested objects flattened into columns.</li>
+  <li><strong>Parquet.</strong></li>
+</ul>
+<p>Files up to 100 MB are read in your browser. <strong>Large files</strong> of several gigabytes go straight to the analysis engine instead.</p>
+
+<h2>Other sources, through the engine</h2>
+<table>
+  <tr><th>Source</th><th>How it works</th></tr>
+  <tr><td>Web address</td><td>A file at an https address.</td></tr>
+  <tr><td>JSON API</td><td>A bearer token, a key in a header or the address, or a username and password; page numbers, offsets, <em>next</em> links or cursors for paging; nested fields become columns. The key is never stored.</td></tr>
+  <tr><td>PostgreSQL or MySQL</td><td>A read-only <code>SELECT</code> query.</td></tr>
+  <tr><td>BigQuery</td><td>A Standard SQL <code>SELECT</code>.</td></tr>
+  <tr><td>Google Cloud Storage</td><td>A <code>gs://</code> file address.</td></tr>
+  <tr><td>GitHub</td><td><strong>Open from GitHub</strong>: a CSV, Excel, JSON or Parquet file (up to 100 MB, Git LFS included) from a repository and branch you choose.</td></tr>
+  <tr><td>Tableau and Power BI</td><td>Workbooks and extracts; see <a href="/tableau-power-bi-import/">Tableau and Power BI import</a>.</td></tr>
+</table>
+<p>Every address is checked against private networks before anything is fetched. Database and API imports are copies taken when you import; re-import to refresh them, or schedule a re-import for public sources.</p>
+
+<h2>After the import</h2>
+<ul>
+  <li><strong>Types are detected</strong>: numbers, categories, true/false values, dates and ID-like columns.</li>
+  <li><strong>What do you want to find out?</strong> lets you set a goal before you start.</li>
+  <li>Three <strong>sample datasets</strong> (customer churn and retention, SaaS company performance, predictive hardware maintenance) let you try everything without your own data.</li>
+  <li>The table becomes version 1 of a named dataset, which the steps, the <a href="/notebooks/">notebooks</a> and the <a href="/ai-agents/">AI agents</a> all share. See <a href="/workspace/">versions and the workspace</a>.</li>
+</ul>
+<p>Next: <a href="/data-cleaning/">clean and check the data</a>, or <a href="/data-exploration/">explore it</a>.</p>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/" aria-current="page">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

@@ -24,8 +24,12 @@ describe('canonical address', () => {
 });
 
 describe('public pages', () => {
-  it('are the front page, the privacy policy and the terms', () => {
-    expect(pages.map(p => pathForFile(p.file))).toEqual(['/', '/privacy.html', '/terms.html']);
+  it('are the front page, the feature pages, the privacy policy and the terms', () => {
+    expect(pages.map(p => pathForFile(p.file))).toEqual([
+      '/', '/ai-agents/', '/dashboards/', '/data-cleaning/', '/data-exploration/', '/data-import/', '/features/', '/machine-learning/',
+      '/notebooks/', '/privacy.html', '/reports/', '/segmentation/', '/statistics/', '/tableau-power-bi-import/', '/terms.html',
+      '/text-analysis/', '/time-series/', '/workspace/',
+    ]);
   });
 
   it.each(pages.map(p => [p.file]))('%s has a title, description, canonical link and sharing tags', file => {
@@ -94,7 +98,14 @@ describe('sitemap.xml', () => {
 
   it('lists every public page on the canonical host', () => {
     expect(problems).toEqual([]);
-    expect(urls).toEqual([`${SITE_ORIGIN}/`, `${SITE_ORIGIN}/privacy.html`, `${SITE_ORIGIN}/terms.html`]);
+    // The front page, the feature pages in public/<name>/index.html (with their index, /features/),
+    // and the privacy policy and terms; nothing private, duplicate or noindex.
+    const features = ['ai-agents', 'dashboards', 'data-cleaning', 'data-exploration', 'data-import', 'features', 'machine-learning', 'notebooks',
+      'reports', 'segmentation', 'statistics', 'tableau-power-bi-import', 'text-analysis', 'time-series', 'workspace'];
+    expect([...urls].sort()).toEqual([
+      `${SITE_ORIGIN}/`, ...features.map(f => `${SITE_ORIGIN}/${f}/`), `${SITE_ORIGIN}/privacy.html`, `${SITE_ORIGIN}/terms.html`,
+    ].sort());
+    expect(urls).toHaveLength(18);
   });
 
   it('is valid sitemaps.org XML', () => {

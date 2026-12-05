@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AI agents for data analysis, powered by Claude · Data Science Studio</title>
+<meta name="description" content="Describe what you need in plain English: AI agents powered by Claude plan the work and run the studio’s real tools on your screen, with checks and undo.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/ai-agents/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/ai-agents/">
+<meta property="og:title" content="AI agents for data analysis, powered by Claude · Data Science Studio">
+<meta property="og:description" content="Describe what you need in plain English: AI agents powered by Claude plan the work and run the studio’s real tools on your screen, with checks and undo.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="AI agents for data analysis, powered by Claude · Data Science Studio">
+<meta name="twitter:description" content="Describe what you need in plain English: AI agents powered by Claude plan the work and run the studio’s real tools on your screen, with checks and undo.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/ai-agents/" aria-current="page">AI agents</a></span>
+</nav>
+</header>
+<main>
+<h1>AI agents that do the analysis on your screen, and check it</h1>
+<p class="lede">Tell the agent team what you need in plain English. An Orchestrator plans the work and hands each task to a specialist, who carries it out with the studio's own controls while you watch, pause or undo.</p>
+
+<h2>Ask in plain English</h2>
+<p>Open the <strong>Ask AI</strong> chat and write a request such as:</p>
+<ul>
+  <li><em>Clean the data, test if contract relates to churn, train a model and write a report.</em></li>
+  <li><em>Drop the customer_id column.</em></li>
+  <li><em>What's the average tenure?</em></li>
+</ul>
+
+<h2>The specialists</h2>
+<table>
+  <tr><th>Step</th><th>Agents</th></tr>
+  <tr><td>Lead</td><td>Orchestrator (plans, delegates, reviews the finished run) · Verification Agent (re-checks risky results by a different method)</td></tr>
+  <tr><td>Import and clean</td><td>Data Engineer · Data Quality Agent · Feature Engineer · Data Steward · Automation Engineer · Code Specialist</td></tr>
+  <tr><td>Explore</td><td>Data Scientist · Insights Strategist · SQL Analyst</td></tr>
+  <tr><td>Statistics</td><td>Statistician · Regression Analyst · Experimentation Scientist</td></tr>
+  <tr><td>Model</td><td>ML Engineer · Explainability Analyst · Time-Series Analyst · Segmentation Analyst · MLOps Engineer</td></tr>
+  <tr><td>Dashboard</td><td>Dashboard Designer · BI Analyst</td></tr>
+  <tr><td>Report</td><td>Research Analyst · Publishing Agent</td></tr>
+</table>
+
+<h2>How a request runs</h2>
+<ol>
+  <li><strong>Plan.</strong> Built-in rules handle commands and common analyses with no AI call; a verified plan for the same request is reused; otherwise one AI call returns a plan. Every plan is validated before it runs: real columns, valid inputs, known capabilities, no loops.</li>
+  <li><strong>Approve, or watch.</strong> <em>Watch them work</em> starts every allowed task at once; <em>Ask me first</em> holds data changes until you approve, and custom code, registering or retraining a model each need their own approval.</li>
+  <li><strong>Work on your page.</strong> Agents open lists, type and press the real controls, in strict step order: collect, clean, explore, statistics, model, dashboard, report.</li>
+  <li><strong>Check.</strong> Each task checks its own result. Risky results get an independent review by a different method (a permutation test for statistical tests, the validation gate for models, a recount for large row removals). Contradictions are reported, not hidden.</li>
+  <li><strong>Finish.</strong> The Orchestrator audits the run and fixes what it can, for example retraining without a leaky column. You get a summary of what was done, each check, any limitations and the AI calls used, with <strong>Undo All</strong> to return the data to how it was.</li>
+</ol>
+<p>The agents also work in the <a href="/notebooks/">Python, R and SQL notebooks</a>: they write cells, which run only after you approve them.</p>
+
+<h2>Claude, and when AI isn't available</h2>
+<ul>
+  <li>Claude, by Anthropic, is the studio's AI: it plans the work, writes SQL, Python and R, and explains results in words.</li>
+  <li>The studio's owner can set backup AI routes. If Claude can't answer, or the daily AI allowance has been used, a backup may answer instead.</li>
+  <li>Without any AI, built-in rules still plan commands and common analyses, and explanations fall back to text built from the real results.</li>
+</ul>
+
+<h2>What the agents never do</h2>
+<ul>
+  <li>They never write a number: every metric comes from the studio's engines, as in <a href="/statistics/">statistics</a> and <a href="/machine-learning/">machine learning</a>.</li>
+  <li>They don't pick files from your computer, delete all your saved work, sign in for you or connect GitHub. Those stay yours.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/" aria-current="page">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

@@ -151,11 +151,11 @@
 - **Real numbers only:**
   - Statistics, models, forecasts and drift come from a Python engine with **66 analyses** (scikit-learn, XGBoost, LightGBM, CatBoost, statsmodels, SciPy, SHAP, DuckDB, pandas, NumPy). Every one has a form in the studio.
   - Simple data work runs in the browser.
-  - Gemini writes words, plans and code. It is never the source of a metric.
+  - AI (Claude by default; ARC or Gemini as backups, in the owner's order) writes words, plans and code. It is never the source of a metric.
 - **Private by design:** every visitor, person and company gets its own workspace on the server that no one else can see, with optional single sign-on (Google, Microsoft, Okta or any OpenID Connect provider), *Delete my data*, automatic expiry of anonymous workspaces, rate limits and security headers. See [Accounts, privacy and security](#accounts-privacy-and-security).
 - **Few AI calls:** common requests are planned by built-in rules with **zero** AI calls. Anything else takes one call.
 - **Free to host:** your work lives in your browser (IndexedDB) and the servers are stateless, so it runs within Google Cloud Run's free allowance (or on Render's free tier).
-- **Stack:** React 19 + TypeScript + Vite + Tailwind v4 · Node/Express · Python FastAPI · ARC (AI routing), with Google Gemini as the backup.
+- **Stack:** React 19 + TypeScript + Vite + Tailwind v4 · Node/Express · Python FastAPI · Claude (Anthropic) as the AI, with ARC and Google Gemini as backups.
 
 ---
 
@@ -168,7 +168,7 @@ Most "AutoML" side projects fall into one of two traps:
 This studio is built to survive the question *"where does that number come from?"*:
 
 - **Metrics come from real engines.** Accuracy, R², cross-validation, SHAP importances, p-values, effect sizes, forecasts and drift statistics are all computed by real code on your actual data.
-- **Gemini can't invent numbers.** It is confined to narration, planning and code generation. Its response schemas leave out numeric result fields, so it cannot be the source of a number.
+- **AI can't invent numbers.** It is confined to narration, planning and code generation. Its response schemas leave out numeric result fields, so it cannot be the source of a number.
 - **Nothing is faked.** Simulated, canned or invented content was removed in a full audit (see [`docs/STUDIO_AUDIT.md`](docs/STUDIO_AUDIT.md)). Where an AI is unavailable, the studio falls back to text built from the same real numbers.
 
 ---
@@ -304,12 +304,12 @@ The page is short and built to sell: what the studio is, the problems it solves,
 - **Live panels:** the Agents, Engine and Dashboard cards play on the welcome's 20-row sample as they scroll into view: a question is typed and answered, the engine's run log fills in, the Data Engineer types each median into its blank and the Verifier ticks the results, and the Dashboard Designer drags a chart in.
 - **The problems it solves:** four problems (five tools for one project, AI that makes up numbers, notebooks that drift from the dashboard, results nobody can reproduce). As you scroll, a line is drawn through each problem and it dims, then the studio's fix slides in with a green tick, and the Verifier's cursor marks them **Solved**.
 - **What sets it apart:** six tiles of things other tools don't do together: the agents doing the work on your page (with a live plan of five tasks), numbers you can trust (0 numbers written by AI), notebooks in live sync (a Python cell and the studio table side by side), the engine's analyses (counted from the engine contract, with their names running past), bring your Tableau and Power BI work, and a run exported as a notebook that gives the same answer. The Data Engineer's cursor visits the tiles.
-- **Claude inside:** "Claude's frontier models power the studio": Claude plans the work, writes the SQL, Python and R, and explains the results, while every number still comes from the engines. No model names are shown.
+- **Claude inside:** "Claude, by Anthropic, is the studio's AI": Claude plans the work, writes the SQL, Python and R, and explains the results, while every number still comes from the engines. The section also says that a backup model may answer when Claude can't, and that built-in answers are used without any AI. No model names are shown.
 - **The agent team:** all 23 specialists in their colours, what they do (plan, split, run every step where you can watch, pause or undo, and check each other), and how to start them with **Ask AI**.
 - **Seven steps, in order:** the steps as cards; on wide screens they scroll sideways while the section is pinned.
 - **The numbers:** analyses, agents and steps, coming down from huge as they arrive.
-- **Plans:** **Free** ($0, forever), **Pro** ($19 a month) and **Team** ($49 a month per person). Pro and Team are marked **Coming soon**: people **reserve** them, free, with no card and nothing to pay. Reserving needs a sign-in: signed-out people sign in first and come back to the plans with the reservation done. A reserved plan shows **Pro reserved** with **Cancel**; one reservation per person, the latest choice wins. The owner sees them under **Sales** in the owner dashboard. The Pro card has a slow champagne sheen and the Statistician's cursor points to **Reserve Pro**. The feature lists of the paid plans are a draft until payments arrive.
-- **Last call and footer:** "Your data deserves a whole team." with **Try for free**, a giant wordmark that rises letter by letter, and links to the steps, agents, sections, pricing, privacy and terms. The studio shows no links to its source code.
+- **Plans:** **Free** ($0, forever), **Pro** ($19 a month) and **Team** ($49 a month per person). Pro and Team are marked **Coming soon**, and each paid card says *Planned, not available yet*: people **reserve** them, free, with no card and nothing to pay. Reserving needs a sign-in: signed-out people sign in first and come back to the plans with the reservation done. A reserved plan shows **Pro reserved** with **Cancel**; one reservation per person, the latest choice wins. The owner sees them under **Sales** in the owner dashboard. The Pro card has a slow champagne sheen and the Statistician's cursor points to **Reserve Pro**. The feature lists of the paid plans are a draft until payments arrive.
+- **Last call and footer:** "Your data deserves a whole team." with **Try for free**, a giant wordmark that rises letter by letter, and links to the steps, agents, sections, pricing, privacy and terms, plus a **Guides** column of normal links to the feature pages (see [Search engines and sharing](#search-engines-and-sharing)). Four of the *What sets it apart* tiles link to their feature page too. The studio shows no links to its source code.
 - **The field follows the page** (three.js on the GPU, up to 65,000 particles with springs, curl-noise flow and bloom): a scatter for the problems, a ring of agent clusters for the team, seven bars for the steps and a wide globe for the plans. Scrolling throws it with inertia, the pointer leaves a vortex wake, a click sends a shockwave, and holding opens a black hole that explodes when you let go. Devices without a real GPU get a lighter version.
 - **Scroll motion** (GSAP and ScrollTrigger): the headline's letters fly apart as you leave the hero, panels tip up from the floor and tilt towards the pointer with particles running around their borders, headings lean with scroll speed, the struck-through problems, tiles rising into place and the big numbers. three.js and GSAP load only for this page. With reduced motion, the field is still and everything shows its finished state.
 
@@ -489,7 +489,7 @@ Every panel where AI suggests something (Import's recommended approach, Explore'
   - **Free tier (the default):** it tests the newest models with one tiny request each and keeps the newest ones that answer on the key **without billing**.
   - **Latest:** the newest models, paid or free.
   - It refreshes at start-up, daily, and on its own when a model stops working (then retries the call). **Update to latest free model** and **Update to latest model** buttons in the AI notice and the key sheet do it on demand; the sheet shows the model in use and which ones need billing.
-- **When AI is unavailable, the notice says why**: no key, a rejected key, a quota limit that resets on its own, or a key whose Google project has **run out of prepaid credits** (add credits in AI Studio, or use a key from a project without billing). Visitors can always add their own key.
+- **When AI is unavailable, the notice says why, in plain words**: not set up, at its limit for now, busy, or an error. `/api/ai/status` gives visitors only that (`state`, `reason`, `message`) and the result of their own key; which providers are set up, key and billing problems, the provider's own error text and setup hints go only to a signed-in owner (or to everyone with `AI_STATUS_DETAILS=1`, for local diagnostics such as `scripts/arc-smoke.ts`; never set it in production). Visitors can always add their own key.
 - **Without any key:** built-in rules still plan commands and analyses, simple questions are answered from the data, and narrations fall back to templates built from the real numbers. Engine results never depend on AI.
 
 ---
@@ -814,7 +814,7 @@ The certificate is issued through DNS authorization (the CNAME records) while th
 
 All optional; each is turned on by passing its id to `deploy_studio_cloudrun.sh` (kept on reruns), which asks for its secret at a hidden prompt and keeps it in Secret Manager. Deploy the studio once first: the script prints its address and the exact callback addresses to register. If people use your own domain, pass `PUBLIC_URL=https://www.example.com` and register that address instead.
 
-1. **Continue with Google.** In Google Cloud Console → APIs & Services → OAuth consent screen, set up the app (External, with your app name and support email), then Credentials → Create credentials → OAuth client ID → *Web application*, with the authorized redirect URI `<studio address>/api/auth/google/callback`. Pass `GOOGLE_CLIENT_ID=<client id>`; paste the client secret at the prompt.
+1. **Continue with Google.** The button shows whenever the server offers Google. In Google Cloud Console → APIs & Services → OAuth consent screen, set up the app (External, with your app name and support email), then Credentials → Create credentials → OAuth client ID → *Web application*, with the authorized redirect URI `<studio address>/api/auth/google/callback`. Pass `GOOGLE_CLIENT_ID=<client id>`; paste the client secret at the prompt.
 2. **Continue with GitHub and the GitHub connector.** On GitHub → Settings → Developer settings → GitHub Apps → New GitHub App:
    - Homepage URL: the studio's address. Callback URL: `<studio address>/api/github/callback`. Leave *Expire user authorization tokens* on, and leave *Request user authorization (OAuth) during installation* **off**. Setup URL (under *Post installation*): `<studio address>/?github=installed`, and tick *Redirect on update*, so people come back to the studio after choosing repositories. Webhook: off.
    - Repository permissions: **Contents** read and write, **Pull requests** read and write, **Metadata** read. Account permissions: **Email addresses** read.
@@ -836,9 +836,9 @@ For example: `GOOGLE_CLIENT_ID=… GITHUB_APP_CLIENT_ID=… GITHUB_APP_SLUG=… 
 - Start: `npm start`
 - Environment:
   - `ML_SERVICE_URL` = the ML service's URL
-  - `ARC_API_KEY` = the studio's own ARC key, and `ARC_BASE_URL` = `https://<your ARC>/v1` if it isn't the public ARC (optional, recommended). `/api/ai/status` shows `"arc": {"configured": true}` once the server sees them.
+  - `ARC_API_KEY` = the studio's own ARC key, and `ARC_BASE_URL` = `https://<your ARC>/v1` if it isn't the public ARC (optional, recommended). `/api/ai/status`, opened while signed in as an owner, shows `"arc": {"configured": true}` once the server sees them.
   - `GEMINI_API_KEY` = your key (optional; a fallback when ARC is set)
-  - `ANTHROPIC_API_KEY` = your Claude API key (optional; Claude is first in the default order, and the owner dashboard's AI page sets the order, the model and the daily limits). `/api/ai/status` shows `"studioKeys": {"claude": true}` once the server sees it.
+  - `ANTHROPIC_API_KEY` = your Claude API key (optional; Claude is first in the default order, and the owner dashboard's AI page sets the order, the model and the daily limits). `/api/ai/status`, opened while signed in as an owner, shows `"studioKeys": {"claude": true}` once the server sees it (the owner dashboard's AI page shows it too).
   - `NODE_ENV=production`
   - `SESSION_SECRET` = 32+ random characters (`openssl rand -hex 32`)
   - On the ML service: `ENGINE_REQUIRE_TENANT=1`
@@ -935,7 +935,9 @@ The studio is **proprietary**: © 2026 Gorisi Deepak Reddy, all rights reserved 
 
 ## Search engines and sharing
 
-The public pages are the front page (`/`), the privacy policy (`/privacy.html`) and the terms (`/terms.html`). Everything else, from workspaces and dashboards to the owner dashboard and the API, stays out of search.
+The public pages are the front page (`/`), fourteen feature pages and their index (`/features/`), the privacy policy (`/privacy.html`) and the terms (`/terms.html`). Everything else, from workspaces and dashboards to the owner dashboard and the API, stays out of search.
+
+- **Feature pages.** Static HTML in `public/<name>/index.html`, served at `/<name>/` (`/statistics` redirects to `/statistics/`). [`/features/`](public/features/index.html) describes and links every one: data import, Tableau and Power BI import, data cleaning and quality, data exploration, statistics, segments and patterns, text analysis, machine learning, time series, dashboards, reports, notebooks, AI agents, and versions, GitHub and sign-in (`/data-import/`, `/tableau-power-bi-import/`, `/data-cleaning/`, `/data-exploration/`, `/statistics/`, `/segmentation/`, `/text-analysis/`, `/machine-learning/`, `/time-series/`, `/dashboards/`, `/reports/`, `/notebooks/`, `/ai-agents/`, `/workspace/`). Each describes only what the studio does today, with its limits, and uses screenshots from `public/media/` (copies of `docs/media/`). They need no JavaScript and link to each other with normal links: a short header (All features › this page) and a footer listing every page. The front page links to them from its footer (**Guides**) and from four of its feature tiles; the privacy policy and terms link to `/features/`. When a feature changes, change its page too.
 
 - **One canonical address.** Every public page links to itself on `https://www.datasciencestudio.run.place` (`SITE_ORIGIN` in [`src/seo/site.ts`](src/seo/site.ts)), so the Cloud Run address and links with query strings count as the same page.
 - **Titles, descriptions and sharing previews.** Each page has its own title and description, plus Open Graph and X/Twitter tags that use a 1200 × 630 image ([`public/og-image.png`](public/og-image.png)).

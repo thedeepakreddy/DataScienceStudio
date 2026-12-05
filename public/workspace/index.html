@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Versions, GitHub, sign-in and privacy · Data Science Studio</title>
+<meta name="description" content="Every change is a version with its code and lineage, shared live across devices; GitHub for data, notebooks and reports; Beginner and Expert modes; single sign-on.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/workspace/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/workspace/">
+<meta property="og:title" content="Versions, GitHub, sign-in and privacy · Data Science Studio">
+<meta property="og:description" content="Every change is a version with its code and lineage, shared live across devices; GitHub for data, notebooks and reports; Beginner and Expert modes; single sign-on.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Versions, GitHub, sign-in and privacy · Data Science Studio">
+<meta name="twitter:description" content="Every change is a version with its code and lineage, shared live across devices; GitHub for data, notebooks and reports; Beginner and Expert modes; single sign-on.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/workspace/" aria-current="page">Versions, GitHub and sign-in</a></span>
+</nav>
+</header>
+<main>
+<h1>Versioned data, GitHub, and a private workspace</h1>
+<p class="lede">Your work lives in a private workspace where every change to your data is a recorded version, shared live with the notebooks, the AI agents, your other devices and your teammates.</p>
+
+<h2>Every change is a version</h2>
+<ul>
+  <li>Your data is a named table, such as <code>customer_churn</code>, with versions 1, 2, 3 and so on. Each version records what changed, where (a studio step, a notebook, an agent), what it was built from and its pandas code.</li>
+  <li>Switch versions or undo at any time; <strong>Restore</strong> makes an earlier version current for everyone.</li>
+  <li>Every test, model, forecast and analysis is logged with the data version it used.</li>
+</ul>
+
+<h2>One shared record, live</h2>
+<ul>
+  <li>When a newer version is made elsewhere (a notebook, an agent, another window, a colleague), a bar says so within about a second, and <strong>Load it</strong> brings it in.</li>
+  <li>If the data moved on since you last saw it, nothing is overwritten: <strong>Apply mine on top</strong> re-applies your steps on the newer version.</li>
+  <li>Pinned results, saved dashboards and analysis history follow the table to your other devices and teammates. <strong>Workspace export and import</strong> moves or backs up everything as one file.</li>
+</ul>
+
+<h2>GitHub</h2>
+<ul>
+  <li>Open a CSV, Excel, JSON or Parquet file from a repository (up to 100 MB, Git LFS included).</li>
+  <li>Open notebooks from a repository, or save them to one.</li>
+  <li>Save the <a href="/reports/">report</a>, its code and notebook, and optionally the data, as one commit or a pull request.</li>
+  <li>You choose which repositories the studio's GitHub App may use; your token is kept in an encrypted cookie, not on the server. Every save waits for your approval, even when the <a href="/ai-agents/">agents</a> do it.</li>
+</ul>
+
+<h2>Beginner and Expert modes</h2>
+<p><strong>Beginner</strong> keeps things simple: plain-English results, sensible defaults and fewer controls. <strong>Expert</strong> adds the SQL editor, the hypothesis lab, A/B testing, tuning, custom splits, detailed drift statistics and developer exports. The agents work in both.</p>
+
+<h2>Accounts, single sign-on and privacy</h2>
+<ul>
+  <li>Each person gets a private workspace that no one else can list or open. Without signing in, it belongs to your browser and is erased after 30 days without use.</li>
+  <li>Sign in with the accounts the sign-in screen offers, and your work follows you to any device.</li>
+  <li>Organisations can deploy the studio with <strong>single sign-on</strong> through any OpenID Connect provider (such as Google, Microsoft Entra ID, Okta, Auth0 or Keycloak), limit sign-in to their own domains and share one workspace. There are no roles within an organisation yet, and no SAML or SCIM.</li>
+  <li><strong>Delete my data</strong> erases your workspace on the server. Read the <a href="/privacy.html">privacy policy</a> and <a href="/terms.html">terms</a>.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/" aria-current="page">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>

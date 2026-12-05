@@ -77,7 +77,7 @@ const freePort = () => new Promise<number>((resolve) => {
 
 await check('the studio server answers through ARC', async () => {
   const port = await freePort();
-  const env = { ...process.env, NODE_ENV: 'production', PORT: String(port), ARC_BASE_URL: cfg.baseUrl, ARC_API_KEY: cfg.apiKey, ARC_MODEL: cfg.model, GEMINI_API_KEY: '', ENGINE_SCHEDULER: '0' };
+  const env = { ...process.env, NODE_ENV: 'production', PORT: String(port), ARC_BASE_URL: cfg.baseUrl, ARC_API_KEY: cfg.apiKey, ARC_MODEL: cfg.model, GEMINI_API_KEY: '', ENGINE_SCHEDULER: '0', AI_STATUS_DETAILS: '1' };
   const child = spawn(process.execPath, [path.join(root, 'node_modules/tsx/dist/cli.mjs'), 'server.ts'], { cwd: root, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   child.stdout.on('data', (d) => (log += d));

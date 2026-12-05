@@ -1097,7 +1097,7 @@ export default function App() {
               disabled={aiChecking}
               className="btn btn-sm btn-secondary shrink-0"
             >
-              {aiChecking ? <><Orb state="listening" label="Checking Gemini" /> Checking…</> : 'Check Again'}
+              {aiChecking ? <><Orb state="listening" label="Checking the AI" /> Checking…</> : 'Check Again'}
             </button>
             <button
               type="button"

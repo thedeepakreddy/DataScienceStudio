@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Python, R and SQL notebooks · Data Science Studio</title>
+<meta name="description" content="Jupyter notebooks in Python or R and a SQL notebook that work on the same versioned tables as the studio, with lineage, saves and live collaboration.">
+<link rel="canonical" href="https://www.datasciencestudio.run.place/notebooks/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Data Science Studio">
+<meta property="og:locale" content="en_US">
+<meta property="og:url" content="https://www.datasciencestudio.run.place/notebooks/">
+<meta property="og:title" content="Python, R and SQL notebooks · Data Science Studio">
+<meta property="og:description" content="Jupyter notebooks in Python or R and a SQL notebook that work on the same versioned tables as the studio, with lineage, saves and live collaboration.">
+<meta property="og:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Data Science Studio">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Python, R and SQL notebooks · Data Science Studio">
+<meta name="twitter:description" content="Jupyter notebooks in Python or R and a SQL notebook that work on the same versioned tables as the studio, with lineage, saves and live collaboration.">
+<meta name="twitter:image" content="https://www.datasciencestudio.run.place/og-image.png">
+<link rel="icon" href="/favicon.png">
+<style>
+  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #000; --text: #f5f5f7; --muted: #a1a1a6; --line: #2c2c2e; --link: #2997ff; --card: #1c1c1e; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  a { color: var(--link); }
+  .site { border-bottom: 1px solid var(--line); }
+  .site nav { max-width: 860px; margin: 0 auto; padding: 14px 20px; display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; font-size: 0.92rem; }
+  .site .home { font-weight: 600; color: var(--text); text-decoration: none; margin-right: auto; }
+  .site a[aria-current="page"] { color: var(--text); font-weight: 600; text-decoration: none; }
+  main { max-width: 760px; margin: 0 auto; padding: 44px 20px 72px; }
+  h1 { font-size: clamp(1.9rem, 5vw, 2.6rem); line-height: 1.15; letter-spacing: -0.02em; margin: 0 0 14px; }
+  .lede { font-size: 1.15rem; color: var(--muted); margin: 0 0 8px; }
+  h2 { font-size: 1.35rem; letter-spacing: -0.01em; margin: 2.4rem 0 0.5rem; }
+  h3 { font-size: 1.05rem; margin: 1.4rem 0 0.3rem; }
+  ul { padding-left: 1.2rem; } li { margin: 0.25rem 0; }
+  code { font-size: 0.9em; background: var(--line); padding: 1px 5px; border-radius: 5px; }
+  figure { margin: 1.6rem 0; } figure img { width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; display: block; }
+  figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.93rem; } td, th { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: left; vertical-align: top; }
+  .cta { margin: 2.6rem 0 0; padding: 20px 22px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); }
+  .cta p { margin: 0.3rem 0; } .cta a.go { font-weight: 600; }
+  .muted { color: var(--muted); font-size: 0.92rem; }
+  footer { border-top: 1px solid var(--line); }
+  footer nav { max-width: 860px; margin: 0 auto; padding: 22px 20px 0; font-size: 0.9rem; }
+  footer nav p { margin: 0 0 8px; font-weight: 600; } footer nav p a { color: var(--text); text-decoration: none; }
+  footer nav ul { list-style: none; padding: 0; margin: 0; columns: 3 180px; column-gap: 20px; } footer nav li { margin: 0 0 6px; break-inside: avoid; }
+  .site span span { color: var(--muted); } .site .crumb { display: inline-flex; flex-wrap: wrap; gap: 0 8px; }
+  footer div { max-width: 860px; margin: 0 auto; padding: 22px 20px 40px; font-size: 0.9rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 18px; }
+</style>
+</head>
+<body>
+<header class="site">
+<nav aria-label="Site">
+  <a class="home" href="/">Data Science Studio</a>
+  <span class="crumb"><a href="/features/">All features</a> <span aria-hidden="true">›</span> <a href="/notebooks/" aria-current="page">Notebooks</a></span>
+</nav>
+</header>
+<main>
+<h1>Jupyter and SQL notebooks that share your studio's tables</h1>
+<p class="lede">Two notebooks sit beside the studio's seven steps: a Jupyter notebook in Python or R, and a SQL notebook. Both read and write the same versioned tables as the studio and the AI agents.</p>
+
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/jupyter-notebook-dark.webp">
+  <img src="/media/jupyter-notebook-light.webp" alt="The Jupyter notebook: Python reading a project table, a summary and a chart" width="1800" height="1658" decoding="async">
+</picture>
+<figcaption>Python reading a project table, with a summary and a chart.</figcaption>
+</figure>
+
+<h2>Jupyter notebook (Python or R)</h2>
+<ul>
+  <li><strong>Real Jupyter kernels</strong> (ipykernel or IRkernel) with pandas, NumPy, SciPy, statsmodels, scikit-learn, LightGBM, matplotlib, seaborn and plotly, or dplyr, tidyr, readr, data.table and ggplot2.</li>
+  <li><strong>The project's tables by name</strong>: <code>studio.table("sales")</code> loads the latest version (or <code>version=4</code>), <code>studio.sql("SELECT …")</code> runs read-only SQL over every table, and <code>studio.tables()</code> lists them. In R it is <code>studio::table("sales")</code>.</li>
+  <li><strong>Saves are versions</strong>: <code>studio.save(df, "sales", "Removed test rows")</code> saves a new version that the studio, the SQL notebook and the agents see straight away. If someone changed the table since you read it, the save is refused instead of overwriting their work.</li>
+  <li><strong>The engine's analyses from code</strong>: <code>studio.run("ml.automl", table="sales", target="churned")</code> runs any of the engine's analyses and adds the result to the studio's history and report.</li>
+  <li><strong>Templates</strong> for common analyses (explore, predict, A/B test, forecast, cohorts and retention, RFM segments, clusters, causal effect) with the columns guessed from their names.</li>
+</ul>
+
+<h2>SQL notebook</h2>
+<figure>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="/media/sql-notebook-dark.webp">
+  <img src="/media/sql-notebook-light.webp" alt="The SQL notebook: a query over a project table, run in the browser" width="1800" height="1089" loading="lazy" decoding="async">
+</picture>
+<figcaption>A query over a project table, run in the browser with DuckDB.</figcaption>
+</figure>
+<ul>
+  <li>Every dataset in the project is a table you can <code>SELECT … FROM</code> and join, at its latest version or one you keep on purpose.</li>
+  <li>Queries over data the studio already holds run in your browser with DuckDB (WebAssembly); others run on the engine with the same SQL. Each cell says where it ran.</li>
+  <li>Cells are read-only: one <code>SELECT</code> (or <code>WITH … SELECT</code>) per cell. <strong>Save as dataset</strong> stores the result as a new table version.</li>
+</ul>
+
+<h2>Keeping notebooks and data in step</h2>
+<ul>
+  <li><strong>Cells know their data</strong>: each cell shows which table versions it used and says when one has moved on (<em>Re-run on the latest</em>).</li>
+  <li><strong>Lineage</strong> shows which tables were made from which, and <strong>Update all downstream</strong> rebuilds what is out of date, inputs first.</li>
+  <li><strong>Reactive cells</strong>: when a table changes elsewhere, the notebook lists the cells that depend on it and can re-run them for you.</li>
+  <li><strong>What changed</strong> shows the steps between two versions as code (pandas or dplyr), which you can insert as a cell.</li>
+  <li><strong>Pin any output</strong> (a chart, table, value or printout) to the studio's Dashboard and Report, with the code and table versions behind it.</li>
+</ul>
+
+<h2>Files, collaboration and limits</h2>
+<ul>
+  <li>Notebooks are saved as real <code>.ipynb</code> files with their outputs. Download them for Jupyter, or as a <code>.py</code> or <code>.R</code> script with cell markers, and open any <code>.ipynb</code> from your computer.</li>
+  <li>People with the same notebook open see each other's cursors and edits live; when two saves meet, the notebook is merged cell by cell.</li>
+  <li>Each kernel runs as its own unprivileged user with a memory cap and can reach only its own workspace. A workspace runs at most two kernels at once, a cell may run for up to 10 minutes by default, and an idle kernel stops after 30 minutes.</li>
+  <li>The AI agents can write and fix notebook cells, which run only after you approve them. See <a href="/ai-agents/">AI agents</a>. For tests without code, see <a href="/statistics/">statistics</a>.</li>
+</ul>
+
+<div class="cta">
+<p><a class="go" href="/">Open Data Science Studio</a>. It's free to start: sign in with one of the accounts the sign-in screen offers, then bring a file or try a sample dataset.</p>
+<p class="muted">Pro and Team plans are planned, not available yet; they can be reserved for free on the front page.</p>
+</div>
+</main>
+<footer>
+<nav aria-label="Features"><p><a href="/features/">All features</a></p><ul><li><a href="/data-import/">Data import</a></li><li><a href="/data-cleaning/">Data cleaning and quality</a></li><li><a href="/data-exploration/">Data exploration</a></li><li><a href="/statistics/">Statistics</a></li><li><a href="/machine-learning/">Machine learning</a></li><li><a href="/time-series/">Time series</a></li><li><a href="/segmentation/">Segments and patterns</a></li><li><a href="/text-analysis/">Text analysis</a></li><li><a href="/dashboards/">Dashboards</a></li><li><a href="/reports/">Reports</a></li><li><a href="/notebooks/" aria-current="page">Notebooks</a></li><li><a href="/tableau-power-bi-import/">Tableau and Power BI</a></li><li><a href="/ai-agents/">AI agents</a></li><li><a href="/workspace/">Versions, GitHub and sign-in</a></li></ul></nav>
+<div><a href="/">Data Science Studio</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a></div>
+</footer>
+</body>
+</html>
