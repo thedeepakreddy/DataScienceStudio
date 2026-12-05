@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { toCsv } from './csv';
 import type { DatasetVersion, RunRecord } from './workspaceStore';
 import type { RegisteredModel } from './modelRegistry';
 
@@ -239,10 +240,5 @@ print(f"p = {res.pvalue:.6g}  |  in the studio: ${r.pValue}")`));
 }
 
 export function rowsToCsv(rows: Record<string, unknown>[], columns: string[]): string {
-  const c = (v: unknown) => {
-    if (v === null || v === undefined) return '';
-    const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [columns.map(c).join(','), ...rows.map(r => columns.map(k => c(r[k])).join(','))].join('\n') + '\n';
+  return toCsv(columns, rows);
 }

@@ -204,7 +204,7 @@ function ColumnDetail({ dataset, name, onPair }: { dataset: Dataset; name: strin
   const freq = useMemo(() => (!isNum && !isDate ? frequencies(dataset, name) : []), [dataset, name, isNum, isDate]);
   const total = freq.reduce((a, b) => a + b.count, 0);
   const nums = useMemo(() => numberColumns(dataset), [dataset]);
-  const related = useMemo(() => (isNum && nums.includes(name) ? nums.filter(o => o !== name).map(o => ({ o, ...pearson(dataset, name, o) })).sort((x, y) => Math.abs(y.r) - Math.abs(x.r)).slice(0, 4) : []), [dataset, name, isNum, nums]);
+  const related = useMemo(() => (isNum && nums.includes(name) ? nums.filter(o => o !== name).map(o => ({ o, ...pearson(dataset, name, o) })).filter((x): x is { o: string; r: number; n: number } => x.r !== null).sort((x, y) => Math.abs(y.r) - Math.abs(x.r)).slice(0, 4) : []), [dataset, name, isNum, nums]);
   const [by, setBy] = useState<string>('');
   const groupable = dataset.columns.filter(x => x.type !== 'numeric' && x.type !== 'datetime' && x.distinctCount >= 2 && x.distinctCount <= 20 && x.name !== name).map(x => x.name);
   const valueCols = nums.filter(x => x !== name);
@@ -367,6 +367,15 @@ function PairDetail({ dataset, a, b }: { dataset: Dataset; a: string; b: string 
   const dark = useDark();
   const { r, n } = useMemo(() => pearson(dataset, a, b), [dataset, a, b]);
   const t = useMemo(() => trend(dataset, a, b), [dataset, a, b]);
+  if (r === null) {
+    return (
+      <div className="card p-5 sm:p-7 min-w-0" role="region" aria-label={`${a} and ${b}`}>
+        <p className="text-[13px] font-semibold text-label-2">No correlation · {n.toLocaleString()} rows with both values</p>
+        <h4 className="mt-0.5 text-[20px] font-bold tracking-[-0.02em] text-label">{a} and {b} can’t be compared this way</h4>
+        <p className="mt-1 text-[14px] text-label-2">A correlation needs at least 3 rows with both values, and both columns must vary.</p>
+      </div>
+    );
+  }
   const words = Math.abs(r) >= 0.7 ? 'Strongly' : Math.abs(r) >= 0.4 ? 'Clearly' : Math.abs(r) >= 0.2 ? 'Slightly' : 'Barely';
   return (
     <motion.div key={`${a}|${b}`} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="card p-5 sm:p-7 space-y-4 min-w-0" role="region" aria-label={`${a} and ${b}`}>

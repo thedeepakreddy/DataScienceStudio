@@ -1,5 +1,5 @@
 import React from 'react';
-import { maxOf, minOf, numericValues } from '../utils/numeric';
+import { HISTOGRAM_RULE, histogramBins, numericValues } from '../utils/numeric';
 import { useDashboardContext } from './DashboardContext';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
@@ -22,36 +22,9 @@ export default function SmartHistogram({ column }: SmartHistogramProps) {
     );
   }
 
-  const min = minOf(values) as number;
-  const max = maxOf(values) as number;
-  
-  // Freedman-Diaconis rule or simple binning
-  const binCount = Math.min(20, Math.max(5, Math.ceil(Math.sqrt(values.length))));
-  let binWidth = (max - min) / binCount;
-  
-  // Prevent zero bin width if all values are the same
-  if (binWidth === 0) binWidth = 1;
-
-  const bins = Array.from({ length: binCount }, (_, i) => ({
-    min: min + (i * binWidth),
-    max: min + ((i + 1) * binWidth),
-    count: 0,
-    label: `${(min + (i * binWidth)).toFixed(1)} - ${(min + ((i + 1) * binWidth)).toFixed(1)}`
-  }));
-
-  // Ensure last bin captures the absolute max
-  if (bins.length > 0) {
-    bins[bins.length - 1].max += 0.0001;
-  }
-
-  values.forEach(v => {
-    for (let i = 0; i < bins.length; i++) {
-      if (v >= bins[i].min && v < bins[i].max) {
-        bins[i].count++;
-        break;
-      }
-    }
-  });
+  // One documented rule for every histogram; every value lands in a bin, a single value is one bar.
+  const fmtEdge = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString(undefined, { maximumFractionDigits: 0 }) : String(parseFloat(v.toPrecision(3))));
+  const bins = histogramBins(values, 20).map(b => ({ ...b, label: b.from === b.to ? fmtEdge(b.from) : `${fmtEdge(b.from)} – ${fmtEdge(b.to)}` }));
 
   return (
     <div className="card p-4 sm:p-4 min-h-[300px] flex flex-col">
@@ -71,6 +44,7 @@ export default function SmartHistogram({ column }: SmartHistogramProps) {
           </BarChart>
         </ResponsiveContainer>
       </div>
+      <p className="mt-2 text-[11px] text-label-3">{values.length.toLocaleString()} values · {HISTOGRAM_RULE}</p>
     </div>
   );
 }

@@ -111,3 +111,57 @@ export function evenSample<T>(items: readonly T[], max: number): T[] {
   for (let i = 0; i < max; i++) out[i] = items[Math.floor((i * n) / max)];
   return out;
 }
+
+/**
+ * Orders two cells for a sortable table: numbers by value, other values as text with numbers
+ * inside them in order ("item 2" before "item 10"); empty cells always last, in both directions.
+ */
+export function compareCells(a: unknown, b: unknown, desc = false): number {
+  const ma = isMissing(a), mb = isMissing(b);
+  if (ma || mb) return ma && mb ? 0 : ma ? 1 : -1;
+  const na = typeof a === 'number' || typeof a === 'string' ? toNumber(a) : null;
+  const nb = typeof b === 'number' || typeof b === 'string' ? toNumber(b) : null;
+  const r = na !== null && nb !== null ? na - nb : String(a).localeCompare(String(b), undefined, { numeric: true });
+  return desc ? -r : r;
+}
+
+export interface HistogramBin { from: number; to: number; count: number }
+
+/** The binning rule, named where a histogram is shown. */
+export const HISTOGRAM_RULE = 'NumPy "auto" bins (the larger of Sturges and Freedman–Diaconis)';
+
+/**
+ * Equal-width bins by NumPy's "auto" rule (more bins of Sturges' and Freedman–Diaconis'),
+ * capped at maxBins and at the number of distinct values. Every value lands in a bin (the
+ * largest one included); a column with a single value is one bin. Empty input: no bins.
+ */
+export function histogramBins(values: readonly number[], maxBins = 30): HistogramBin[] {
+  const n = values.length;
+  if (!n) return [];
+  const sorted = sortedCopy(values);
+  const lo = sorted[0], hi = sorted[n - 1];
+  if (lo === hi) return [{ from: lo, to: hi, count: n }];
+  const sturges = Math.ceil(Math.log2(n)) + 1;
+  const iqr = (quantileSorted(sorted, 0.75) as number) - (quantileSorted(sorted, 0.25) as number);
+  const fdWidth = 2 * iqr / Math.cbrt(n);
+  const fd = fdWidth > 0 ? Math.ceil((hi - lo) / fdWidth) : 0;
+  let distinct = 1;
+  for (let i = 1; i < n && distinct <= maxBins; i++) if (sorted[i] !== sorted[i - 1]) distinct++;
+  const k = Math.max(1, Math.min(maxBins, distinct, Math.max(sturges, fd)));
+  const w = (hi - lo) / k;
+  const bins: HistogramBin[] = Array.from({ length: k }, (_, i) => ({ from: lo + i * w, to: i === k - 1 ? hi : lo + (i + 1) * w, count: 0 }));
+  for (let i = 0; i < n; i++) bins[Math.min(k - 1, Math.max(0, Math.floor((sorted[i] - lo) / w)))].count++;
+  return bins;
+}
+
+/** Pearson r over the pairs (two passes, stable for large values); null under 3 pairs or without variation. */
+export function pearsonOf(xs: readonly number[], ys: readonly number[]): number | null {
+  const n = Math.min(xs.length, ys.length);
+  if (n < 3) return null;
+  let mx = 0, my = 0;
+  for (let i = 0; i < n; i++) { mx += xs[i]; my += ys[i]; }
+  mx /= n; my /= n;
+  let sxy = 0, sxx = 0, syy = 0;
+  for (let i = 0; i < n; i++) { const a = xs[i] - mx, b = ys[i] - my; sxy += a * b; sxx += a * a; syy += b * b; }
+  return sxx > 0 && syy > 0 ? Math.max(-1, Math.min(1, sxy / Math.sqrt(sxx * syy))) : null;
+}

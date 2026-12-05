@@ -6,10 +6,11 @@
 
 // The numbers behind Explore's Discover view, computed from the rows themselves (no AI, no guesses):
 // distributions, correlations on rows where both values exist, group averages and what stands out.
+import { histogramBins, pearsonOf, toNumber } from '../../utils/numeric';
 import type { Dataset } from '../../types';
 import { isIdentifierColumn } from '../../utils/csvParser';
 
-const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : typeof v === 'string' && v.trim() !== '' && Number.isFinite(Number(v)) ? Number(v) : null);
+const num = toNumber;
 const isEmpty = (v: unknown) => v === null || v === undefined || v === '' || (typeof v === 'number' && Number.isNaN(v));
 
 /** The numeric values of a column (blanks and text left out). */
@@ -44,25 +45,20 @@ export function distribution(xs: number[], maxBins = 24): Distribution | null {
   const q1 = quantile(s, 0.25), q3 = quantile(s, 0.75), iqr = q3 - q1;
   const low = q1 - 1.5 * iqr, high = q3 + 1.5 * iqr;
   const min = s[0], max = s[n - 1];
-  const distinct = new Set(s).size;
-  const k = Math.max(1, Math.min(maxBins, distinct, Math.ceil(Math.sqrt(n)) + 2));
-  const w = (max - min) / k || 1;
-  const bins = Array.from({ length: k }, (_, i) => ({ from: min + i * w, to: min + (i + 1) * w, count: 0 }));
-  for (const x of s) bins[Math.min(k - 1, Math.floor((x - min) / w))].count++;
+  const bins = histogramBins(s, maxBins);   // the studio's one rule (HISTOGRAM_RULE)
   const outliers = iqr > 0 ? s.filter(x => x < low || x > high).length : 0;
   return { n, min, max, mean, median: quantile(s, 0.5), sd, q1, q3, skew, bins, outliers, low, high };
 }
 
-/** Pearson correlation on the rows where both columns have a number. */
-export function pearson(d: Dataset, a: string, b: string): { r: number; n: number } {
-  let n = 0, sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
+/** Pearson correlation on the rows where both columns have a number; r is null when it can't be computed. */
+export function pearson(d: Dataset, a: string, b: string): { r: number | null; n: number } {
+  const xs: number[] = [], ys: number[] = [];
   for (const row of d.rows) {
     const x = num(row[a]), y = num(row[b]);
     if (x === null || y === null) continue;
-    n++; sa += x; sb += y; saa += x * x; sbb += y * y; sab += x * y;
+    xs.push(x); ys.push(y);
   }
-  const cov = sab - (sa * sb) / n, va = saa - (sa * sa) / n, vb = sbb - (sb * sb) / n;
-  return { r: n > 2 && va > 0 && vb > 0 ? cov / Math.sqrt(va * vb) : 0, n };
+  return { r: pearsonOf(xs, ys), n: xs.length };
 }
 
 /** Number columns worth relating (not IDs). */
@@ -73,7 +69,10 @@ export function numberColumns(d: Dataset): string[] {
 /** Every pair's correlation, strongest first. */
 export function correlations(d: Dataset, cols = numberColumns(d).slice(0, 16)): { a: string; b: string; r: number; n: number }[] {
   const out: { a: string; b: string; r: number; n: number }[] = [];
-  for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) out.push({ a: cols[i], b: cols[j], ...pearson(d, cols[i], cols[j]) });
+  for (let i = 0; i < cols.length; i++) for (let j = i + 1; j < cols.length; j++) {
+    const c = pearson(d, cols[i], cols[j]);
+    if (c.r !== null) out.push({ a: cols[i], b: cols[j], r: c.r, n: c.n });   // pairs without a correlation are left out
+  }
   return out.sort((x, y) => Math.abs(y.r) - Math.abs(x.r));
 }
 

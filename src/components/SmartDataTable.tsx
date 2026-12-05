@@ -1,4 +1,6 @@
 import React, { useState, useMemo } from 'react';
+import { toCsv } from '../utils/csv';
+import { compareCells } from '../utils/numeric';
 import { useDashboardContext } from './DashboardContext';
 import { Search, Download, ChevronLeft, ChevronRight, ArrowUpDown } from 'lucide-react';
 
@@ -27,16 +29,8 @@ export default function SmartDataTable({ columns }: SmartDataTableProps) {
     }
 
     if (sortCol) {
-      _data.sort((a, b) => {
-        const aVal = a[sortCol];
-        const bVal = b[sortCol];
-        if (typeof aVal === 'number' && typeof bVal === 'number') {
-          return sortDesc ? bVal - aVal : aVal - bVal;
-        }
-        return sortDesc 
-          ? String(bVal).localeCompare(String(aVal))
-          : String(aVal).localeCompare(String(bVal));
-      });
+      // Numbers by value, text naturally, empty cells last in both directions.
+      _data.sort((a, b) => compareCells(a[sortCol], b[sortCol], sortDesc));
     }
 
     return _data;
@@ -56,11 +50,8 @@ export default function SmartDataTable({ columns }: SmartDataTableProps) {
 
   const exportCSV = () => {
     if (processedData.length === 0) return;
-    const header = columns.join(',');
-    const rows = processedData.map(row => 
-      columns.map(c => `"${String(row[c] || '').replace(/"/g, '""')}"`).join(',')
-    );
-    const csvContent = [header, ...rows].join('\n');
+    // 0 and false are values, not blanks (the old `row[c] || ''` dropped them).
+    const csvContent = toCsv(columns, processedData);
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const link = document.createElement('a');
     link.href = URL.createObjectURL(blob);
@@ -90,15 +81,19 @@ export default function SmartDataTable({ columns }: SmartDataTableProps) {
       </div>
 
       <div className="flex-1 overflow-auto rounded-lg border border-separator bg-well custom-scrollbar">
+        <p className="sr-only" aria-live="polite">{sortCol ? `Sorted by ${sortCol}, ${sortDesc ? 'descending' : 'ascending'}` : ''}</p>
         <table className="w-full text-left border-collapse text-[11px] text-label">
           <thead className="bg-surface sticky top-0 z-10 shadow-sm">
             <tr>
               {columns.map(col => (
-                <th key={col} className="p-2 font-medium text-label-2 border-b border-separator cursor-pointer hover:bg-fill transition-colors" onClick={() => handleSort(col)}>
-                  <div className="flex items-center justify-between">
+                <th key={col} scope="col" className="p-0 font-medium text-label-2 border-b border-separator"
+                  aria-sort={sortCol === col ? (sortDesc ? 'descending' : 'ascending') : 'none'}>
+                  <button type="button" onClick={() => handleSort(col)}
+                    className="w-full p-2 flex items-center justify-between gap-2 text-left hover:bg-fill focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue transition-colors"
+                    title={`Sort by ${col}`}>
                     {col}
-                    <ArrowUpDown className={`w-3 h-3 ${sortCol === col ? 'text-blue' : 'text-label-3'}`} />
-                  </div>
+                    <ArrowUpDown aria-hidden="true" className={`w-3 h-3 ${sortCol === col ? 'text-blue' : 'text-label-3'}`} />
+                  </button>
                 </th>
               ))}
             </tr>

@@ -100,3 +100,48 @@ describe('column statistics agree with Explore and pandas', () => {
     expect(c.missingCount).toBe(1);
   });
 });
+
+describe('table sorting', () => {
+  const vals = [10, null, 2, '', 33, 'n/a'];
+  it('numbers by value, text after, empty cells last in both directions', async () => {
+    const { compareCells } = await import('./numeric');
+    expect([...vals].sort((a, b) => compareCells(a, b))).toEqual([2, 10, 33, 'n/a', null, '']);
+    const desc = [...vals].sort((a, b) => compareCells(a, b, true));
+    expect(desc.slice(0, 3)).toEqual(['n/a', 33, 10]);
+    expect(desc.slice(-2).every(v => v === null || v === '')).toBe(true);
+    expect(['item 10', 'item 2', 'item 1'].sort((a, b) => compareCells(a, b))).toEqual(['item 1', 'item 2', 'item 10']);
+    expect(['10', '9', '100'].sort((a, b) => compareCells(a, b))).toEqual(['9', '10', '100']);
+  });
+});
+
+describe('histograms', () => {
+  it('count every value, including the largest, even on huge scales', async () => {
+    const { histogramBins } = await import('./numeric');
+    for (const xs of [[1, 2, 3, 4, 100], Array.from({ length: 5000 }, (_, i) => (i ** 3) * 1e9), [0.1, 0.2, 0.30000000000000004]]) {
+      const bins = histogramBins(xs);
+      expect(bins.reduce((a, b) => a + b.count, 0)).toBe(xs.length);
+      expect(bins[bins.length - 1].to).toBe(Math.max(...xs.slice(0, 5000)));
+    }
+  });
+  it('a single value is one bar; tiny and skewed data stay readable', async () => {
+    const { histogramBins } = await import('./numeric');
+    expect(histogramBins([7, 7, 7])).toEqual([{ from: 7, to: 7, count: 3 }]);
+    expect(histogramBins([1, 2]).length).toBeLessThanOrEqual(2);          // never more bins than distinct values
+    expect(histogramBins([])).toEqual([]);
+    const skewed = [...Array(990).fill(1), ...Array.from({ length: 10 }, (_, i) => 1000 + i)];
+    const b = histogramBins(skewed);
+    expect(b.length).toBeGreaterThan(1);
+    expect(b[0].count).toBe(990);
+  });
+});
+
+describe('Explore correlations', () => {
+  it('pearsonOf is exact for a line, stable for large values, and null when undefined', async () => {
+    const { pearsonOf } = await import('./numeric');
+    expect(pearsonOf([1, 2, 3, 4], [2, 4, 6, 8])).toBe(1);
+    const big = Array.from({ length: 200 }, (_, i) => 1e9 + i);
+    expect(pearsonOf(big, big.map(x => 3 * x))).toBeCloseTo(1, 9);
+    expect(pearsonOf([1, 1, 1], [1, 2, 3])).toBeNull();
+    expect(pearsonOf([1, 2], [1, 2])).toBeNull();
+  });
+});

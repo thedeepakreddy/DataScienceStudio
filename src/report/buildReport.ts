@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
-import { toNumber } from '../utils/numeric';
+import { histogramBins, toNumber } from '../utils/numeric';
 import type { Dataset, MLResult } from '../types';
 import type { DatasetVersion, PinRecord, PinView, RunRecord, SavedDashboard } from '../utils/workspaceStore';
 import type { RegisteredModel } from '../utils/modelRegistry';
@@ -55,15 +55,9 @@ const shortValue = (v: unknown) => { const t = String(v).replace(/^(\d{4}-\d{2}-
 const isNum = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
 
 // ------------------------------------------------------------------ data summaries computed here
-function histogram(values: number[], bins = 12): { label: string; value: number }[] {
-  if (!values.length) return [];
-  let lo = Infinity, hi = -Infinity;
-  for (const v of values) { if (v < lo) lo = v; if (v > hi) hi = v; }
-  if (lo === hi) return [{ label: f(lo), value: values.length }];
-  const w = (hi - lo) / bins;
-  const counts = new Array(bins).fill(0);
-  for (const v of values) counts[Math.min(bins - 1, Math.floor((v - lo) / w))]++;
-  return counts.map((c, i) => ({ label: f(lo + i * w, 3), value: c }));
+function histogram(values: number[]): { label: string; value: number }[] {
+  // The studio's one histogram rule (HISTOGRAM_RULE); every value is counted.
+  return histogramBins(values, 20).map(b => ({ label: f(b.from, 3), value: b.count }));
 }
 
 function pearson(a: number[], b: number[]): number | null {

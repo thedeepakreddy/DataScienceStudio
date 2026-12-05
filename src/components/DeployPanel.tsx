@@ -4,6 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { toCsv as sharedToCsv } from '../utils/csv';
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, FileText, Trash2, Upload, XCircle } from 'lucide-react';
 import { Dataset, MLResult } from '../types';
@@ -35,14 +36,7 @@ function download(filename: string, text: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-function toCsv(rows: Record<string, unknown>[], columns: string[]) {
-  const cell = (v: unknown) => {
-    if (v === null || v === undefined) return '';
-    const s = String(v);
-    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [columns.map(cell).join(','), ...rows.map(r => columns.map(c => cell(r[c])).join(','))].join('\n');
-}
+const toCsv = (rows: Record<string, unknown>[], columns: string[]) => sharedToCsv(columns, rows);
 
 /**
  * Predicts with a registered model. If the ML service has restarted and lost

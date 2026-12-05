@@ -4,6 +4,8 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
+import { toCsv as sharedToCsv } from '../utils/csv';
+
 /**
  * The notebook's model, independent of the screen: cells, the Jupyter (nbformat 4)
  * format it is stored in, which tables a query reads, where a query runs (the browser
@@ -146,10 +148,5 @@ export function staleReads(cell: NotebookCell, heads: Record<string, number>): S
 
 /** Rows as CSV, for download. */
 export function toCsv(columns: string[], rows: Record<string, unknown>[]): string {
-  const esc = (v: unknown) => {
-    if (v === null || v === undefined) return '';
-    const s = typeof v === 'object' ? JSON.stringify(v) : String(v);
-    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-  };
-  return [columns.map(esc).join(','), ...rows.map(r => columns.map(c => esc(r[c])).join(','))].join('\n');
+  return sharedToCsv(columns, rows).replace(/\n$/, '');
 }
