@@ -94,7 +94,9 @@ export default function Arena({ runners, previousOrder, metric = 'Accuracy', dar
       </figure>
 
       {/* Standings, as an Apple inset-grouped list. Tap a row to put that algorithm in focus. */}
-      <ol className="self-start rounded-[14px] overflow-hidden" style={{ background: dark ? 'rgba(118,118,128,0.18)' : '#fff' }} aria-label="Standings">
+      {/* On wide screens the list is no taller than the chart beside it and scrolls inside. */}
+      <div className="relative min-w-0">
+      <ol className="lg:absolute lg:inset-x-0 lg:top-0 lg:max-h-full overflow-y-auto overscroll-contain rounded-[14px]" style={{ background: dark ? 'rgba(118,118,128,0.18)' : '#fff', scrollbarWidth: 'thin', scrollbarColor: `${c.gray} transparent` }} aria-label="Standings">
         {order.map((i, k) => {
           const r = runners[i], before = previousOrder?.indexOf(r.name) ?? -1, moved = before >= 0 ? before - k : 0, finished = r.folds.length >= r.totalFolds;
           return (
@@ -104,7 +106,7 @@ export default function Arena({ runners, previousOrder, metric = 'Accuracy', dar
                 <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ background: i === on ? colour(i) : c.gray }} />
                 <span className="flex-1 min-w-0 flex items-center gap-3 py-3 pr-4" style={{ boxShadow: k < order.length - 1 ? `inset 0 -0.5px 0 ${c.grid}` : undefined }}>
                   <span className="flex-1 min-w-0">
-                    <span className="block text-[15px] truncate" style={{ color: c.label }}>{r.name}</span>
+                    <span className="block text-[15px] leading-snug break-words" style={{ color: c.label }}>{r.name}</span>
                     <span className="block text-[12px]" style={{ color: c.secondary }}>
                       {finished ? 'Finished' : `Fold ${r.folds.length} of ${r.totalFolds}`}{r.folds.length > 1 ? ` · ±${sd(r.folds).toFixed(3)}` : ''}
                       {moved > 0 ? ` · up ${moved}` : moved < 0 ? ` · down ${-moved}` : ''}
@@ -117,6 +119,7 @@ export default function Arena({ runners, previousOrder, metric = 'Accuracy', dar
           );
         })}
       </ol>
+      </div>
     </div>
   );
 }
