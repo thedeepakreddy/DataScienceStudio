@@ -19,6 +19,7 @@ import { ThinkingOrb } from 'thinking-orbs';
 import { AnimatePresence } from 'motion/react';
 import SignInScreen from './auth/SignInScreen';
 import { LinkedinLink, SupportLink } from './SupportLink';
+import { COPYRIGHT, GUIDES, LEGAL, PRODUCTS } from './footerLinks';
 import type { SessionInfo } from './AccountSheet';
 import { importWithRetry } from '../utils/chunkLoad';
 import type { OrbState } from 'thinking-orbs';
@@ -33,12 +34,6 @@ import type { OrbState } from 'thinking-orbs';
 
 const ENGINE_COUNT = Object.keys(ENGINE_CAPABILITIES).length;
 const AGENT_COUNT = Object.keys(AGENTS).length;
-/** Feature pages (public/<name>/index.html) linked from the footer; /features/ links to every one. */
-const GUIDES: Array<[string, string]> = [
-  ['/features/', 'All features'], ['/data-import/', 'Data import'], ['/statistics/', 'Statistics'],
-  ['/machine-learning/', 'Machine learning'], ['/time-series/', 'Time series'], ['/text-analysis/', 'Text analysis'],
-  ['/dashboards/', 'Dashboards'], ['/notebooks/', 'Notebooks'], ['/ai-agents/', 'AI agents'],
-];
 const WORDS = ['clean', 'test', 'model', 'forecast', 'explain', 'report'];
 const LP_SANS = '"Geist", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
 const still = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
@@ -575,7 +570,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 py-16 grid grid-cols-1 lg:grid-cols-[1fr_2.2fr] gap-12">
           <div className="lg:border-r lg:border-dashed pr-8" style={{ borderColor: C.line }}>
             <div className="flex items-center gap-2.5"><AppIcon size={28} tone="onDark" /><span className="font-brand text-[20px] leading-none">Data Science Studio</span></div>
-            <p className="mt-4 text-[14px]" style={{ color: C.mute }}>© {new Date().getFullYear()} Deepak Reddy</p>
+            <p className="mt-4 text-[14px]" style={{ color: C.mute }}>{COPYRIGHT}</p>
             <p className="mt-2 text-[14px]" style={{ color: C.mute }}>
               <a href="/privacy.html" className="lp-foot">Privacy</a> · <a href="/terms.html" className="lp-foot">Terms</a>
             </p>
@@ -584,7 +579,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               <SupportLink tone="dark" />
             </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 text-[16px]">
+          <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-8 text-[16px]">
             <div>
               <p>Studio</p>
               <ul className="mt-4 space-y-3">{STAGE_ORDER.map(s => <li key={s}><button type="button" onClick={start} className="lp-foot">{STAGES[s].label}</button></li>)}</ul>
@@ -597,7 +592,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               <p>Guides</p>
               {/* Normal links to the feature pages in public/, so search engines can follow them. */}
               <ul className="mt-4 space-y-3">
-                {GUIDES.map(([href, label]) => <li key={href}><a className="lp-foot" href={href}>{label}</a></li>)}
+                {GUIDES.map(l => <li key={l.href}><a className="lp-foot" href={l.href}>{l.label}</a></li>)}
               </ul>
             </div>
             <div>
@@ -609,11 +604,22 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               </ul>
             </div>
             <div>
+              <p>Products</p>
+              <ul className="mt-4 space-y-3">
+                {PRODUCTS.map(l => (
+                  <li key={l.href}>
+                    <a className="lp-foot inline-flex items-center gap-1" href={l.href} {...(l.external ? { target: '_blank', rel: 'noopener' } : {})}>
+                      {l.label}{l.external && <ArrowUpRight className="w-3.5 h-3.5" aria-label="(opens in a new tab)" />}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <div>
               <p>Company</p>
               <ul className="mt-4 space-y-3">
                 <li><button type="button" className="lp-foot" onClick={() => goTo('lp-plans')}>Pricing</button></li>
-                <li><a className="lp-foot" href="/privacy.html">Privacy</a></li>
-                <li><a className="lp-foot" href="/terms.html">Terms</a></li>
+                {LEGAL.map(l => <li key={l.href}><a className="lp-foot" href={l.href}>{l.label}</a></li>)}
               </ul>
             </div>
           </div>

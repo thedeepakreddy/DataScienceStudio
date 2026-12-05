@@ -23,7 +23,7 @@ import {
   Target,
   X,
 } from 'lucide-react';
-import { LinkedinLink, SupportLink } from './components/SupportLink';
+import StudioFooter from './components/StudioFooter';
 import { Dataset, MLResult } from './types';
 import AssistiveTouchBot from './components/AssistiveTouchBot';
 import StageNavigation from './components/StageNavigation';
@@ -1257,15 +1257,7 @@ export default function App() {
         </div>
       </main>
 
-      <footer className="border-t border-separator" hidden={showLanding}>
-        <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-label-3">
-          <span className="font-brand text-label-2">Data Science Studio</span>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <LinkedinLink />
-            <SupportLink />
-          </div>
-        </div>
-      </footer>
+      <StudioFooter hidden={showLanding} />
 
       {/* Assistive Touch Dynamic Gemini Co-pilot (Drag and move anywhere, controls all pipeline stages & data) */}
       {/* The agents at work on this page, and the user's way to take over. */}
