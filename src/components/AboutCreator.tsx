@@ -7,6 +7,7 @@
 import React from 'react';
 import { motion } from 'motion/react';
 import { ArrowUpRight, Linkedin, Mail, MapPin } from 'lucide-react';
+import { SUPPORT_EMAIL } from './SupportLink';
 import { CAPABILITIES } from '../engine/client';
 import { AGENTS } from '../swarm/agents';
 
@@ -44,7 +45,7 @@ const ROLES = ['AI Software Engineer', 'Agentic AI Engineer', 'Applied AI Engine
   'LLM / Agent Platform Engineer', 'AI Automation Engineer', 'Research Engineer (Agent Systems)', 'Data Scientist / ML Engineer', 'BI & Decision Science'];
 
 const LINKS = [
-  { href: 'mailto:thedeepakreddy1@gmail.com', label: 'Email', sub: 'thedeepakreddy1@gmail.com', icon: Mail },
+  { href: `mailto:${SUPPORT_EMAIL}`, label: 'Email', sub: SUPPORT_EMAIL, icon: Mail },
   { href: 'https://www.linkedin.com/in/deepak-reddy-038582223/', label: 'LinkedIn', sub: 'Deepak Reddy', icon: Linkedin },
 ];
 

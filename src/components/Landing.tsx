@@ -18,6 +18,7 @@ import type { AgentRole } from '../swarm/agents';
 import { ThinkingOrb } from 'thinking-orbs';
 import { AnimatePresence } from 'motion/react';
 import SignInScreen from './auth/SignInScreen';
+import { LinkedinLink, SupportLink } from './SupportLink';
 import type { SessionInfo } from './AccountSheet';
 import type { OrbState } from 'thinking-orbs';
 
@@ -577,6 +578,10 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
             <p className="mt-2 text-[14px]" style={{ color: C.mute }}>
               <a href="/privacy.html" className="lp-foot">Privacy</a> · <a href="/terms.html" className="lp-foot">Terms</a>
             </p>
+            <div className="mt-5 flex flex-wrap items-center gap-2">
+              <LinkedinLink tone="dark" />
+              <SupportLink tone="dark" />
+            </div>
           </div>
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-8 text-[16px]">
             <div>

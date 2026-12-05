@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Please report security problems privately by email to
-**thedeepakreddy1@gmail.com**, not in a public issue. Include what you found,
+**support@datasciencestudio.run.place**, not in a public issue. Include what you found,
 how to reproduce it, and its impact. You'll get an acknowledgement within 3
 working days and a fix or plan within 30 days for confirmed issues. Please give
 us that time before disclosing publicly.
