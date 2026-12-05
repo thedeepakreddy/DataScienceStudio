@@ -20,6 +20,7 @@ import { AnimatePresence } from 'motion/react';
 import SignInScreen from './auth/SignInScreen';
 import { LinkedinLink, SupportLink } from './SupportLink';
 import type { SessionInfo } from './AccountSheet';
+import { importWithRetry } from '../utils/chunkLoad';
 import type { OrbState } from 'thinking-orbs';
 
 // The front page. A dark, premium page that sells the studio in one scroll: a headline with a
@@ -298,7 +299,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
     // If anything goes wrong or is slow, the burst is marked over anyway: 12 s to start,
     // then at most 9.5 s (the page itself is visible all along).
     let safety = setTimeout(reveal, 12000);
-    Promise.all([import('./landingScene'), import('./landingMotion'), import('./landingGpu')]).then(async ([{ createDataField }, { initLandingMotion }, gpuMod]) => {
+    Promise.all([importWithRetry(() => import('./landingScene')), importWithRetry(() => import('./landingMotion')), importWithRetry(() => import('./landingGpu'))]).then(async ([{ createDataField }, { initLandingMotion }, gpuMod]) => {
       if (cancelled) return;
       const calm = still();
       let field: import('./landingScene').DataField | null = null;

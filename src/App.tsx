@@ -4,7 +4,7 @@
  * SPDX-License-Identifier: LicenseRef-Proprietary
  */
 
-import React, { useState, useCallback, useEffect, useRef, lazy, Suspense } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import AiIcon from './components/AiIcon';
 import { motion, AnimatePresence } from 'motion/react';
 import {
@@ -31,6 +31,7 @@ import StageHeader from './components/StageHeader';
 import EngineStatus from './components/EngineStatus';
 import AppIcon from './components/AppIcon';
 import Orb from './components/Orb';
+import { lazyScreen } from './components/LazyScreen';
 import AboutCreator from './components/AboutCreator';
 import AiKeySheet from './components/AiKeySheet';
 import { avatarUrl, useAvatar } from './utils/avatar';
@@ -91,28 +92,18 @@ const screens = {
   NotebookView: () => import('./components/notebook/NotebookView'),
   JupyterNotebookView: () => import('./components/notebook/JupyterNotebookView'),
 };
-/** A screen that loads on its own, inside its own loading boundary (nothing around it waits or re-runs). */
-function screen<P extends object>(L: React.LazyExoticComponent<React.ComponentType<P>>): React.FC<P> {
-  return function Screen(props: P) {
-    return (
-      <Suspense fallback={<div role="status" className="flex items-center justify-center py-24"><Orb state="weaving" size={64} label="Opening" /></div>}>
-        <L {...props} />
-      </Suspense>
-    );
-  };
-}
-const DataUploader = screen(lazy(screens.DataUploader));
-const DataCleaning = screen(lazy(screens.DataCleaning));
-const EDAReport = screen(lazy(screens.EDAReport));
-const MLPipeline = screen(lazy(screens.MLPipeline));
-const StakeholderDashboard = screen(lazy(screens.StakeholderDashboard));
-const ReportsHub = screen(lazy(screens.ReportsHub));
-const StatisticsStage = screen(lazy(screens.StatisticsStage));
-const ExperimentsPanel = screen(lazy(screens.ExperimentsPanel));
-const ModelStage = screen(lazy(screens.ModelStage));
-const DeployPanel = screen(lazy(screens.DeployPanel));
-const NotebookView = screen(lazy(screens.NotebookView));
-const JupyterNotebookView = screen(lazy(screens.JupyterNotebookView));
+const DataUploader = lazyScreen(screens.DataUploader);
+const DataCleaning = lazyScreen(screens.DataCleaning);
+const EDAReport = lazyScreen(screens.EDAReport);
+const MLPipeline = lazyScreen(screens.MLPipeline);
+const StakeholderDashboard = lazyScreen(screens.StakeholderDashboard);
+const ReportsHub = lazyScreen(screens.ReportsHub);
+const StatisticsStage = lazyScreen(screens.StatisticsStage);
+const ExperimentsPanel = lazyScreen(screens.ExperimentsPanel);
+const ModelStage = lazyScreen(screens.ModelStage);
+const DeployPanel = lazyScreen(screens.DeployPanel);
+const NotebookView = lazyScreen(screens.NotebookView);
+const JupyterNotebookView = lazyScreen(screens.JupyterNotebookView);
 const preloadScreens = () => { for (const load of Object.values(screens)) void load().catch(() => {}); };
 
 

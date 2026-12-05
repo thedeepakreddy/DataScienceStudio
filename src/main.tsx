@@ -1,4 +1,4 @@
-import {StrictMode, Suspense, lazy, useEffect, useState} from 'react';
+import {StrictMode, useEffect, useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import { Megaphone, X } from 'lucide-react';
 import App from './App.tsx';
@@ -7,9 +7,10 @@ import { PipelineProvider } from './contexts/PipelineContext';
 import { SignInGate, describeSignInProblem, fetchSession, type SessionInfo } from './components/AccountSheet';
 import { installErrorReporting } from './utils/errorReport';
 import { finishGitHubWindow } from './github/popup';
+import { lazyScreen } from './components/LazyScreen';
 
-// The owner dashboard (/owner) loads on its own, only when opened.
-const OwnerApp = lazy(() => import('./owner/OwnerApp'));
+// The owner dashboard (/owner) loads on its own, only when opened (with tries, and a message if it can't).
+const OwnerApp = lazyScreen(() => import('./owner/OwnerApp'));
 const isOwnerPage = /^\/owner\/?$/.test(window.location.pathname);
 // The small GitHub window coming back from GitHub: it tells the studio and closes.
 const isGitHubWindow = finishGitHubWindow();
@@ -54,7 +55,7 @@ function Root() {
     );
   }
   if (isOwnerPage) {
-    return <Suspense fallback={<div className="min-h-screen bg-black" />}><OwnerApp /></Suspense>;
+    return <OwnerApp />;
   }
   if (session?.authRequired && !session.signedIn) return <SignInGate session={session} problem={problem} />;
   return (

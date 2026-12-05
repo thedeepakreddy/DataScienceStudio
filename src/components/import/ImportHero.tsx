@@ -11,8 +11,10 @@ import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import { ShaderGradient, ShaderGradientCanvas } from '@shadergradient/react';
 import { StudioGlass, useDark, useRichEffects } from './studioGlass';
+import { importWithRetry } from '../../utils/chunkLoad';
 
-const DataField = lazy(() => import('./DataField'));
+// Decoration only: if its file can't be fetched, the hero simply goes without it.
+const DataField = lazy(() => importWithRetry(() => import('./DataField')).catch(() => ({ default: () => null })));
 
 const FORMATS = ['CSV', 'Excel', 'JSON', 'Parquet'];
 

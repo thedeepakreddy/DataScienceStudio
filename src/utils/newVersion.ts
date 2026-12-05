@@ -15,25 +15,32 @@ export function mainScript(html: string): string | null {
     ?? html.match(/<script[^>]+src="([^"]*\/assets\/[^"]+\.js)"[^>]*type="module"/)?.[1] ?? null;
 }
 
-function running(): string | null {
+/** The main script this tab runs, e.g. "/assets/index-3f9a1c.js" (null on the dev server). */
+export function runningScript(): string | null {
   const el = document.querySelector<HTMLScriptElement>('script[type="module"][src*="/assets/"]');
   return el ? new URL(el.src, location.href).pathname : null;
+}
+
+/** True when the server now has a different build from the one this tab runs; false when not, or when it can't tell. */
+export async function serverHasNewBuild(): Promise<boolean> {
+  const mine = runningScript();
+  if (!mine) return false;
+  try {
+    const r = await fetch('/', { cache: 'no-store', credentials: 'same-origin' });
+    const theirs = r.ok ? mainScript(await r.text()) : null;
+    return !!theirs && new URL(theirs, location.href).pathname !== mine;
+  } catch { return false; }
 }
 
 /** True once the server has a newer build than this tab runs. */
 export function useNewVersion(everyMs = 5 * 60_000): boolean {
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    const mine = running();
-    if (!mine) return;
+    if (!runningScript()) return;
     let stop = false;
     const check = async () => {
       if (stop || document.visibilityState !== 'visible') return;
-      try {
-        const r = await fetch('/', { cache: 'no-store', credentials: 'same-origin' });
-        const theirs = r.ok ? mainScript(await r.text()) : null;
-        if (theirs && new URL(theirs, location.href).pathname !== mine) setReady(true);
-      } catch { /* offline: try again later */ }
+      if (await serverHasNewBuild()) setReady(true);   // offline: false, and it tries again later
     };
     const timer = setInterval(check, everyMs);
     const onShow = () => { if (document.visibilityState === 'visible') void check(); };
