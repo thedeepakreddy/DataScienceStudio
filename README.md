@@ -213,6 +213,17 @@ The Orchestrator plans the work and hands each task to the right specialist:
 
 Each agent has a written skill sheet (what it knows, how it decides, its quality bar), shown in the Agents panel under **Team** and given to the AI planner. See [`docs/AGENTS_PLAN.md`](docs/AGENTS_PLAN.md).
 
+**The Ask AI chat** ([`AssistiveTouchBot.tsx`](src/components/AssistiveTouchBot.tsx)) is a floating panel on computers (drag it by its header, **Bigger** makes it wide) and a full-height sheet on phones.
+- **First page:** shows the file you're working on and four starting points (Clean the data, Train a model, Fill missing values, Full analysis).
+- **Replies:** carry the studio's AI mark and a **Copy** button. Short formatting (paragraphs, lists, **bold**, `code`) is shown as text, never as HTML.
+- **Each request's work** appears as a card: the plan with **Planned by AI**, **Saved plan** or **Built-in plan**, a progress bar, each step with its agent and how long it took, and the first rows of a SQL answer. The card has the same Run, Approve, Pause, Resume, Stop, Undo all, Clear and Details controls as before.
+- **The message box** grows as you type. Enter sends and Shift+Enter starts a new line.
+  - A menu switches between **Ask** (plain English), **SQL** and **Code**.
+  - A switch chooses **Watch them work** or **Ask me first**.
+  - **Stop** replaces Send while the agents work.
+- **New chat** starts over.
+- While the AI plans or writes, the orange orb moves and the status line shimmers.
+
 **How a request runs**
 
 1. **Plan with as few AI calls as possible.** The request goes through three levels:
@@ -595,7 +606,12 @@ The studio is safe to open to the public and to companies:
 - **Sign in with Google, GitHub or an email link (optional).** **Continue with Google**, **Continue with GitHub**, or type your email and get a sign-in link (no password). The link works once, for 15 minutes, and opens a page with a **Sign in** button, so mail scanners that open links can't use it. Whichever way you sign in, the same verified email gets the same workspace, on any device. Each is turned on by its settings (`GOOGLE_CLIENT_ID`/`_SECRET`, `GITHUB_APP_*`, `RESEND_API_KEY` + `EMAIL_FROM`); see [Deploy → Sign-in and GitHub](#sign-in-and-github).
 - **Single sign-on (optional).** Set `OIDC_ISSUER`, `OIDC_CLIENT_ID` and `OIDC_CLIENT_SECRET` to let people sign in with Google, Microsoft Entra ID, Okta, Auth0, Keycloak or any OpenID Connect provider. Signed-in work follows the person across devices. `AUTH_REQUIRED=1` makes sign-in compulsory, `AUTH_ALLOWED_DOMAINS` limits it to your company's domains, and `WORKSPACE_MODE=org` gives everyone at one company a shared workspace.
 - **A little about you (optional).** After the first sign-in, a panel with the studio's characters asks for a date of birth (only to check the person is 13 or older; the engine keeps just the year) and a phone number with its country code. **Not now** skips it; Account → **About you** changes it later. Under 13, the studio asks the person to sign out.
-- **Your account, in one place.** The profile picture at the top right opens **Account**: sign in or out (and how you signed in), pick a profile picture from 83 in six sets: People, Pastel, Calm, Storybook, Bots and Pixel (everyone starts with the astronaut; **Change** opens them in place), your GitHub connection, your own AI keys, settings (appearance, Beginner or Expert), and privacy: what your workspace holds and its quota, deleting everything in it on the server, and turning anonymous usage counts off. The page about the creator opens from **Designed and engineered by Deepak Reddy** at the bottom of the studio.
+- **Your account, in one place.** The profile picture at the top right opens **Account** ([`AccountSheet.tsx`](src/components/AccountSheet.tsx)). On a computer it has a side menu with your picture, name, plan and **Sign out**; on a phone it is a sheet with tabs. It has five pages:
+  - **Profile:** sign in or out (and how you signed in), **About you**, and a profile picture from 83 in six sets: People, Pastel, Calm, Storybook, Bots and Pixel (everyone starts with the astronaut).
+  - **Plan and usage:** your plan, both meters with what's left, your plan's limits and your notifications.
+  - **Connections:** GitHub and your own AI keys.
+  - **Preferences:** light or dark, Beginner or Expert.
+  - **Privacy and data:** what your workspace holds and its quota, turning anonymous usage counts off, and deleting everything in it on the server. The page about the creator opens from **Designed and engineered by Deepak Reddy** at the bottom of the studio.
 - **Anonymous usage counts only.** The studio counts which steps and buttons are used, never data, file names or who you are, and skips browsers that send Global Privacy Control or Do Not Track. `USAGE_LOGGING=0` turns it off.
 - **Hardening.** Per-person rate limits (AI calls, heavy analyses, all requests), security headers, cross-site request protection, storage quotas per workspace, and a Cloud Storage import that can only read your own uploads.
 - **Policies.** [Privacy policy](public/privacy.html) and [terms](public/terms.html) (drafts: have them reviewed for your jurisdiction), and [`SECURITY.md`](SECURITY.md) for reporting vulnerabilities.
@@ -673,6 +689,7 @@ The person who runs the studio gets their own dashboard at **`/owner`**: black, 
 | Area | Technology |
 |---|---|
 | UI | React 19, TypeScript, Vite 6, Tailwind CSS v4, Motion, Recharts, Lucide; three.js and GSAP (ScrollTrigger) for the front page |
+| Icons | **Solar Bold Duotone** (by 480 Design, CC BY 4.0) for Account, the usage ring and the Ask AI chat. Only the icons the studio uses are shipped: `npx tsx scripts/gen_icons.ts` writes them from `@iconify-json/solar` to `src/components/icons/solar.generated.ts` (`--check` fails if it is out of date). Lucide for the rest; the studio's own AI mark for AI |
 | Studio materials | React Three Fiber (the Import step's field of data points, the owner dashboard's Earth), ShaderGradient (the living colour behind the drop area), Paper Shaders (the sample cards), liquid-glass-react (Apple-style glass panels); all fall back to still gradients without WebGL or with reduced motion |
 | Type | **Zilla Slab** for the app's name, big figures (KPIs, counts, scores) and small-caps labels; **Source Serif 4** (optical sizes) for page, section and card titles and the front page headlines; SF Pro / Inter for controls, tables and body text; Geist for the front page's body; all self-hosted under the SIL Open Font License (`public/fonts`) |
 | In-browser data | AlaSQL (read-only SQL), read-excel-file, hyparquet, mathjs |
@@ -931,6 +948,7 @@ The studio is **proprietary**: © 2026 Gorisi Deepak Reddy, all rights reserved 
 
 - **The engine keeps its own license.** `mlops_service/` (the Data Science Engine) stays under the [Business Source License 1.1](mlops_service/LICENSE), as in its own repository.
 - Third-party packages, fonts and images keep their own licenses.
+- *Solar icons by [480 Design](https://www.figma.com/community/file/1166831539721848736)*, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - Versions published before this change keep the license they were published under (MIT before 29 November 2026, then BUSL-1.1).
 
 
@@ -962,6 +980,8 @@ It checks that `robots.txt` and the sitemap answer 200, that every sitemap addre
 ## Loading and updates
 
 - **One loading animation, in black and white.** Everywhere the studio waits (buttons, lists, panels, the owner dashboard) it shows the same dotted orb, in the same black and white as the buttons: dark dots on light surfaces, light dots on dark ones, and always the opposite of a filled button so it shows on it.
+- **Orange means AI.** Where AI is working (the Ask AI chat, an agent's step, AI writing SQL, a summary or a report), the same orb is orange (`<Orb ai />`, `#C15F3C` on light and `#E8825F` on dark). Orange is kept for AI only.
+- **The studio's AI mark.** Wherever an icon stands for AI, the studio uses its own mark, the letters "AI" with three sparkles ([`AiIcon.tsx`](src/components/AiIcon.tsx)), never a generic sparkle or robot.
 - **A new version reaches open tabs.** The page itself is never cached (its scripts are, by their content hash), and a tab left open checks every few minutes and when you come back to it. When the studio has been updated, a bar says so with **Reload**.
 
 ## Usage limits
@@ -980,6 +1000,11 @@ Like Claude's plans, each person has two meters, **AI** (dollars the studio pays
 - **Owners** (`OWNER_EMAILS`) have no limits: no meters, no rate limits and no daily AI caps.
 - **Anti-bypass:** every limit is checked on the server before the work starts. Charges are reserved first and then settled. Gmail dots and `+tags` count as one person. Throwaway email domains get the Guest plan. Guest and Free use is also counted per device and per network. Notebook cell time is capped. Uploads are capped, including signed upload URLs. The record is shared through the engine, and if that record can't be loaded, work is blocked rather than allowed.
 - **Same speed on every plan.** Plans never slow anything down: every plan uses the same engines and the same AI. They differ only in how much you can do. A repeat of a run you did before (same data, settings and seed) comes back instantly from your workspace's saved results, which is why a second run can be much faster than a first.
+- **The usage ring** ([`UsageRing.tsx`](src/components/UsageRing.tsx)). A thin circle at the top right, next to your picture, shows how much is left of your tightest limit. It is green while more than 20% is left, red at 20% or less, and an empty red ring once a limit is reached. Tap it to see:
+  - every meter for this 5 hours and this week, and when each starts again;
+  - any extra usage the owner gave you;
+  - when it is red, what the next plan up gives.
+  **Plan and usage** opens that page of Account. Unlimited accounts don't see the ring.
 - **Upgrade suggestions in the studio** ([`UpgradeHint.tsx`](src/components/UpgradeHint.tsx)). When a limit stops the work, a limit is 80% used, or the plan leaves a feature out (notebooks for guests, scheduled pipelines on Free, a file over the upload limit), the usage banner says so and adds what the next plan up gives, in real numbers from `src/plans.ts`: guests get **Sign in free**, Free gets **Reserve Pro** and Pro gets **Reserve Team** (Pro and Team aren't on sale yet, so reserving is free), with **Compare plans** opening `/pricing/`. The Account sheet's Usage section shows the same suggestion for the meter used most. Team and unlimited people see none.
 - **Plans and pricing page.** [`/pricing/`](public/pricing/index.html) is generated from `src/plans.ts` by `npx tsx scripts/gen_pricing.ts` (a test fails if it's out of date). It is in the sitemap and in `llms.txt` under **Plans**, every feature page links to it, and the studio footer's Company column has **Pricing**.
 - Endpoints: `GET /api/usage` and `POST /api/notices/read`. The engine side is `/v2/owner/usage*` and `/v2/owner/notices*`.

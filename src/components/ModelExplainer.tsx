@@ -115,7 +115,7 @@ export default function ModelExplainer({ result }: ModelExplainerProps) {
            <div>
               {loading ? (
                 <div className="h-full flex flex-col items-center justify-center bg-blue/10 border border-blue/20 rounded-xl p-6 text-center">
-                   <Orb state="composing" size={64} label="Writing an explanation" className="mb-4" />
+                   <Orb ai state="composing" size={64} label="Writing an explanation" className="mb-4" />
                    <h4 className="text-sm font-semibold text-label">How the model decides</h4>
                    <p className="text-xs text-label-2 mt-2">Gemini is analyzing decision trees and logistic weights to explain how this model thinks.</p>
                 </div>

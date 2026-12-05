@@ -269,7 +269,7 @@ export default function HypothesisLab({ dataset }: HypothesisLabProps) {
                     </>
                     ) : (
                        <div className="flex items-center gap-2 text-label-2 text-xs">
-                         <Orb state="composing" label="Writing an interpretation" /> Writing an interpretation…
+                         <Orb ai state="composing" label="Writing an interpretation" /> Writing an interpretation…
                        </div>
                     )}
                  </div>

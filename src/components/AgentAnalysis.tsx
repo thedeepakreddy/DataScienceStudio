@@ -94,7 +94,7 @@ export default function AgentAnalysis({ dataset, target, features, championModel
 
         {loading && (
           <div className="py-8 flex flex-col items-center justify-center">
-            <Orb state="working" size={64} label="Agent working" className="mb-4" />
+            <Orb ai state="working" size={64} label="Agent working" className="mb-4" />
             <p className="text-sm font-semibold text-label">Agent is reasoning and executing real diagnostic steps...</p>
             <p className="text-xs text-label-3 mt-1">This runs several real retrains — it can take up to a minute.</p>
           </div>

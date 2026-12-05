@@ -136,7 +136,7 @@ export default function SQLAssistant({ dataset, onUseResult }: SQLAssistantProps
               placeholder="e.g. Average monthly charges by contract type"
             />
             <button type="button" onClick={askAi} disabled={aiLoading || !question.trim()} aria-busy={aiLoading} className="btn btn-secondary shrink-0">
-              {aiLoading ? <><Orb state="composing" label="Writing SQL" /> Writing…</> : <><AiIcon className="w-4 h-4" /> Write SQL</>}
+              {aiLoading ? <><Orb ai state="composing" label="Writing SQL" /> Writing…</> : <><AiIcon className="w-4 h-4" /> Write SQL</>}
             </button>
           </div>
           {aiError && <p role="alert" className="mt-1.5 text-xs text-red">{aiError}</p>}

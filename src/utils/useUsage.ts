@@ -124,3 +124,20 @@ export function fullest(u: UsageInfo | null): { meter: 'ai' | 'studio'; win: 's'
   }
   return best;
 }
+
+/** At or under this much left, the usage ring turns red. */
+export const LOW_LEFT_PCT = 20;
+export type RingView = { left: number; tone: 'ok' | 'low'; meter: 'ai' | 'studio'; win: 's' | 'w'; resetsAt: number | null };
+
+/**
+ * The usage ring in the top bar: how much is left of the tightest limit (the fullest window of
+ * either meter). Green while more than 20% is left, red at 20% or less. None for unlimited
+ * accounts, or before the server has answered.
+ */
+export function ringView(u: UsageInfo | null): RingView | null {
+  if (!u || u.unlimited || !u.meters) return null;
+  const f = fullest(u);
+  if (!f) return null;
+  const left = Math.max(0, Math.min(100, Math.round(100 - f.pct)));
+  return { left, tone: left > LOW_LEFT_PCT ? 'ok' : 'low', meter: f.meter, win: f.win, resetsAt: f.resetsAt };
+}

@@ -1072,7 +1072,7 @@ export default function JupyterNotebookView({ dataset, active = true }: { datase
               placeholder={`Describe code to write in ${k.label}, for example: a histogram of amount by region`}
               className="flex-1 min-w-0 bg-transparent outline-none text-[15px] text-label placeholder:text-label-3" />
             <button type="submit" className={`${PRIMARY} w-9 h-9 !p-0 !min-h-0`} disabled={asking || !ask.trim()} aria-label="Send" aria-busy={asking}>
-              {asking ? <Orb state="composing" onAccent label="Writing" /> : <Send className="w-4 h-4" />}
+              {asking ? <Orb ai state="composing" onAccent label="Writing" /> : <Send className="w-4 h-4" />}
             </button>
           </form>
           {askError && <p className="text-sm text-red px-2">{askError}</p>}

@@ -35,7 +35,8 @@ import { lazyScreen } from './components/LazyScreen';
 import AboutCreator from './components/AboutCreator';
 import AiKeySheet from './components/AiKeySheet';
 import { avatarUrl, useAvatar } from './utils/avatar';
-import AccountSheet, { describeSignInProblem, fetchSession, type SessionInfo } from './components/AccountSheet';
+import AccountSheet, { describeSignInProblem, fetchSession, type AccountSection, type SessionInfo } from './components/AccountSheet';
+import UsageRing from './components/UsageRing';
 import { UsageAlerts, useUnread } from './components/UsagePanel';
 import NewVersionBanner from './components/NewVersionBanner';
 import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
@@ -285,7 +286,9 @@ export default function App() {
     engine.workspace.profile().then(p => { if (live && (p.answeredAt == null || p.ageConfirmed === false)) setAboutYou(p); }).catch(() => {});
     return () => { live = false; };
   }, [session?.signedIn, session?.user?.email]);
-  const [accountOpen, setAccountOpen] = useState(false);
+  // Which Account page is open (none when closed). `true` opens it on Profile.
+  const [accountOpen, setAccountPage] = useState<AccountSection | null>(null);
+  const setAccountOpen = (v: boolean | AccountSection) => setAccountPage(v === true ? 'profile' : v === false ? null : v);
   const unreadNotices = useUnread();
   const avatar = useAvatar();
   // The notebooks (switches beside the step bar) open in place of the step content; the
@@ -880,7 +883,7 @@ export default function App() {
               title="Agents"
             >
               {swarm.run && ['running', 'cancelling'].includes(swarm.run.status)
-                ? <Orb state="working" label="Agents working" />
+                ? <Orb ai state="working" label="Agents working" />
                 : <Users className="w-[18px] h-[18px]" />}
               {swarm.run?.status === 'awaiting_approval' && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange ring-2 ring-canvas" aria-hidden="true" />}
             </button>
@@ -913,6 +916,9 @@ export default function App() {
                 { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
               ]}
             />
+
+            {/* How much of the tightest usage limit is left: green, or red at 20% or less. */}
+            <UsageRing onOpenAccount={s => setAccountOpen(s)} />
 
             {/* Account: sign in or out, AI keys, settings and privacy, all in one place. */}
             <button
@@ -1269,6 +1275,7 @@ export default function App() {
         swarm={swarm}
         onUndoAll={undoSwarmRun}
         onOpenDetails={() => setSwarmOpen(true)}
+        dataset={activeDataset ? { name: activeDataset.filename, rows: activeDataset.rowCount } : null}
       />
 
       <AnimatePresence>
@@ -1322,14 +1329,14 @@ export default function App() {
 
       <AnimatePresence>
         {accountOpen && (
-          <AccountSheet session={session} onClose={() => setAccountOpen(false)}
+          <AccountSheet session={session} section={accountOpen} onClose={() => setAccountOpen(false)}
             onSignedOut={() => { setAccountOpen(false); void fetchSession().then(setSession); }}
             settings={{ theme, onToggleTheme: toggleTheme, expertMode, onExpertMode: setExpertMode, hasOwnKey,
               onOpenAiKeys: () => { setAccountOpen(false); setAiKeySheetOpen(true); } }} />
         )}
       </AnimatePresence>
 
-      <UsageAlerts onOpenAccount={() => setAccountOpen(true)} />
+      <UsageAlerts onOpenAccount={s => setAccountOpen(s)} />
       <NewVersionBanner />
 
       {signInProblem && (

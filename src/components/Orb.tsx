@@ -25,10 +25,13 @@ import type { OrbState } from 'thinking-orbs';
  *
  * Sizes are the two hand-tuned designs the package ships: 20 sits inline
  * with text and buttons, 64 is the large standalone indicator.
- * Always black and white, like the buttons: dark dots in the light appearance, light dots in the
- * dark one. `onAccent` is for a filled button (black in light, white in dark), so its dots are the
- * opposite of the page's and always show on the button.
+ * Black and white, like the buttons: dark dots in the light appearance, light dots in the dark one.
+ * `onAccent` is for a filled button (black in light, white in dark), so its dots are the opposite of
+ * the page's and always show on the button. `ai` marks the AI's own work (the Ask AI chat, the
+ * agents, AI writing): those dots are terracotta orange, a deeper shade on light pages so they stay
+ * easy to see. Plain loading (opening files, waking the engine) stays black and white.
  */
+export const AI_ORANGE = { light: '#C15F3C', dark: '#E8825F' } as const;
 const readDark = () => typeof document !== 'undefined' && (document.documentElement.dataset.theme
   ? document.documentElement.dataset.theme === 'dark'
   : !!window.matchMedia?.('(prefers-color-scheme: dark)').matches);
@@ -52,11 +55,14 @@ export default function Orb({
   onAccent = false,
   ink,
   label,
+  ai = false,
   className = '',
 }: {
   state: OrbState;
-  size?: 20 | 64;
+  size?: 20 | 32 | 64;
   onAccent?: boolean;
+  /** The AI's own work: orange dots. */
+  ai?: boolean;
   /** Pins the dots: 'dark' dots for a light surface, 'light' dots for a dark one. */
   ink?: 'dark' | 'light';
   label?: string;
@@ -68,6 +74,7 @@ export default function Orb({
       state={state}
       size={size}
       theme={ink ? (ink === 'dark' ? 'light' : 'dark') : onAccent ? (dark ? 'light' : 'dark') : 'auto'}
+      color={ai ? ((ink ? ink === 'light' : onAccent ? !dark : dark) ? AI_ORANGE.dark : AI_ORANGE.light) : undefined}
       aria-label={label}
       className={`shrink-0 ${className}`}
     />

@@ -9,7 +9,8 @@
 // with one button. Guests sign in (Free is free); Pro and Team aren't on sale yet, so people reserve
 // them, free, and the owner sees the reservation under Sales. Nothing here charges anyone.
 import React, { useEffect, useState } from 'react';
-import { ArrowUpRight, Check, Sparkles } from 'lucide-react';
+import { Icon } from './icons/Icon';
+import AiIcon from './AiIcon';
 import { upgradeFor, type UpgradeReason } from '../plans';
 import { usePlanPolicy } from '../utils/usePlanPolicy';
 
@@ -64,11 +65,11 @@ export function UpgradeHint({ plan, reason, onSignIn, tone = 'card' }: {
 
   const text = reserved ? `You’ve reserved ${name}. We’ll let you know when it’s available; nothing to pay until then.` : up.text;
   return (
-    <div data-agent="upgrade-hint" className={tone === 'card' ? 'rounded-2xl bg-well p-3.5 flex gap-3' : 'mt-2 pt-2 border-t border-separator flex gap-2.5'}>
-      <span className={`shrink-0 grid place-items-center rounded-full ${tone === 'card' ? 'w-7 h-7' : 'w-5 h-5 mt-0.5'}`}
-        style={{ background: 'linear-gradient(135deg, #E9D7B8, #D97757)' }} aria-hidden="true">
-        {reserved ? <Check className="w-3.5 h-3.5 text-white" strokeWidth={2.6} /> : <Sparkles className={`${tone === 'card' ? 'w-3.5 h-3.5' : 'w-3 h-3'} text-white`} />}
-      </span>
+    <div data-agent="upgrade-hint" className={tone === 'card' ? 'rounded-2xl p-3.5 flex gap-3 bg-[linear-gradient(135deg,rgba(233,215,184,.32),rgba(217,119,87,.12))] dark:bg-[linear-gradient(135deg,rgba(233,215,184,.10),rgba(217,119,87,.14))]' : 'mt-2 pt-2 border-t border-separator flex gap-2.5'}>
+      {/* AI limits show the studio's AI mark; everything else, the plan's crown. Orange is for AI only. */}
+      {reserved ? <Icon name="check" size={tone === 'card' ? 24 : 18} className={`${tone === 'card' ? '' : 'mt-0.5'} text-green`} />
+        : reason === 'ai' ? <AiIcon className={`${tone === 'card' ? 'w-6 h-6' : 'w-[18px] h-[18px] mt-0.5'} shrink-0 text-[#C15F3C] dark:text-[#E8825F]`} />
+        : <Icon name="crownStar" size={tone === 'card' ? 24 : 18} className={`${tone === 'card' ? '' : 'mt-0.5'} text-[#c8902a]`} />}
       <div className="min-w-0 flex-1">
         <p className="text-xs leading-relaxed text-label-2">
           {text}
@@ -81,7 +82,7 @@ export function UpgradeHint({ plan, reason, onSignIn, tone = 'card' }: {
             <button type="button" className="btn btn-primary btn-sm" disabled={busy} onClick={() => void reserve()}>{busy ? 'Reserving…' : up.button}</button>
           )}
           <a href="/pricing/" target="_blank" rel="noopener" className="inline-flex items-center gap-0.5 text-xs text-blue hover:underline">
-            Compare plans <ArrowUpRight className="w-3 h-3" aria-label="(opens in a new tab)" />
+            Compare plans <Icon name="arrowUpRight" size={12} label="(opens in a new tab)" />
           </a>
         </div>
       </div>

@@ -26,7 +26,7 @@ export const plannedByText = (run: SwarmRun) =>
   run.plannedBy === 'rules' ? 'built-in rules, no AI call' : run.plannedBy === 'cache' ? 'a saved plan, no AI call' : 'AI, 1 call';
 
 export function TaskIcon({ t }: { t: TaskState }) {
-  if (t.status === 'running' || t.status === 'verifying') return <Orb state={t.status === 'verifying' ? 'searching' : 'working'} label={t.status} />;
+  if (t.status === 'running' || t.status === 'verifying') return <Orb ai state={t.status === 'verifying' ? 'searching' : 'working'} label={t.status} />;
   if (t.status === 'completed') return <CheckCircle2 className="w-4 h-4 text-green" aria-label="Completed" />;
   if (t.status === 'failed') return <XCircle className="w-4 h-4 text-red" aria-label="Failed" />;
   if (t.status === 'blocked' || t.status === 'awaiting_approval') return <AlertTriangle className="w-4 h-4 text-orange" aria-label={t.status} />;

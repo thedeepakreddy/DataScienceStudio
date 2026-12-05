@@ -9,28 +9,30 @@
 // sheet), and a banner when they're close to a limit or have reached it.
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Bell, Gift, X } from 'lucide-react';
-import { clearStopped, fullest, markNoticesRead, startsAgain, useUsage, type UsageInfo, type UsageNotice, type UsageWindowView } from '../utils/useUsage';
-import { reasonOf, type UpgradeReason } from '../plans';
+import { Icon } from './icons/Icon';
+import { clearStopped, fullest, LOW_LEFT_PCT, markNoticesRead, startsAgain, useUsage, type UsageInfo, type UsageNotice, type UsageWindowView } from '../utils/useUsage';
+import { reasonOf, size, type UpgradeReason } from '../plans';
 import { UpgradeHint } from './UpgradeHint';
 
-const tone = (pct: number) => (pct >= 100 ? 'bg-red' : pct >= 80 ? 'bg-orange' : 'bg-blue');
 const when = (t: number) => {
   const min = Math.round((Date.now() - t) / 60_000);
   return min < 1 ? 'just now' : min < 60 ? `${min} min ago` : min < 1440 ? `${Math.round(min / 60)} h ago` : new Date(t).toLocaleDateString();
 };
+/** A window is "hot" once 20% or less is left: the same point where the usage ring turns red. */
+const hot = (pct: number) => pct >= 100 - LOW_LEFT_PCT;
 
-function Bar({ label, w }: { label: string; w: UsageWindowView }) {
+/** One window of a meter: how much is used, as a bar, and (unless compact) when it starts again. */
+export function MeterBar({ label, w, compact = false }: { label: string; w: UsageWindowView; compact?: boolean }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-2 text-xs">
         <span className="text-label-2">{label}</span>
-        <span className={`tabular-nums ${w.pct >= 100 ? 'text-red' : w.pct >= 80 ? 'text-orange' : 'text-label-2'}`}>{w.pct}% used</span>
+        <span className={`tabular-nums font-medium ${hot(w.pct) ? 'text-red' : 'text-label'}`}>{w.pct}% used</span>
       </div>
-      <div className="mt-1 h-1.5 rounded-full bg-fill overflow-hidden" role="meter" aria-label={label} aria-valuenow={w.pct} aria-valuemin={0} aria-valuemax={100}>
-        <div className={`h-full rounded-full transition-[width] duration-500 ${tone(w.pct)}`} style={{ width: `${Math.min(100, w.pct)}%` }} />
+      <div className="mt-1.5 h-1.5 rounded-full bg-fill overflow-hidden" role="meter" aria-label={label} aria-valuenow={w.pct} aria-valuemin={0} aria-valuemax={100}>
+        <div className={`h-full rounded-full transition-[width] duration-500 ${hot(w.pct) ? 'bg-red' : 'bg-label'}`} style={{ width: `${Math.min(100, w.pct)}%` }} />
       </div>
-      <p className="mt-1 text-[11px] text-label-3">{w.resetsAt ? `Starts again ${startsAgain(w.resetsAt)}` : 'Starts when you next use it'}</p>
+      {!compact && <p className="mt-1 text-[11px] text-label-3">{w.resetsAt ? `Starts again ${startsAgain(w.resetsAt)}` : 'Starts with your next use'}</p>}
     </div>
   );
 }
@@ -39,12 +41,12 @@ function Notices({ list }: { list: UsageNotice[] }) {
   if (!list.length) return null;
   const unread = list.filter(n => !n.read).length;
   return (
-    <div className="space-y-2">
+    <section className="space-y-2" aria-label="Notifications">
       <div className="flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 text-sm font-medium text-label"><Bell className="w-4 h-4 text-blue" /> Notifications</p>
-        {unread > 0 && <button type="button" className="btn btn-plain btn-sm" onClick={() => void markNoticesRead()}>Mark all read</button>}
+        <p className="text-[11px] font-semibold uppercase tracking-[0.06em] text-label-3">Notifications</p>
+        {unread > 0 && <button type="button" className="btn btn-plain btn-sm -mr-2" onClick={() => void markNoticesRead()}>Mark all read</button>}
       </div>
-      <ul className="rounded-2xl bg-well divide-y divide-separator">
+      <ul className="rounded-2xl ring-1 ring-separator divide-y divide-separator">
         {list.slice(0, 8).map(n => (
           <li key={n.id} className="p-3.5 flex gap-3">
             <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${n.read ? 'bg-transparent' : 'bg-blue'}`} aria-hidden="true" />
@@ -56,7 +58,7 @@ function Notices({ list }: { list: UsageNotice[] }) {
           </li>
         ))}
       </ul>
-    </div>
+    </section>
   );
 }
 
@@ -67,54 +69,83 @@ export function upgradeReason(u: UsageInfo): UpgradeReason {
   return u.signedIn ? 'studio' : 'ai';
 }
 
-/** The Account sheet's Usage section. */
-export function UsageSection() {
+/** One meter (Studio work or AI) as a tile: what's left of its fuller window, then both windows. */
+function MeterTile({ name, m }: { name: string; m: NonNullable<UsageInfo['meters']>['ai'] }) {
+  const left = Math.max(0, 100 - Math.max(m.s.pct, m.w.pct));
+  return (
+    <div className="rounded-xl bg-well p-3.5 space-y-2.5">
+      <div className="flex items-baseline justify-between gap-2">
+        <p className="text-[13px] font-semibold text-label">{name}</p>
+        <p className={`font-display text-2xl font-semibold leading-none tabular-nums ${left <= LOW_LEFT_PCT ? 'text-red' : 'text-label'}`}>
+          {left}%<span className="ml-1 font-sans text-xs font-normal text-label-2">left</span>
+        </p>
+      </div>
+      <MeterBar label="This 5 hours" w={m.s} />
+      <MeterBar label="This week" w={m.w} />
+      {m.extra && <p className="flex items-center gap-1.5 text-xs text-green"><Icon name="gift" size={16} /> Extra usage for when these run out.</p>}
+    </div>
+  );
+}
+
+const PLAN_BLURB: Record<UsageInfo['plan'], string> = {
+  guest: 'Try the studio without an account. Sign in, free, for AI and a bigger allowance.',
+  free: 'The whole studio at full speed, with starter limits.',
+  pro: 'For people who analyse data and use the agents every day.',
+  team: 'For teams with the biggest workloads.',
+  unlimited: 'No limits on this account.',
+};
+
+/** The Account sheet's Plan and usage page. */
+export function UsageSection({ onSignIn }: { onSignIn?: () => void }) {
   const { usage } = useUsage();
-  // Opening the sheet counts as seeing the notifications.
+  // Opening this page counts as seeing the notifications.
   const seen = useRef(false);
   useEffect(() => {
     if (!seen.current && usage?.unread) { seen.current = true; const t = setTimeout(() => void markNoticesRead(), 2500); return () => clearTimeout(t); }
   }, [usage?.unread]);
-  if (!usage) return null;
+  if (!usage) return <p className="text-sm text-label-2">Loading your usage…</p>;
+  const caps = usage.caps;
   return (
-    <div className="mt-4 space-y-3" data-agent="account-usage">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-sm font-medium text-label">Usage</p>
-        <span className="text-xs font-medium px-2 py-0.5 rounded-full bg-fill text-label">{usage.planName} plan{usage.custom ? ' · set for you' : ''}</span>
-      </div>
-      {usage.unlimited || !usage.meters ? (
-        <p className="rounded-2xl bg-well p-3.5 text-sm text-label-2">Your usage is unlimited.</p>
-      ) : (
-        <div className="rounded-2xl bg-well p-4 space-y-4">
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold text-label">AI</p>
-            {usage.signedIn ? (
-              <>
-                <Bar label="Current 5 hours" w={usage.meters.ai.s} />
-                <Bar label="This week" w={usage.meters.ai.w} />
-                {usage.meters.ai.extra && <p className="flex items-center gap-1.5 text-xs text-green"><Gift className="w-3.5 h-3.5" /> You have extra AI usage for when these run out.</p>}
-              </>
-            ) : (
-              <p className="text-xs text-label-2">AI needs an account. Sign in above (it’s free) to use it.</p>
-            )}
+    <div className="space-y-5" data-agent="account-usage">
+      <div className="rounded-2xl ring-1 ring-separator overflow-hidden">
+        <div className="p-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="font-display text-[22px] font-semibold leading-tight tracking-tight text-label">{usage.planName}{usage.custom ? <span className="ml-2 align-middle font-sans text-xs font-medium text-label-2">set for you</span> : null}</p>
+            <p className="mt-0.5 text-xs text-label-2">{usage.unlimited ? PLAN_BLURB.unlimited : PLAN_BLURB[usage.plan]}{usage.until ? ` Until ${new Date(usage.until).toLocaleDateString()}.` : ''}</p>
           </div>
-          <div className="space-y-2.5">
-            <p className="text-xs font-semibold text-label">Studio</p>
-            <Bar label="Current 5 hours" w={usage.meters.studio.s} />
-            <Bar label="This week" w={usage.meters.studio.w} />
-            {usage.meters.studio.extra && <p className="flex items-center gap-1.5 text-xs text-green"><Gift className="w-3.5 h-3.5" /> You have extra Studio usage for when these run out.</p>}
-          </div>
-          {usage.caps && (
-            <p className="text-[11px] text-label-3 leading-relaxed">
-              {usage.caps.notebooks ? `${usage.caps.notebooks} notebook${usage.caps.notebooks === 1 ? '' : 's'} at once` : 'No Python or R notebooks'}
-              {' · '}uploads up to {usage.caps.uploadMb.toLocaleString()} MB
-              {' · '}{usage.caps.schedules ? `${usage.caps.schedules} scheduled pipelines` : 'no scheduled pipelines'}
-              {usage.until ? ` · until ${new Date(usage.until).toLocaleDateString()}` : ''}
-            </p>
-          )}
-          <UpgradeHint plan={usage.plan} reason={upgradeReason(usage)} />
-          <p className="text-[11px] text-label-3 leading-relaxed">Each window starts with your first use. Heavier work (training, AutoML, forecasts) counts for more than a quick analysis. Using your own AI key doesn’t count.</p>
+          <a href="/pricing/" target="_blank" rel="noopener" className="shrink-0 inline-flex items-center gap-0.5 text-xs font-medium text-blue hover:underline">
+            Compare plans <Icon name="arrowUpRight" size={12} label="(opens in a new tab)" />
+          </a>
         </div>
+        {usage.unlimited || !usage.meters ? (
+          <p className="px-4 pb-4 text-sm text-label-2">Your usage is unlimited.</p>
+        ) : (
+          <>
+            <div className="px-4 pb-4 grid gap-2.5 sm:grid-cols-2">
+              <MeterTile name="Studio work" m={usage.meters.studio} />
+              {usage.signedIn ? <MeterTile name="AI" m={usage.meters.ai} /> : (
+                <div className="rounded-xl bg-well p-3.5 flex flex-col justify-between gap-3">
+                  <div>
+                    <p className="text-[13px] font-semibold text-label">AI</p>
+                    <p className="mt-1 text-xs text-label-2 leading-relaxed">AI needs an account. Signing in is free and gives you your own AI allowance.</p>
+                  </div>
+                  {onSignIn && <button type="button" className="btn btn-primary btn-sm self-start" onClick={onSignIn}>Sign in</button>}
+                </div>
+              )}
+            </div>
+            {caps && (
+              <dl className="grid grid-cols-3 border-t border-separator divide-x divide-separator">
+                <div className="p-3.5"><dt className="sr-only">Notebooks</dt><dd className="font-display text-lg font-semibold leading-none text-label tabular-nums">{caps.notebooks || '—'}</dd><dd className="mt-1 text-[11px] text-label-2">{caps.notebooks ? 'notebooks at once' : 'no Python or R notebooks'}</dd></div>
+                <div className="p-3.5"><dt className="sr-only">Uploads</dt><dd className="font-display text-lg font-semibold leading-none text-label tabular-nums">{size(caps.uploadMb)}</dd><dd className="mt-1 text-[11px] text-label-2">biggest upload</dd></div>
+                <div className="p-3.5"><dt className="sr-only">Schedules</dt><dd className="font-display text-lg font-semibold leading-none text-label tabular-nums">{caps.schedules || '—'}</dd><dd className="mt-1 text-[11px] text-label-2">{caps.schedules ? 'scheduled pipelines' : 'no scheduled pipelines'}</dd></div>
+              </dl>
+            )}
+          </>
+        )}
+      </div>
+      {!usage.unlimited && usage.meters && <UpgradeHint plan={usage.plan} reason={upgradeReason(usage)} onSignIn={onSignIn} />}
+      {!usage.unlimited && usage.meters && (
+        <p className="text-[11px] text-label-3 leading-relaxed">Each window starts with your first use. Heavier work (training, AutoML, forecasts) counts for more than a quick analysis. Using your own AI key doesn’t count. Every plan runs at the same speed.</p>
       )}
       <Notices list={usage.notices} />
     </div>
@@ -148,7 +179,7 @@ export function bannerText(u: UsageInfo | null, stopped: string | null, stoppedM
 }
 
 /** New notifications as toasts, and the banner near or at a limit. Mounted once in the studio. */
-export function UsageAlerts({ onOpenAccount }: { onOpenAccount: () => void }) {
+export function UsageAlerts({ onOpenAccount }: { onOpenAccount: (section: 'usage' | 'profile') => void }) {
   const { usage, stopped, stoppedMeter } = useUsage();
   const [toasts, setToasts] = useState<UsageNotice[]>([]);
   const [hidden, setHidden] = useState<string | null>(null);
@@ -178,11 +209,11 @@ export function UsageAlerts({ onOpenAccount }: { onOpenAccount: () => void }) {
             <div className="min-w-0 flex-1">
               <div className="flex items-start gap-2">
                 <span className="flex-1 text-sm text-label">{banner.text}</span>
-                <button type="button" className="btn btn-plain btn-sm shrink-0 -mt-1" onClick={onOpenAccount}>See usage</button>
+                <button type="button" className="btn btn-plain btn-sm shrink-0 -mt-1" onClick={() => onOpenAccount('usage')}>See usage</button>
               </div>
-              <UpgradeHint plan={usage?.plan} reason={banner.reason} onSignIn={onOpenAccount} tone="inline" />
+              <UpgradeHint plan={usage?.plan} reason={banner.reason} onSignIn={() => onOpenAccount('profile')} tone="inline" />
             </div>
-            <button type="button" className="btn btn-plain btn-sm shrink-0 -mr-1 -mt-1" aria-label="Hide" onClick={() => { setHidden(banner.text); if (stopped) clearStopped(); }}><X className="w-4 h-4" /></button>
+            <button type="button" className="btn btn-plain btn-sm shrink-0 -mr-1 -mt-1" aria-label="Hide" onClick={() => { setHidden(banner.text); if (stopped) clearStopped(); }}><Icon name="close" size={20} /></button>
           </motion.div>
         )}
       </AnimatePresence>
@@ -191,12 +222,12 @@ export function UsageAlerts({ onOpenAccount }: { onOpenAccount: () => void }) {
           {toasts.map(n => (
             <motion.div key={n.id} layout initial={{ opacity: 0, y: -12, scale: 0.98 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12 }}
               className="pointer-events-auto rounded-2xl bg-raised shadow-xl p-4 flex gap-3">
-              <Bell className="w-5 h-5 text-blue shrink-0 mt-0.5" />
-              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { setToasts(t => t.filter(x => x.id !== n.id)); onOpenAccount(); }}>
+              <Icon name="bell" size={22} className="text-blue mt-0.5" />
+              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => { setToasts(t => t.filter(x => x.id !== n.id)); onOpenAccount('usage'); }}>
                 <span className="block text-sm font-semibold text-label">{n.title}</span>
                 {n.body && <span className="block text-xs text-label-2 leading-relaxed line-clamp-3">{n.body}</span>}
               </button>
-              <button type="button" className="btn btn-plain btn-sm -mr-2 -mt-1 shrink-0" aria-label="Dismiss" onClick={() => setToasts(t => t.filter(x => x.id !== n.id))}><X className="w-4 h-4" /></button>
+              <button type="button" className="btn btn-plain btn-sm -mr-2 -mt-1 shrink-0" aria-label="Dismiss" onClick={() => setToasts(t => t.filter(x => x.id !== n.id))}><Icon name="close" size={20} /></button>
             </motion.div>
           ))}
         </AnimatePresence>

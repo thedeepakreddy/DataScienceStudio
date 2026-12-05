@@ -514,7 +514,7 @@ export default function IntelligentDashboardLayer({ dataset, mlResult, datasetId
         <AiPanel as="div" design="sunset" label={insightsAreAi ? 'AI insights' : 'Summary'} className="mb-6 group">
           <div className="absolute top-3 right-3 flex gap-1">
             <button onClick={getInsights} className="btn btn-icon w-8 h-8" title="Refresh insights" aria-label="Refresh insights">
-              {loadingInsights ? <Orb state="composing" label="Writing insights" /> : <RefreshCw className="w-4 h-4" />}
+              {loadingInsights ? <Orb ai state="composing" label="Writing insights" /> : <RefreshCw className="w-4 h-4" />}
             </button>
             <button onClick={() => { navigator.clipboard.writeText(shownInsights.join('\n')); setCopiedInsights(true); setTimeout(()=>setCopiedInsights(false), 2000); }} className="bg-fill hover:bg-fill-strong p-1.5 rounded text-blue" title="Copy">
               {copiedInsights ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}

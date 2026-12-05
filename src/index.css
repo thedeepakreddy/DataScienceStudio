@@ -1410,3 +1410,18 @@ body:has([aria-modal="true"]:not([data-landing])) #assistive_draggable_universe 
 [data-landing] .lp-ticker:hover .lp-ticker-track { animation-play-state: paused; }
 @keyframes lp-ticker { to { transform: translateY(-50%); } }
 @media (prefers-reduced-motion: reduce) { [data-landing] .lp-sheen, [data-landing] .lp-ticker-track { animation: none; } }
+
+/* The AI's live status ("Planning the steps…"): a terracotta light sweeps across the words. */
+.ai-shimmer {
+  background: linear-gradient(90deg, var(--label-2) 0%, var(--label-2) 35%, #C15F3C 50%, var(--label-2) 65%, var(--label-2) 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+  animation: ai-shimmer 2.2s linear infinite;
+}
+[data-theme="dark"] .ai-shimmer { background-image: linear-gradient(90deg, var(--label-2) 0%, var(--label-2) 35%, #E8825F 50%, var(--label-2) 65%, var(--label-2) 100%); }
+@keyframes ai-shimmer { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .ai-shimmer { animation: none; color: var(--label-2); background: none; } }
+
+/* The chat's follow-up suggestions fade out at the edge where they scroll. */
+.chat-chips { mask-image: linear-gradient(90deg, #000 88%, transparent); -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); scrollbar-width: none; }
+.chat-chips::-webkit-scrollbar { display: none; }

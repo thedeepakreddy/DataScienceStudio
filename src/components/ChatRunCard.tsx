@@ -5,11 +5,12 @@
  */
 
 import React from 'react';
-import { Pause, Play, Square, Undo2 } from 'lucide-react';
 import { AGENTS } from '../swarm/agents';
 import { CAPABILITIES } from '../swarm/catalog';
-import type { SwarmRun } from '../swarm/runtime';
-import { STATUS_TEXT, TaskIcon, canStart, canUndo, isActive, plannedByText, taskLabel } from './swarmBits';
+import type { SwarmRun, TaskState } from '../swarm/runtime';
+import Orb from './Orb';
+import { Icon } from './icons/Icon';
+import { STATUS_TEXT, canStart, canUndo, isActive, plannedByText, taskLabel } from './swarmBits';
 
 interface ChatRunCardProps {
   run: SwarmRun;
@@ -25,6 +26,26 @@ interface ChatRunCardProps {
   onDetails: () => void;
 }
 
+/** How long a step took: "0.4 s", "12 s", "1 min 5 s". */
+export function took(t: Pick<TaskState, 'startedAt' | 'endedAt'>): string | null {
+  if (t.startedAt == null || t.endedAt == null || t.endedAt < t.startedAt) return null;
+  const s = (t.endedAt - t.startedAt) / 1000;
+  if (s < 10) return `${s.toFixed(1)} s`;
+  if (s < 60) return `${Math.round(s)} s`;
+  const m = Math.floor(s / 60), r = Math.round(s % 60);
+  return `${m} min${r ? ` ${r} s` : ''}`;
+}
+
+/** Each step's state, drawn for the chat: the orange orb while an agent works on it. */
+function StepIcon({ t }: { t: TaskState }) {
+  if (t.status === 'running' || t.status === 'verifying') return <Orb ai state={t.status === 'verifying' ? 'searching' : 'working'} label={t.status === 'verifying' ? 'Checking' : 'Working'} />;
+  if (t.status === 'completed') return <Icon name="check" size={20} className="text-green" label="Done" />;
+  if (t.status === 'failed') return <Icon name="close" size={20} className="text-red" label="Failed" />;
+  if (t.status === 'blocked' || t.status === 'awaiting_approval') return <Icon name="danger" size={20} className="text-orange" label={t.status === 'blocked' ? 'Blocked' : 'Waiting for approval'} />;
+  if (t.status === 'cancelled') return <Icon name="close" size={20} className="text-label-3" label="Cancelled" />;
+  return <span className="block w-4 h-4 m-0.5 rounded-full border-[1.5px] border-dashed border-label-3" aria-label="Waiting" />;
+}
+
 /** The agent team's work for one chat request: plan, live steps and the report. */
 export default function ChatRunCard({ run, live, ...on }: ChatRunCardProps) {
   const active = live && isActive(run);
@@ -34,30 +55,41 @@ export default function ChatRunCard({ run, live, ...on }: ChatRunCardProps) {
   const batchWaiting = run.tasks.some(t => !t.approved && approvalOf(t.capability) === 'batch');
   const onlySeparate = run.tasks.every(t => t.approved || approvalOf(t.capability) === 'separate');
   const report = run.report;
+  const done = run.tasks.filter(t => t.status === 'completed').length;
+  const total = run.tasks.length;
   return (
-    <div className="mt-2 pt-2 border-t border-separator space-y-2 text-[11px]" data-swarm-ui>
-      <p className="text-label-3">{STATUS_TEXT[run.status]} · planned by {plannedByText(run)}</p>
+    <div className="mt-3 rounded-2xl bg-raised ring-1 ring-separator shadow-[0_1px_2px_rgba(0,0,0,.04)] overflow-hidden" data-swarm-ui data-agent="chat-run-card">
+      <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs">
+        <p className="text-label-2 min-w-0 truncate"><span className="font-semibold text-label">{STATUS_TEXT[run.status]}</span>{total > 0 && ` · ${done} of ${total} step${total === 1 ? '' : 's'}`}</p>
+        <p className="text-label-3 shrink-0" title={`Planned by ${plannedByText(run)}`}>{run.plannedBy === 'ai' ? 'Planned by AI' : run.plannedBy === 'cache' ? 'Saved plan' : 'Built-in plan'}</p>
+      </div>
+      <div className="h-[3px] bg-fill" role="progressbar" aria-label="Steps done" aria-valuenow={done} aria-valuemin={0} aria-valuemax={total}>
+        <div className="h-full transition-[width] duration-500" style={{ width: `${total ? (done / total) * 100 : 0}%`, background: 'linear-gradient(90deg,#C15F3C,#E9C9A8)' }} />
+      </div>
 
-      <ol className="space-y-1.5">
+      <ol className="divide-y divide-separator">
         {run.tasks.map(t => {
           const agent = AGENTS[t.role];
+          const time = t.status === 'completed' ? took(t) : null;
           return (
-            <li key={t.id} className="flex items-start gap-1.5">
-              <span className="w-4 h-4 flex items-center justify-center shrink-0 mt-px"><TaskIcon t={t} /></span>
+            <li key={t.id} className="flex items-start gap-2.5 px-3.5 py-2.5">
+              <span className="w-5 h-5 grid place-items-center shrink-0 mt-px"><StepIcon t={t} /></span>
               <div className="min-w-0 flex-1">
-                <p className="text-label leading-snug">{taskLabel(t)}</p>
-                <p className="text-label-2 leading-snug">
+                <p className="text-[13px] font-medium text-label leading-snug">{taskLabel(t)}</p>
+                <p className="text-xs text-label-2 leading-snug">
                   <span className="font-medium" style={{ color: agent.color }}>{agent.name}</span>
+                  {t.status === 'running' && ' · working'}
                   {t.dynamic && ' · added while working'}
                   {CAPABILITIES[t.capability]?.approval === 'separate' && !t.approved && t.status !== 'completed' && ' · needs its own approval'}
                   {t.note?.startsWith('Waiting for step ') && t.status === 'pending' && ` · ${t.note.replace(/\.$/, '').toLowerCase()}`}
                 </p>
-                {t.result?.summary && t.status === 'completed' && <p className="text-label-2 leading-snug">{t.result.summary}</p>}
+                {t.result?.summary && t.status === 'completed' && <p className="mt-0.5 text-xs text-label-2 leading-snug">{t.result.summary}</p>}
                 {t.capability === 'sql.query' && t.status === 'completed' && <SqlPreview data={t.result?.data} />}
-                {(t.error || t.note) && t.status !== 'completed' && <p className="text-orange leading-snug">{t.error ?? t.note}</p>}
+                {(t.error || t.note) && t.status !== 'completed' && !t.note?.startsWith('Waiting for step ') && <p className="mt-0.5 text-xs text-orange leading-snug">{t.error ?? t.note}</p>}
               </div>
+              {time && <span className="text-[11px] text-label-3 tabular-nums shrink-0 mt-0.5">{time}</span>}
               {live && !t.approved && !['completed', 'failed', 'cancelled', 'blocked'].includes(t.status) && (approvalOf(t.capability) === 'separate' || (t.status === 'awaiting_approval' && run.status !== 'awaiting_approval')) && (
-                <button type="button" className="btn btn-sm btn-primary min-h-0 py-0.5 px-2 text-[11px]" onClick={() => on.onApproveTask(t.id)}>Approve</button>
+                <button type="button" className="btn btn-sm btn-primary shrink-0" onClick={() => on.onApproveTask(t.id)}>Approve</button>
               )}
             </li>
           );
@@ -65,8 +97,8 @@ export default function ChatRunCard({ run, live, ...on }: ChatRunCardProps) {
       </ol>
 
       {report && (
-        <div className="rounded-xl bg-well px-2.5 py-2 space-y-1">
-          <p className="text-label font-medium">{report.headline}</p>
+        <div className="border-t border-separator px-3.5 py-3 space-y-1 text-xs">
+          <p className="text-[13px] font-semibold text-label">{report.headline}</p>
           {report.bySteps && report.bySteps.length > 1 && (
             <p className="text-label-2">{report.bySteps.map(b => `${b.step} ${b.count}`).join(' · ')}</p>
           )}
@@ -86,22 +118,22 @@ export default function ChatRunCard({ run, live, ...on }: ChatRunCardProps) {
         </div>
       )}
 
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-separator bg-well px-3 py-2.5">
         {live && canStart(run) && !onlySeparate && (
           <button type="button" className="btn btn-sm btn-primary" onClick={on.onRun}>
-            <Play className="w-3.5 h-3.5" /> {batchWaiting ? 'Approve and Run' : 'Run'}
+            <Icon name="play" size={15} /> {batchWaiting ? 'Approve and Run' : 'Run'}
           </button>
         )}
-        {live && canStart(run) && <button type="button" className="btn btn-sm btn-plain" onClick={on.onDiscard}>Cancel</button>}
-        {active && run.status === 'running' && <button type="button" className="btn btn-sm btn-secondary" onClick={on.onPause}><Pause className="w-3.5 h-3.5" /> Pause</button>}
-        {active && run.status === 'paused' && <button type="button" className="btn btn-sm btn-secondary" onClick={on.onResume}><Play className="w-3.5 h-3.5" /> Resume</button>}
-        {active && !canStart(run) && <button type="button" className="btn btn-sm btn-plain" onClick={on.onCancel}><Square className="w-3.5 h-3.5" /> Stop</button>}
+        {live && canStart(run) && <button type="button" className="btn btn-sm btn-plain text-label-2" onClick={on.onDiscard}>Cancel</button>}
+        {active && run.status === 'running' && <button type="button" className="btn btn-sm btn-secondary" onClick={on.onPause}><Icon name="pause" size={15} /> Pause</button>}
+        {active && run.status === 'paused' && <button type="button" className="btn btn-sm btn-secondary" onClick={on.onResume}><Icon name="play" size={15} /> Resume</button>}
+        {active && !canStart(run) && <button type="button" className="btn btn-sm btn-plain text-label-2" onClick={on.onCancel}><Icon name="stop" size={13} /> Stop</button>}
         {on.onUndo && canUndo(run) && (
-          <button type="button" className="btn btn-sm btn-secondary" onClick={() => on.onUndo!(run.startVersionId!)}><Undo2 className="w-3.5 h-3.5" /> Undo All</button>
+          <button type="button" className="btn btn-sm btn-secondary" onClick={() => on.onUndo!(run.startVersionId!)}><Icon name="undo" size={15} /> Undo all</button>
         )}
         {/* Clears the finished workflow (and the panels' glows) so a new run can start, like Clear in the Agents panel. */}
-        {live && !active && !canStart(run) && <button type="button" className="btn btn-sm btn-secondary" onClick={on.onDiscard}>Clear</button>}
-        <button type="button" className="btn btn-sm btn-plain" onClick={on.onDetails}>Details</button>
+        {live && !active && !canStart(run) && <button type="button" className="btn btn-sm btn-plain text-label-2" onClick={on.onDiscard}>Clear</button>}
+        <button type="button" className="btn btn-sm btn-plain ml-auto" onClick={on.onDetails}>Details</button>
       </div>
     </div>
   );
@@ -113,18 +145,18 @@ function SqlPreview({ data }: { data: unknown }) {
   if (!r?.columns?.length || !r.rows) return null;
   const rows = r.rows.slice(0, 8);
   return (
-    <div className="mt-1 overflow-x-auto rounded-lg bg-well">
-      <table className="text-[11px] tabular-nums">
-        <thead><tr>{r.columns.map(c => <th key={c} className="px-2 py-1 text-left font-medium text-label-2 whitespace-nowrap">{c}</th>)}</tr></thead>
+    <div className="mt-2 overflow-x-auto rounded-xl ring-1 ring-separator">
+      <table className="w-full text-xs tabular-nums font-code">
+        <thead><tr>{r.columns.map(c => <th key={c} className="px-2.5 py-1.5 text-left font-medium text-label-2 whitespace-nowrap">{c}</th>)}</tr></thead>
         <tbody>
           {rows.map((row, i) => (
             <tr key={i} className="border-t border-separator">
-              {r.columns!.map(c => <td key={c} className="px-2 py-1 text-label whitespace-nowrap">{row[c] == null ? '' : String(row[c])}</td>)}
+              {r.columns!.map(c => <td key={c} className="px-2.5 py-1.5 text-label whitespace-nowrap">{row[c] == null ? '' : String(row[c])}</td>)}
             </tr>
           ))}
         </tbody>
       </table>
-      {(r.total ?? rows.length) > rows.length && <p className="px-2 py-1 text-label-3">Showing {rows.length} of {r.total?.toLocaleString()} rows.</p>}
+      {(r.total ?? rows.length) > rows.length && <p className="px-2.5 py-1.5 text-[11px] text-label-3 font-sans">Showing {rows.length} of {r.total?.toLocaleString()} rows.</p>}
     </div>
   );
 }
