@@ -21,6 +21,7 @@
 // start over. Kept free of side effects so it can be tested on its own.
 
 import { createHash } from 'crypto';
+import { OWN_KEY_FACTOR, OWN_KEY_PLANS, PLAN_LIMITS, WORK_UNITS } from './src/plans';
 
 export type Tier = 'guest' | 'free' | 'pro' | 'team' | 'unlimited';
 export type PlanTier = Exclude<Tier, 'unlimited'>;
@@ -62,17 +63,11 @@ export interface UsagePolicy {
   people: Record<string, PersonRule>;
 }
 
-export const DEFAULT_TIERS: Record<PlanTier, TierLimits> = {
-  guest: { ai5h: 0, aiWeek: 0, studio5h: 15, studioWeek: 30, notebooks: 0, uploadMb: 10, schedules: 0 },
-  free: { ai5h: 0.10, aiWeek: 0.50, studio5h: 100, studioWeek: 400, notebooks: 2, uploadMb: 100, schedules: 0 },
-  pro: { ai5h: 1.20, aiWeek: 5.00, studio5h: 800, studioWeek: 4000, notebooks: 6, uploadMb: 1000, schedules: 10 },
-  team: { ai5h: 2.00, aiWeek: 8.00, studio5h: 1200, studioWeek: 6000, notebooks: 10, uploadMb: 2000, schedules: 20 },
-};
-export const DEFAULT_UNITS: Record<UnitName, number> = {
-  analysis: 1, sql: 1, forecast: 3, text: 3, train: 5, automl: 10, pipeline: 5, predict: 0.2, notebookMinute: 2, upload10Mb: 1,
-};
+// The numbers live in src/plans.ts, so the pages that describe the plans say what is enforced here.
+export const DEFAULT_TIERS: Record<PlanTier, TierLimits> = PLAN_LIMITS;
+export const DEFAULT_UNITS: Record<UnitName, number> = WORK_UNITS;
 export const DEFAULT_POLICY: UsagePolicy = {
-  tiers: DEFAULT_TIERS, units: DEFAULT_UNITS, aiCallUsd: 0.002, deviceFactor: 2, networkFactor: 10, guestNetworkFactor: 4, ownKeyFactor: 10, ownKeyTiers: ['pro', 'team'], people: {},
+  tiers: DEFAULT_TIERS, units: DEFAULT_UNITS, aiCallUsd: 0.002, deviceFactor: 2, networkFactor: 10, guestNetworkFactor: 4, ownKeyFactor: OWN_KEY_FACTOR, ownKeyTiers: [...OWN_KEY_PLANS], people: {},
 };
 export const DISPOSABLE = new Set(['mailinator.com', 'guerrillamail.com', '10minutemail.com', 'tempmail.com', 'temp-mail.org', 'yopmail.com',
   'trashmail.com', 'sharklasers.com', 'getnada.com', 'dispostable.com', 'maildrop.cc', 'throwawaymail.com', 'fakeinbox.com', 'mintemail.com']);

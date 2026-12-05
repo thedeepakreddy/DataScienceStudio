@@ -7,7 +7,7 @@
 import { ArrowUpRight } from 'lucide-react';
 import AppIcon from './AppIcon';
 import { LinkedinLink, SupportLink } from './SupportLink';
-import { COPYRIGHT, GUIDES, LEGAL, PRODUCTS, type FooterLink } from './footerLinks';
+import { COMPANY, COPYRIGHT, GUIDES, PRODUCTS, type FooterLink } from './footerLinks';
 
 function Links({ title, links, wide = false }: { title: string; links: FooterLink[]; wide?: boolean }) {
   return (
@@ -49,7 +49,7 @@ export default function StudioFooter({ hidden }: { hidden?: boolean }) {
         <nav aria-label="Footer" className="grid grid-cols-2 sm:grid-cols-4 gap-x-8 gap-y-8">
           <Links title="Guides" links={GUIDES} wide />
           <Links title="Products" links={PRODUCTS} />
-          <Links title="Company" links={LEGAL} />
+          <Links title="Company" links={COMPANY} />
         </nav>
       </div>
       <div className="border-t border-separator">

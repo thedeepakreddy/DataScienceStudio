@@ -10,7 +10,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Bell, Gift, X } from 'lucide-react';
-import { fullest, markNoticesRead, startsAgain, useUsage, type UsageInfo, type UsageNotice, type UsageWindowView } from '../utils/useUsage';
+import { clearStopped, fullest, markNoticesRead, startsAgain, useUsage, type UsageInfo, type UsageNotice, type UsageWindowView } from '../utils/useUsage';
+import { reasonOf, type UpgradeReason } from '../plans';
+import { UpgradeHint } from './UpgradeHint';
 
 const tone = (pct: number) => (pct >= 100 ? 'bg-red' : pct >= 80 ? 'bg-orange' : 'bg-blue');
 const when = (t: number) => {
@@ -58,6 +60,13 @@ function Notices({ list }: { list: UsageNotice[] }) {
   );
 }
 
+/** What to suggest in the Account sheet: the fullest meter once it's half used, else more work (AI for guests). */
+export function upgradeReason(u: UsageInfo): UpgradeReason {
+  const f = fullest(u);
+  if (f && f.pct >= 50) return f.meter;
+  return u.signedIn ? 'studio' : 'ai';
+}
+
 /** The Account sheet's Usage section. */
 export function UsageSection() {
   const { usage } = useUsage();
@@ -103,6 +112,7 @@ export function UsageSection() {
               {usage.until ? ` · until ${new Date(usage.until).toLocaleDateString()}` : ''}
             </p>
           )}
+          <UpgradeHint plan={usage.plan} reason={upgradeReason(usage)} />
           <p className="text-[11px] text-label-3 leading-relaxed">Each window starts with your first use. Heavier work (training, AutoML, forecasts) counts for more than a quick analysis. Using your own AI key doesn’t count.</p>
         </div>
       )}
@@ -124,19 +134,22 @@ function remember(ids: string[]) {
   try { localStorage.setItem(SHOWN_KEY, JSON.stringify(ids.slice(-60))); } catch { /* the toast may show again; that's all */ }
 }
 
-function bannerText(u: UsageInfo | null, stopped: string | null): { text: string; level: 'warn' | 'stop' } | null {
-  if (stopped) return { text: stopped, level: 'stop' };
+/** The server's own one-line upsell, dropped where the upgrade card says it in full. */
+const withoutUpsell = (t: string) => t.replace(/\s*(Sign in for a bigger allowance\.|Sign in for your own allowance\.|Pro, coming soon, has much more\.)\s*$/, '');
+
+export function bannerText(u: UsageInfo | null, stopped: string | null, stoppedMeter: string | null = null): { text: string; level: 'warn' | 'stop'; reason: UpgradeReason } | null {
+  if (stopped) return { text: withoutUpsell(stopped), level: 'stop', reason: reasonOf(stoppedMeter) };
   const f = fullest(u);
   if (!f || f.pct < 80) return null;
   const what = `${f.win === 's' ? '5-hour' : 'weekly'} ${f.meter === 'ai' ? 'AI' : 'Studio'} limit`;
   return f.pct >= 100
-    ? { text: `You’ve reached your ${what}. It starts again ${startsAgain(f.resetsAt)}.`, level: 'stop' }
-    : { text: `You’ve used ${f.pct}% of your ${what}. It starts again ${startsAgain(f.resetsAt)}.`, level: 'warn' };
+    ? { text: `You’ve reached your ${what}. It starts again ${startsAgain(f.resetsAt)}.`, level: 'stop', reason: f.meter }
+    : { text: `You’ve used ${f.pct}% of your ${what}. It starts again ${startsAgain(f.resetsAt)}.`, level: 'warn', reason: f.meter };
 }
 
 /** New notifications as toasts, and the banner near or at a limit. Mounted once in the studio. */
 export function UsageAlerts({ onOpenAccount }: { onOpenAccount: () => void }) {
-  const { usage, stopped } = useUsage();
+  const { usage, stopped, stoppedMeter } = useUsage();
   const [toasts, setToasts] = useState<UsageNotice[]>([]);
   const [hidden, setHidden] = useState<string | null>(null);
 
@@ -153,7 +166,7 @@ export function UsageAlerts({ onOpenAccount }: { onOpenAccount: () => void }) {
       setTimeout(() => setToasts(t => t.filter(gone)), 9000));
   }, [usage]);
 
-  const banner = bannerText(usage, stopped);
+  const banner = bannerText(usage, stopped, stoppedMeter);
   const show = banner && hidden !== banner.text;
   return (
     <>
@@ -162,9 +175,14 @@ export function UsageAlerts({ onOpenAccount }: { onOpenAccount: () => void }) {
           <motion.div key="usage-banner" role="status" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }}
             className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-32px)] sm:w-auto sm:max-w-lg rounded-2xl bg-raised shadow-xl px-4 py-3 flex items-start gap-3">
             <span className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${banner.level === 'stop' ? 'bg-red' : 'bg-orange'}`} aria-hidden="true" />
-            <span className="flex-1 text-sm text-label">{banner.text}</span>
-            <button type="button" className="btn btn-plain btn-sm shrink-0" onClick={onOpenAccount}>See usage</button>
-            <button type="button" className="btn btn-plain btn-sm shrink-0 -mr-1" aria-label="Hide" onClick={() => setHidden(banner.text)}><X className="w-4 h-4" /></button>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start gap-2">
+                <span className="flex-1 text-sm text-label">{banner.text}</span>
+                <button type="button" className="btn btn-plain btn-sm shrink-0 -mt-1" onClick={onOpenAccount}>See usage</button>
+              </div>
+              <UpgradeHint plan={usage?.plan} reason={banner.reason} onSignIn={onOpenAccount} tone="inline" />
+            </div>
+            <button type="button" className="btn btn-plain btn-sm shrink-0 -mr-1 -mt-1" aria-label="Hide" onClick={() => { setHidden(banner.text); if (stopped) clearStopped(); }}><X className="w-4 h-4" /></button>
           </motion.div>
         )}
       </AnimatePresence>

@@ -3228,6 +3228,15 @@ const reservationFetch = async (path: string, init: RequestInit = {}) => {
   if (!r.ok) throw Object.assign(new Error(body?.detail?.error ?? body?.error ?? `engine ${r.status}`), { status: r.status });
   return body;
 };
+/** The plans' limits as the owner set them, for the front page's Plans section (public: no one's usage, only the plans). */
+app.get('/api/plans/limits', (_req, res) => {
+  res.set('Cache-Control', 'public, max-age=300');
+  const p = usagePolicy();
+  // The AI allowance goes out as a share of Free's (Free = 1), never in the dollars the studio pays.
+  const share = (v: number, free: number) => (free > 0 ? Math.round((v / free) * 100) / 100 : 0);
+  const tiers = Object.fromEntries(Object.entries(p.tiers).map(([t, l]) => [t, { ...l, ai5h: share(l.ai5h, p.tiers.free.ai5h), aiWeek: share(l.aiWeek, p.tiers.free.aiWeek) }]));
+  res.json({ tiers, units: p.units, ownKeyFactor: p.ownKeyFactor, ownKeyTiers: p.ownKeyTiers });
+});
 app.get('/api/plans/reservation', async (req, res) => {
   res.set('Cache-Control', 'no-store');
   if (req.session?.kind !== 'user') return res.json({ signedIn: false, plan: null });

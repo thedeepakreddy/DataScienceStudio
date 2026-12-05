@@ -24,10 +24,10 @@ describe('canonical address', () => {
 });
 
 describe('public pages', () => {
-  it('are the front page, the feature pages, the privacy policy and the terms', () => {
+  it('are the front page, the feature pages, pricing, the privacy policy and the terms', () => {
     expect(pages.map(p => pathForFile(p.file))).toEqual([
       '/', '/ai-agents/', '/dashboards/', '/data-cleaning/', '/data-exploration/', '/data-import/', '/features/', '/machine-learning/',
-      '/notebooks/', '/privacy.html', '/reports/', '/segmentation/', '/statistics/', '/tableau-power-bi-import/', '/terms.html',
+      '/notebooks/', '/pricing/', '/privacy.html', '/reports/', '/segmentation/', '/statistics/', '/tableau-power-bi-import/', '/terms.html',
       '/text-analysis/', '/time-series/', '/workspace/',
     ]);
   });
@@ -82,9 +82,9 @@ describe('structured data (JSON-LD)', () => {
     const license = fs.readFileSync(path.join(repo, 'LICENSE'), 'utf8');
     expect(license).toContain(`Copyright (c) 2026 ${byType('Organization').founder.name}`);
     // The one offer is the Free plan, shown on the front page as $0.
-    const plans = fs.readFileSync(path.join(repo, 'src/components/landingSections.tsx'), 'utf8');
+    const plans = fs.readFileSync(path.join(repo, 'src/plans.ts'), 'utf8');
     expect(plans).toMatch(/id: 'free', name: 'Free', price: 0,/);
-    expect(plans).toContain('>${p.price}<');
+    expect(fs.readFileSync(path.join(repo, 'src/components/landingSections.tsx'), 'utf8')).toContain('>${p.price}<');
     expect(byType('WebApplication').offers).toEqual({ '@type': 'Offer', name: 'Free', price: '0', priceCurrency: 'USD' });
     // The logo is a real file of the stated size.
     const logo = fs.readFileSync(path.join(repo, 'public/logo.png'));
@@ -99,13 +99,13 @@ describe('sitemap.xml', () => {
   it('lists every public page on the canonical host', () => {
     expect(problems).toEqual([]);
     // The front page, the feature pages in public/<name>/index.html (with their index, /features/),
-    // and the privacy policy and terms; nothing private, duplicate or noindex.
+    // pricing, and the privacy policy and terms; nothing private, duplicate or noindex.
     const features = ['ai-agents', 'dashboards', 'data-cleaning', 'data-exploration', 'data-import', 'features', 'machine-learning', 'notebooks',
-      'reports', 'segmentation', 'statistics', 'tableau-power-bi-import', 'text-analysis', 'time-series', 'workspace'];
+      'pricing', 'reports', 'segmentation', 'statistics', 'tableau-power-bi-import', 'text-analysis', 'time-series', 'workspace'];
     expect([...urls].sort()).toEqual([
       `${SITE_ORIGIN}/`, ...features.map(f => `${SITE_ORIGIN}/${f}/`), `${SITE_ORIGIN}/privacy.html`, `${SITE_ORIGIN}/terms.html`,
     ].sort());
-    expect(urls).toHaveLength(18);
+    expect(urls).toHaveLength(19);
   });
 
   it('is valid sitemaps.org XML', () => {
@@ -295,5 +295,25 @@ describe('IndexNow', () => {
   it('has one key in a public file the deploy reads', () => {
     expect(fs.readFileSync(path.join(repo, 'public', INDEXNOW_KEY_FILE), 'utf8')).toMatch(/^[0-9a-f]{32}\n?$/);
     expect(fs.readFileSync(path.join(repo, 'scripts/deploy_studio_cloudrun.sh'), 'utf8')).toContain('api.indexnow.org/indexnow');
+  });
+});
+
+describe('pricing page', () => {
+  it('is written from the plans the server enforces (run npx tsx scripts/gen_pricing.ts after changing them)', async () => {
+    const { buildPricingPage } = await import('./pricingPage');
+    const { CAPABILITIES } = await import('../engine/contract.generated');
+    expect(page('pricing/index.html').html).toBe(buildPricingPage(Object.keys(CAPABILITIES).length));
+  });
+
+  it('says every plan has the same speed and is listed for AI assistants under Plans', () => {
+    expect(page('pricing/index.html').html).toContain('Same engines, same speed');
+    const { urls } = sitemapFromPages(pages);
+    expect(urls).toContain(`${SITE_ORIGIN}/pricing/`);
+    const txt = buildLlmsTxt(llmsPages(pages, urls));
+    expect(txt).toMatch(/## Plans\n\n- \[Plans and pricing: Free, Pro and Team\]\(https:\/\/www\.datasciencestudio\.run\.place\/pricing\/\)/);
+  });
+
+  it('is linked from every feature page', () => {
+    for (const p of pages.filter(p => /\/index\.html$/.test(p.file) && p.file !== 'index.html' && p.file !== 'pricing/index.html')) expect(p.html).toContain('href="/pricing/"');
   });
 });

@@ -237,7 +237,8 @@ export function buildLlmsTxt(pages: LlmsPage[], origin = SITE_ORIGIN): string {
   const name = (t: string) => t.replace(/\s*[·–|-]\s*Data Science Studio\s*$/, '').replace(/^Data Science Studio\s*[–-]\s*/, '').trim();
   const line = (p: LlmsPage) => `- [${name(p.title)}](${p.url}): ${p.description}`;
   const policies = pages.filter(p => /\/(privacy|terms)\.html$/.test(p.url));
-  const features = pages.filter(p => p !== home && !policies.includes(p)).sort((a, b) => (a.url.endsWith('/features/') ? -1 : b.url.endsWith('/features/') ? 1 : 0));
+  const plans = pages.filter(p => p.url.endsWith('/pricing/'));
+  const features = pages.filter(p => p !== home && !policies.includes(p) && !plans.includes(p)).sort((a, b) => (a.url.endsWith('/features/') ? -1 : b.url.endsWith('/features/') ? 1 : 0));
   return [
     `# ${SITE_NAME}`,
     '',
@@ -249,6 +250,7 @@ export function buildLlmsTxt(pages: LlmsPage[], origin = SITE_ORIGIN): string {
     '',
     ...features.map(line),
     '',
+    ...(plans.length ? ['## Plans', '', ...plans.map(line), '', 'Every plan runs on the same engines at the same speed; plans differ in how much you can do.', ''] : []),
     '## Policies',
     '',
     ...policies.map(line),

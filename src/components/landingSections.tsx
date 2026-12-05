@@ -11,6 +11,8 @@ import { CAPABILITIES as ENGINE_CAPABILITIES } from '../engine/contract.generate
 import { CountUp, Reveal, useInView } from './landingPanels';
 import AiIcon from './AiIcon';
 import type { AgentRole } from '../swarm/agents';
+import { compareRows, PLAN_INFO, planItems, SPEED_NOTE, WINDOW_NOTE, type PaidPlan, type PlanPolicy, type PlanTier } from '../plans';
+import { usePlanPolicy } from '../utils/usePlanPolicy';
 
 // The front page's selling sections: the problems the studio solves, what sets it apart (each with
 // a small live picture of the real feature), Claude inside, the plans, and the closing call.
@@ -308,42 +310,77 @@ export function ClaudeInside() {
 
 // ------------------------------------------------------------------ plans
 
-export type PlanId = 'pro' | 'team';
-type PlanCard = { id: 'free' | PlanId; name: string; price: number; per: string; blurb: string; items: string[] };
-
-const PLANS: PlanCard[] = [
-  { id: 'free', name: 'Free', price: 0, per: 'forever', blurb: 'Everything you need to do real data science.', items: [
-    'All seven steps: import, SQL, cleaning, statistics, models, dashboards and reports',
-    'Jupyter (Python and R) and SQL notebooks, in sync with the steps',
-    `${ENGINE_COUNT} engine analyses and AutoML`,
-    'AI agents powered by Claude, with a daily allowance',
-    'Your work saved and versioned',
-  ] },
-  { id: 'pro', name: 'Pro', price: 19, per: 'a month', blurb: 'For people who use the agents every day.', items: [
-    'Everything in Free',
-    'A much larger daily AI allowance for the agents',
-    'Scheduled pipelines that re-run your work',
-    'Your work on every device',
-    'New features first',
-  ] },
-  { id: 'team', name: 'Team', price: 49, per: 'a month per person', blurb: 'For teams who analyse together.', items: [
-    'Everything in Pro',
-    'A shared workspace for the whole team',
-    'Live co-editing of notebooks, with presence',
-    'Shared dashboards, pins and lineage',
-    'AI allowances you set for each member',
-  ] },
+export type PlanId = PaidPlan;
+const PLAN_COLUMNS: { id: PlanTier; name: string }[] = [
+  { id: 'guest', name: 'No account' }, { id: 'free', name: 'Free' }, { id: 'pro', name: 'Pro' }, { id: 'team', name: 'Team' },
 ];
+
+/** Every difference between the plans, from the same numbers the server enforces. */
+function PlanTable({ policy }: { policy: PlanPolicy }) {
+  const rows = compareRows(policy, ENGINE_COUNT);
+  return (
+    <div className="mt-16">
+      <Reveal><h3 className="text-center text-[30px] sm:text-[40px] font-semibold" style={{ fontFamily: 'var(--font-display)', letterSpacing: '-0.02em' }}>Compare the plans</h3></Reveal>
+      <div className="mt-8 hidden md:block rounded-[26px] lp-lux lp-glass overflow-x-auto overscroll-x-contain" role="region" aria-label="Plan comparison" tabIndex={0}>
+        <table className="w-full min-w-[760px] text-left text-[15px]">
+          <thead>
+            <tr>
+              <th scope="col" className="py-5 pl-6 pr-4 font-normal text-[13px] uppercase tracking-[0.16em]" style={{ color: C.mute }}>What you get</th>
+              {PLAN_COLUMNS.map(c => (
+                <th key={c.id} scope="col" className="py-5 px-4 text-[17px] font-semibold" style={{ fontFamily: 'var(--font-display)', color: c.id === 'pro' ? C.champagne : C.text }}>{c.name}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(r => (
+              <tr key={r.label} style={{ borderTop: `1px solid ${C.line}` }}>
+                <th scope="row" className="py-4 pl-6 pr-4 align-top font-normal w-[26%]" style={{ color: C.soft }}>
+                  {r.label}
+                  {r.note && <span className="block mt-1 text-[12.5px] leading-snug" style={{ color: C.dim }}>{r.note}</span>}
+                </th>
+                {PLAN_COLUMNS.map(c => <td key={c.id} className="py-4 px-4 align-top leading-snug" style={{ color: c.id === 'pro' ? C.text : C.soft }}>{r.values[c.id]}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {/* Phones: each row stacked, the four plans two by two (no sideways scrolling). */}
+      <ul className="mt-8 md:hidden rounded-[26px] lp-lux lp-glass divide-y" style={{ borderColor: C.line }} aria-label="Plan comparison">
+        {rows.map(r => (
+          <li key={r.label} className="px-5 py-5" style={{ borderColor: C.line }}>
+            <p className="text-[15px] font-medium" style={{ color: C.text }}>{r.label}</p>
+            {r.note && <p className="mt-1 text-[12.5px] leading-snug" style={{ color: C.dim }}>{r.note}</p>}
+            <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3">
+              {PLAN_COLUMNS.map(c => (
+                <div key={c.id} className="min-w-0">
+                  <dt className="text-[12px] uppercase tracking-[0.12em]" style={{ color: c.id === 'pro' ? C.champagne : C.mute }}>{c.name}</dt>
+                  <dd className="mt-0.5 text-[14.5px] leading-snug" style={{ color: C.soft }}>{r.values[c.id]}</dd>
+                </div>
+              ))}
+            </dl>
+          </li>
+        ))}
+      </ul>
+      <div className="mt-8 mx-auto max-w-[900px] space-y-2 text-center text-[14.5px] leading-relaxed" style={{ color: C.mute }}>
+        <p><strong className="font-semibold" style={{ color: C.soft }}>Same speed on every plan.</strong> {SPEED_NOTE.replace(/^Every plan runs on the same engines at the same speed\. /, '')}</p>
+        <p>{WINDOW_NOTE} AI allowances are shown compared with Free; you never see or pay for AI by the call.</p>
+        <p>Pro and Team are planned and not on sale yet; their limits may change before launch. <a href="/pricing/" className="lp-foot underline underline-offset-4">Plans and limits in full</a>.</p>
+      </div>
+    </div>
+  );
+}
 
 export function Plans({ cta, onStart, reserved, busy, note, onReserve, onCancel }: {
   cta: string; onStart: () => void; reserved: PlanId | null; busy: boolean; note: string | null;
   onReserve: (p: PlanId) => void; onCancel: () => void;
 }) {
+  const policy = usePlanPolicy();
   return (
     <section id="lp-plans" data-scene="4" data-cursor-scene="plans" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-40 scroll-mt-24">
       <Reveal><Heading eyebrow="Plans" center>Start free. <Em>Grow</Em> when you&rsquo;re ready.</Heading></Reveal>
+      <Reveal><p className="mt-12 mx-auto max-w-[720px] text-center text-[17px] sm:text-[19px] leading-relaxed" style={{ color: C.soft }}>Every plan has the whole studio at the same speed. Bigger plans let you do more: more work, more AI, more notebooks, bigger files and scheduled pipelines.</p></Reveal>
       <div className="mt-16 grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
-        {PLANS.map((p, i) => {
+        {PLAN_INFO.map((p, i) => {
           const paid = p.id !== 'free';
           const mine = paid && reserved === p.id;
           const featured = p.id === 'pro';
@@ -363,7 +400,7 @@ export function Plans({ cta, onStart, reserved, busy, note, onReserve, onCancel 
                 </p>
                 <div className="my-8 h-px" style={{ background: featured ? 'rgba(233,215,184,0.18)' : C.line }} />
                 <ul className="space-y-3.5 text-[16px] leading-snug">
-                  {p.items.map(t => <li key={t} className="flex items-start gap-3"><Check className="w-[18px] h-[18px] mt-[3px] shrink-0" style={{ color: featured ? C.champagne : C.mute }} strokeWidth={2.2} /><span style={{ color: C.soft }}>{t}</span></li>)}
+                  {planItems(p.id, policy, ENGINE_COUNT).map(t => <li key={t} className="flex items-start gap-3"><Check className="w-[18px] h-[18px] mt-[3px] shrink-0" style={{ color: featured ? C.champagne : C.mute }} strokeWidth={2.2} /><span style={{ color: C.soft }}>{t}</span></li>)}
                 </ul>
                 <div className="mt-auto pt-10">
                   {!paid && <button type="button" onClick={onStart} className="w-full h-[58px] rounded-full bg-white text-black text-[17px] hover:bg-white/90 transition-colors">{cta}</button>}
@@ -388,6 +425,7 @@ export function Plans({ cta, onStart, reserved, busy, note, onReserve, onCancel 
         })}
       </div>
       <p aria-live="polite" className="mt-8 min-h-[24px] text-center text-[15px]" style={{ color: C.soft }}>{note}</p>
+      <PlanTable policy={policy} />
     </section>
   );
 }

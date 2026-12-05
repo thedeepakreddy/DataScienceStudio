@@ -26,5 +26,8 @@ export const LEGAL: FooterLink[] = [
   { href: '/terms.html', label: 'Terms' },
 ];
 
+/** The studio footer's Company column: what the plans include, then the policies. */
+export const COMPANY: FooterLink[] = [{ href: '/pricing/', label: 'Pricing' }, ...LEGAL];
+
 /** The owner named in the copyright line (the full name is in LICENSE). */
 export const COPYRIGHT = `© ${new Date().getFullYear()} Deepak Reddy`;

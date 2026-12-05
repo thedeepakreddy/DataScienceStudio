@@ -25,6 +25,7 @@ export type UsageInfo = {
 
 let info: UsageInfo | null = null;
 let stopped: string | null = null;          // the last "you've reached your limit" message, until the next refresh clears it
+let stoppedMeter: string | null = null;     // which limit stopped it (studio, ai, notebooks, upload, schedules)
 let loading: Promise<void> | null = null;
 let started = false;
 const listeners = new Set<() => void>();
@@ -37,7 +38,7 @@ export async function refreshUsage(): Promise<void> {
       const r = await fetch('/api/usage', { credentials: 'same-origin', cache: 'no-store' });
       if (r.ok) {
         info = await r.json();
-        if (stopped && info?.meters && !Object.values(info.meters).some(m => m.s.pct >= 100 || m.w.pct >= 100)) stopped = null;
+        if (stopped && (stoppedMeter === 'studio' || stoppedMeter === 'ai') && info?.meters && !Object.values(info.meters).some(m => m.s.pct >= 100 || m.w.pct >= 100)) { stopped = null; stoppedMeter = null; }
         emit();
       }
     } catch { /* tried again on the next refresh */ } finally { loading = null; }
@@ -63,8 +64,8 @@ function watchRequests() {
     if (res.status === 429 || res.status === 413) {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       if (url.includes('/api/') && !url.includes('/api/usage')) {
-        res.clone().json().then((b: { code?: string; error?: string }) => {
-          if (b?.code === 'usage_limit') { stopped = b.error ?? null; emit(); void refreshUsage(); }
+        res.clone().json().then((b: { code?: string; error?: string; meter?: string }) => {
+          if (b?.code === 'usage_limit') { stopped = b.error ?? null; stoppedMeter = b.meter ?? (res.status === 413 ? 'upload' : 'studio'); emit(); void refreshUsage(); }
         }).catch(() => null);
       }
     }
@@ -86,7 +87,10 @@ function start() {
   onLive('resume', () => void refreshUsage());
 }
 
-export function useUsage(): { usage: UsageInfo | null; stopped: string | null } {
+/** Clears the "stopped" message once the person has seen it (a feature limit doesn't clear on its own). */
+export function clearStopped() { stopped = null; stoppedMeter = null; emit(); }
+
+export function useUsage(): { usage: UsageInfo | null; stopped: string | null; stoppedMeter: string | null } {
   const [, set] = useState(0);
   useEffect(() => {
     start();
@@ -94,7 +98,7 @@ export function useUsage(): { usage: UsageInfo | null; stopped: string | null } 
     listeners.add(l);
     return () => { listeners.delete(l); };
   }, []);
-  return { usage: info, stopped };
+  return { usage: info, stopped, stoppedMeter };
 }
 
 /** "in 3 h 20 min", "in 2 days" */
