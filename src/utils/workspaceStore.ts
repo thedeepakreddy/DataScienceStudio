@@ -16,7 +16,9 @@ import type { SwarmRun } from '../swarm/runtime';
 // work lives: every dataset change is a version with a link to its parent, and
 // every analysis run is recorded against the version it ran on.
 
-const DB_NAME = 'askdeepak-studio';
+const DB_NAME = 'datascience-studio';
+/** The database's earlier name: work saved under it moves to DB_NAME the first time the studio opens. */
+const LEGACY_DB_NAME = 'askdeepak-studio';
 const DB_VERSION = 8;
 /** Versions kept per dataset; the oldest unpinned ones are pruned past this. */
 export const MAX_VERSIONS_PER_DATASET = 25;
@@ -83,7 +85,9 @@ function openDb(): Promise<IDBDatabase> {
       return;
     }
     const req = indexedDB.open(DB_NAME, DB_VERSION);
-    req.onupgradeneeded = () => {
+    let created = false;
+    req.onupgradeneeded = e => {
+      created = e.oldVersion === 0;
       const db = req.result;
       if (!db.objectStoreNames.contains('versions')) {
         const s = db.createObjectStore('versions', { keyPath: 'id' });
@@ -125,13 +129,69 @@ function openDb(): Promise<IDBDatabase> {
         s.createIndex('datasetId', 'datasetId');
       }
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // A new database: bring over work saved under the earlier name, if this browser has any.
+      if (!created) { resolve(db); return; }
+      moveLegacyWork(db).catch(err => console.warn('Could not move saved work from the earlier database.', err)).finally(() => resolve(db));
+    };
     req.onerror = () => reject(req.error ?? new Error('Could not open saved work.'));
     req.onblocked = () => reject(new Error('Saved work is open in an older tab. Close other tabs and reload.'));
   });
   // Let a later call retry if opening failed.
   dbPromise.catch(() => { dbPromise = null; });
   return dbPromise;
+}
+
+/** Opens the database saved under the earlier name, or null when this browser has none (without creating it). */
+async function openLegacy(): Promise<IDBDatabase | null> {
+  if (typeof indexedDB.databases === 'function') {
+    const all = await indexedDB.databases().catch(() => null);
+    if (all && !all.some(d => d.name === LEGACY_DB_NAME)) return null;
+  }
+  return new Promise(resolve => {
+    const req = indexedDB.open(LEGACY_DB_NAME);
+    let none = false;
+    req.onupgradeneeded = e => { if (e.oldVersion === 0) { none = true; req.transaction?.abort(); } };   // none: don't keep an empty one
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => {
+      if (none) indexedDB.deleteDatabase(LEGACY_DB_NAME);
+      resolve(null);
+    };
+    req.onblocked = () => resolve(null);
+  });
+}
+
+/**
+ * Copies every record from the earlier database into the new one (same stores, same keys), then
+ * deletes the earlier one. If anything fails, the earlier database is left as it was.
+ */
+async function moveLegacyWork(db: IDBDatabase): Promise<void> {
+  const old = await openLegacy();
+  if (!old) return;
+  try {
+    const stores = [...old.objectStoreNames].filter(n => db.objectStoreNames.contains(n));
+    if (stores.length) {
+      const read = old.transaction(stores, 'readonly');
+      const records = await Promise.all(stores.map(async name => {
+        const store = read.objectStore(name);
+        const [keys, values] = await Promise.all([promisify(store.getAllKeys()), promisify(store.getAll())]);
+        return { name, keys, values, inline: store.keyPath != null };
+      }));
+      const write = db.transaction(stores, 'readwrite');
+      for (const { name, keys, values, inline } of records) {
+        const store = write.objectStore(name);
+        values.forEach((v, i) => (inline ? store.put(v) : store.put(v, keys[i])));
+      }
+      await done(write);
+    }
+  } finally {
+    old.close();
+  }
+  await new Promise<void>(resolve => {
+    const del = indexedDB.deleteDatabase(LEGACY_DB_NAME);
+    del.onsuccess = del.onerror = del.onblocked = () => resolve();
+  });
 }
 
 function promisify<T>(req: IDBRequest<T>): Promise<T> {
@@ -590,7 +650,9 @@ export async function clearWorkspace(): Promise<void> {
 // The whole workspace as one JSON file: the backup, and the way to move work
 // to another browser or device.
 
-export const WORKSPACE_FORMAT = 'askdeepak-studio-workspace';
+export const WORKSPACE_FORMAT = 'datasciencestudio-workspace';
+/** Earlier names of the format, still accepted when importing. */
+const LEGACY_WORKSPACE_FORMATS = ['askdeepak-studio-workspace'];
 export const WORKSPACE_FORMAT_VERSION = 1;
 
 interface WorkspaceFile {
@@ -661,7 +723,7 @@ export async function importWorkspace(text: string): Promise<{ versions: number;
   } catch {
     throw new Error('That file isn’t a workspace export (it isn’t valid JSON).');
   }
-  if (file?.format !== WORKSPACE_FORMAT) throw new Error('That file isn’t a Data Science Studio workspace export.');
+  if (file?.format !== WORKSPACE_FORMAT && !LEGACY_WORKSPACE_FORMATS.includes(file?.format)) throw new Error('That file isn’t a Data Science Studio workspace export.');
   if (typeof file.formatVersion !== 'number' || file.formatVersion > WORKSPACE_FORMAT_VERSION) {
     throw new Error('This workspace was exported by a newer version of the studio.');
   }

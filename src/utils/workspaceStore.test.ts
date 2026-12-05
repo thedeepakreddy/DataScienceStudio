@@ -105,3 +105,48 @@ describe('workspace store', () => {
     await expect(importWorkspace('{"format":"other"}')).rejects.toThrow('isn’t a Data Science Studio');
   });
 });
+
+describe('the studio\'s name in saved work', () => {
+  /** A browser that saved work under the old database name ("askdeepak-studio", version 8). */
+  async function oldBrowser() {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const req = indexedDB.open('askdeepak-studio', 8);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        d.createObjectStore('versions', { keyPath: 'id' }).createIndex('datasetId', 'datasetId');
+        d.createObjectStore('session');
+        d.createObjectStore('rules');
+      };
+      req.onsuccess = () => resolve(req.result); req.onerror = () => reject(req.error);
+    });
+    const tx = db.transaction(['versions', 'session', 'rules'], 'readwrite');
+    tx.objectStore('versions').put({ id: 'v1', datasetId: 'd1', parentId: null, label: 'Imported', createdAt: 1, filename: 'sales.csv', rowCount: 3, columnCount: 1, dataset: ds(3) });
+    tx.objectStore('session').put({ activeVersionId: 'v1', originalVersionId: 'v1', activeTab: 'eda', mlResult: null, aiAnalysis: null, savedAt: 1 }, 'current');
+    tx.objectStore('rules').put([{ id: 'r1' }], 'd1');
+    await new Promise(r => { tx.oncomplete = r; });
+    db.close();
+  }
+  const names = async () => (await indexedDB.databases()).map(d => d.name).sort();
+
+  it('keeps work saved under the old name, moved to "datascience-studio"', async () => {
+    await oldBrowser();
+    expect((await getVersion('v1'))?.label).toBe('Imported');
+    expect((await loadSession())?.activeTab).toBe('eda');
+    expect(await loadRules('d1')).toEqual([{ id: 'r1' }]);
+    expect(await names()).toEqual(['datascience-studio']);
+  });
+
+  it('starts empty, under the new name only, in a new browser', async () => {
+    expect(await listVersions('d1')).toEqual([]);
+    expect(await names()).toEqual(['datascience-studio']);
+  });
+
+  it('exports as a Data Science Studio workspace and still imports older exports', async () => {
+    await saveVersion(ds(2), { parentId: null, label: 'Imported' });
+    const file = JSON.parse(await exportWorkspace());
+    expect(file.format).toBe('datasciencestudio-workspace');
+    expect(JSON.stringify(file)).not.toMatch(/askdeepak/i);
+    _resetConnectionForTests(); globalThis.indexedDB = new IDBFactory();
+    await expect(importWorkspace(JSON.stringify({ ...file, format: 'askdeepak-studio-workspace' }))).resolves.toBeTruthy();
+  });
+});
