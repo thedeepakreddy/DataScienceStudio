@@ -464,7 +464,8 @@ The page puts the most-used actions first: add a file, try a sample, set a goal,
 - **Run history:** every test, model, forecast and analysis is logged with the data version it used.
 - **Workspace export/import:** move or back up all your work as one file.
 - **Trained models are kept in the browser.** If the ML service restarts, a registered model is rebuilt from its recipe (the same data, columns, settings and seed), which reproduces the same score.
-- **Jobs panel:** long requests are listed with their elapsed time and can be stopped.
+- **Jobs:** the list icon at the top right appears while the studio is waiting on the server. It shows what is running, with a live timer and **Stop**, and below it what finished, failed (with the reason) or was stopped. **Clear finished** empties the list. Stop ends the wait in this browser; work already running on the server finishes on its own.
+- **History** (the clock at the top right): the versions of this dataset as a timeline (**Use this** steps back to one), every analysis run with its data version and **Open in notebook** for runs made from a notebook, the table's versions from every device with **Restore**, **Export workspace** and **Import a workspace** (it asks before replacing what is saved, right in the panel), and **Clear saved work** in a red danger zone, which also asks first.
 - **Session restore:** reload the page and you're where you left off. An unfinished agent run is recovered without repeating changes that were already applied.
 
 ---
@@ -689,7 +690,7 @@ The person who runs the studio gets their own dashboard at **`/owner`**: black, 
 | Area | Technology |
 |---|---|
 | UI | React 19, TypeScript, Vite 6, Tailwind CSS v4, Motion, Recharts, Lucide; three.js and GSAP (ScrollTrigger) for the front page |
-| Icons | **Solar Bold Duotone** (by 480 Design, CC BY 4.0) for Account, the usage ring and the Ask AI chat. Only the icons the studio uses are shipped: `npx tsx scripts/gen_icons.ts` writes them from `@iconify-json/solar` to `src/components/icons/solar.generated.ts` (`--check` fails if it is out of date). Lucide for the rest; the studio's own AI mark for AI |
+| Icons | **Solar Bold Duotone** (by 480 Design, CC BY 4.0) for Account, the usage ring, the Ask AI chat, the top bar, and the History, Agents and Jobs panels. Only the icons the studio uses are shipped: `npx tsx scripts/gen_icons.ts` writes them from `@iconify-json/solar` to `src/components/icons/solar.generated.ts` (`--check` fails if it is out of date). Lucide for the rest; the studio's own AI mark for AI |
 | Studio materials | React Three Fiber (the Import step's field of data points, the owner dashboard's Earth), ShaderGradient (the living colour behind the drop area), Paper Shaders (the sample cards), liquid-glass-react (Apple-style glass panels); all fall back to still gradients without WebGL or with reduced motion |
 | Type | **Zilla Slab** for the app's name, big figures (KPIs, counts, scores) and small-caps labels; **Source Serif 4** (optical sizes) for page, section and card titles and the front page headlines; SF Pro / Inter for controls, tables and body text; Geist for the front page's body; all self-hosted under the SIL Open Font License (`public/fonts`) |
 | In-browser data | AlaSQL (read-only SQL), read-excel-file, hyparquet, mathjs |
@@ -980,6 +981,7 @@ It checks that `robots.txt` and the sitemap answer 200, that every sitemap addre
 ## Loading and updates
 
 - **One loading animation, in black and white.** Everywhere the studio waits (buttons, lists, panels, the owner dashboard) it shows the same dotted orb, in the same black and white as the buttons: dark dots on light surfaces, light dots on dark ones, and always the opposite of a filled button so it shows on it.
+- **Panels look and behave alike.** Account, History, Agents and Jobs are built from the same pieces ([`sheet/SheetKit.tsx`](src/components/sheet/SheetKit.tsx)): a side panel on a computer and a sheet from the bottom on a phone, a serif title, small-caps headings over rounded groups of rows, and Solar icons with nothing behind them. Keyboard focus stays inside, Esc closes, and focus goes back to the button that opened it. The Agents panel has **Work** (how they work as two cards, speed, the current run with its progress, task map, steps, completion report, incidents and numbers, and recent runs) and **Team** (each specialist with its skills).
 - **Orange means AI.** Where AI is working (the Ask AI chat, an agent's step, AI writing SQL, a summary or a report), the same orb is orange (`<Orb ai />`, `#C15F3C` on light and `#E8825F` on dark). Orange is kept for AI only.
 - **The studio's AI mark.** Wherever an icon stands for AI, the studio uses its own mark, the letters "AI" with three sparkles ([`AiIcon.tsx`](src/components/AiIcon.tsx)), never a generic sparkle or robot.
 - **A new version reaches open tabs.** The page itself is never cached (its scripts are, by their content hash), and a tab left open checks every few minutes and when you come back to it. When the studio has been updated, a bar says so with **Reload**.

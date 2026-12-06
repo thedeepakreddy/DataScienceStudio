@@ -10,6 +10,7 @@ import { onGitHubReturn, openGitHubWindow } from '../github/popup';
 import { AVATARS, AVATAR_SETS, avatarUrl, setAvatar, useAvatar } from '../utils/avatar';
 import { GitHubMark, Icon, type IconName } from './icons/Icon';
 import AiIcon from './AiIcon';
+import { FOCUSABLE, Group, Pair, Row } from './sheet/SheetKit';
 import { engine, type WorkspaceInfo } from '../engine/client';
 import { setUsageAnalytics, usageAnalyticsAllowed } from '../utils/privacy';
 import { github, type GitHubStatus } from '../github/client';
@@ -83,41 +84,8 @@ export const ACCOUNT_SECTIONS: { id: AccountSection; label: string; title: strin
 ];
 
 const PROVIDER = { google: 'Google', github: 'GitHub', email: 'An email link' } as const;
-const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]),select,textarea,[tabindex]:not([tabindex="-1"])';
 
 /** A titled group of rows, like a settings list. */
-function Group({ title, tone, children, agent }: { title: string; tone?: 'danger'; children: React.ReactNode; agent?: string }) {
-  return (
-    <section className="space-y-2" aria-label={title} data-agent={agent}>
-      <h3 className={`px-0.5 font-sans text-[11px] font-semibold uppercase tracking-[0.06em] ${tone === 'danger' ? 'text-red' : 'text-label-3'}`}>{title}</h3>
-      <div className="rounded-2xl ring-1 ring-separator divide-y divide-separator">{children}</div>
-    </section>
-  );
-}
-
-function Row({ icon, title, desc, children }: { icon?: React.ReactNode; title: React.ReactNode; desc?: React.ReactNode; children?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-2 p-3.5">
-      {icon}
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-medium text-label">{title}</p>
-        {desc && <p className="mt-0.5 text-xs text-label-2 leading-relaxed">{desc}</p>}
-      </div>
-      {children && <div className="flex items-center gap-2 shrink-0">{children}</div>}
-    </div>
-  );
-}
-
-/** A label and its value on one line. */
-function Pair({ label, value, muted }: { label: string; value: React.ReactNode; muted?: boolean }) {
-  return (
-    <div className="flex items-center justify-between gap-3 px-3.5 py-3 text-sm">
-      <span className="text-label-2">{label}</span>
-      <span className={`min-w-0 truncate text-right ${muted ? 'text-label-3' : 'text-label font-medium'}`}>{value}</span>
-    </div>
-  );
-}
-
 /**
  * The visitor's account, in one place: a menu of pages (Profile, Plan and usage, Connections,
  * Preferences, Privacy and data) on the left on a computer, tabs along the top on a phone. Who

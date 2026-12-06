@@ -8,9 +8,8 @@ import React from 'react';
 import { AGENTS } from '../swarm/agents';
 import { CAPABILITIES } from '../swarm/catalog';
 import type { SwarmRun, TaskState } from '../swarm/runtime';
-import Orb from './Orb';
 import { Icon } from './icons/Icon';
-import { STATUS_TEXT, canStart, canUndo, isActive, plannedByText, taskLabel } from './swarmBits';
+import { STATUS_TEXT, TaskIcon, canStart, canUndo, isActive, plannedByText, taskLabel } from './swarmBits';
 
 interface ChatRunCardProps {
   run: SwarmRun;
@@ -30,20 +29,11 @@ interface ChatRunCardProps {
 export function took(t: Pick<TaskState, 'startedAt' | 'endedAt'>): string | null {
   if (t.startedAt == null || t.endedAt == null || t.endedAt < t.startedAt) return null;
   const s = (t.endedAt - t.startedAt) / 1000;
+  if (s < 0.1) return 'under 0.1 s';
   if (s < 10) return `${s.toFixed(1)} s`;
   if (s < 60) return `${Math.round(s)} s`;
   const m = Math.floor(s / 60), r = Math.round(s % 60);
   return `${m} min${r ? ` ${r} s` : ''}`;
-}
-
-/** Each step's state, drawn for the chat: the orange orb while an agent works on it. */
-function StepIcon({ t }: { t: TaskState }) {
-  if (t.status === 'running' || t.status === 'verifying') return <Orb ai state={t.status === 'verifying' ? 'searching' : 'working'} label={t.status === 'verifying' ? 'Checking' : 'Working'} />;
-  if (t.status === 'completed') return <Icon name="check" size={20} className="text-green" label="Done" />;
-  if (t.status === 'failed') return <Icon name="close" size={20} className="text-red" label="Failed" />;
-  if (t.status === 'blocked' || t.status === 'awaiting_approval') return <Icon name="danger" size={20} className="text-orange" label={t.status === 'blocked' ? 'Blocked' : 'Waiting for approval'} />;
-  if (t.status === 'cancelled') return <Icon name="close" size={20} className="text-label-3" label="Cancelled" />;
-  return <span className="block w-4 h-4 m-0.5 rounded-full border-[1.5px] border-dashed border-label-3" aria-label="Waiting" />;
 }
 
 /** The agent team's work for one chat request: plan, live steps and the report. */
@@ -73,7 +63,7 @@ export default function ChatRunCard({ run, live, ...on }: ChatRunCardProps) {
           const time = t.status === 'completed' ? took(t) : null;
           return (
             <li key={t.id} className="flex items-start gap-2.5 px-3.5 py-2.5">
-              <span className="w-5 h-5 grid place-items-center shrink-0 mt-px"><StepIcon t={t} /></span>
+              <span className="w-5 h-5 grid place-items-center shrink-0 mt-px"><TaskIcon t={t} /></span>
               <div className="min-w-0 flex-1">
                 <p className="text-[13px] font-medium text-label leading-snug">{taskLabel(t)}</p>
                 <p className="text-xs text-label-2 leading-snug">

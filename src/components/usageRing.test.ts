@@ -42,6 +42,7 @@ describe('usage ring', () => {
 describe('run card', () => {
   it('says how long a step took', () => {
     expect(took({ startedAt: 1000, endedAt: 1400 })).toBe('0.4 s');
+    expect(took({ startedAt: 1000, endedAt: 1020 })).toBe('under 0.1 s');
     expect(took({ startedAt: 0, endedAt: 12_300 })).toBe('12 s');
     expect(took({ startedAt: 0, endedAt: 65_000 })).toBe('1 min 5 s');
     expect(took({ startedAt: 5, endedAt: undefined })).toBeNull();

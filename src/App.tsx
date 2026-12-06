@@ -12,14 +12,10 @@ import {
   Check,
   FileSpreadsheet,
   Github,
-  History,
   NotebookPen,
   Database,
-  Users,
   Mail,
   MapPin,
-  Moon,
-  Sun,
   Target,
   X,
 } from 'lucide-react';
@@ -37,6 +33,7 @@ import AiKeySheet from './components/AiKeySheet';
 import { avatarUrl, useAvatar } from './utils/avatar';
 import AccountSheet, { describeSignInProblem, fetchSession, type AccountSection, type SessionInfo } from './components/AccountSheet';
 import UsageRing from './components/UsageRing';
+import { Icon } from './components/icons/Icon';
 import { UsageAlerts, useUnread } from './components/UsagePanel';
 import NewVersionBanner from './components/NewVersionBanner';
 import AiModelUpdate, { type AiModelInfo } from './components/AiModelUpdate';
@@ -884,7 +881,7 @@ export default function App() {
             >
               {swarm.run && ['running', 'cancelling'].includes(swarm.run.status)
                 ? <Orb ai state="working" label="Agents working" />
-                : <Users className="w-[18px] h-[18px]" />}
+                : <Icon name="agents" size={21} />}
               {swarm.run?.status === 'awaiting_approval' && <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-orange ring-2 ring-canvas" aria-hidden="true" />}
             </button>
 
@@ -895,7 +892,7 @@ export default function App() {
               aria-label="History of versions and runs"
               title="History"
             >
-              <History className="w-[18px] h-[18px]" />
+              <Icon name="history" size={21} />
             </button>
 
             <button
@@ -905,15 +902,15 @@ export default function App() {
               aria-label={theme === 'dark' ? 'Switch to light appearance' : 'Switch to dark appearance'}
               title={theme === 'dark' ? 'Light appearance' : 'Dark appearance'}
             >
-              {theme === 'dark' ? <Sun className="w-[18px] h-[18px]" /> : <Moon className="w-[18px] h-[18px]" />}
+              <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={21} />
             </button>
 
             {/* Phones: the less-used controls live in one menu so the toolbar fits. */}
             <MoreMenu
               items={[
-                { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Users className="w-4 h-4" />, onSelect: () => setExpertMode(!expertMode), className: 'min-[440px]:hidden' },
-                { label: 'History', icon: <History className="w-4 h-4" />, onSelect: () => setHistoryOpen(true) },
-                { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: theme === 'dark' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />, onSelect: toggleTheme },
+                { label: expertMode ? 'Switch to Beginner' : 'Switch to Expert', icon: <Icon name="cap" size={18} />, onSelect: () => setExpertMode(!expertMode), className: 'min-[440px]:hidden' },
+                { label: 'History', icon: <Icon name="history" size={18} />, onSelect: () => setHistoryOpen(true) },
+                { label: theme === 'dark' ? 'Light appearance' : 'Dark appearance', icon: <Icon name={theme === 'dark' ? 'sun' : 'moon'} size={18} />, onSelect: toggleTheme },
               ]}
             />
 
@@ -1043,7 +1040,7 @@ export default function App() {
 
         {restoredFrom && (
           <div role="status" className="mb-6 flex flex-wrap items-center gap-3 rounded-2xl bg-blue/10 px-4 py-3 text-sm">
-            <History className="w-[18px] h-[18px] text-blue shrink-0" />
+            <Icon name="history" size={20} className="text-blue" />
             <p className="flex-1 min-w-[200px] text-label">
               <span className="font-semibold">Picked up where you left off</span> with {restoredFrom}.
             </p>

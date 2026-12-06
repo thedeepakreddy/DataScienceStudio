@@ -57,6 +57,18 @@ export const ICONS: Record<string, string> = {
   copy: 'copy-bold-duotone',
   chart: 'chart-2-bold-duotone',
   layers: 'layers-minimalistic-bold-duotone',
+  history: 'history-bold-duotone',
+  jobs: 'checklist-minimalistic-bold-duotone',
+  download: 'download-minimalistic-bold-duotone',
+  upload: 'upload-minimalistic-bold-duotone',
+  lock: 'lock-keyhole-minimalistic-bold-duotone',
+  forbidden: 'forbidden-circle-bold-duotone',
+  notebook: 'notebook-bold-duotone',
+  info: 'info-circle-bold-duotone',
+  routing: 'routing-2-bold-duotone',
+  messages: 'chat-round-line-bold-duotone',
+  bolt: 'bolt-bold-duotone',
+  report: 'clipboard-check-bold-duotone',
 };
 
 const out = path.resolve('src/components/icons/solar.generated.ts');

@@ -10,8 +10,9 @@ import { ORIGIN, acknowledge, activeCatalogName, expectRemoteVersion } from '../
 import { useLiveCatalog } from '../../notebook/useLiveCatalog';
 import { StudioDataContext, loadEngineDataset } from './UseEngineDataset';
 import Orb from '../Orb';
+import { GroupTitle, StatusPill } from '../sheet/SheetKit';
 
-const WHERE: Record<string, string> = { studio: 'studio', notebook: 'notebook', agent: 'agent', api: 'API', schedule: 'schedule' };
+const WHERE: Record<string, string> = { studio: 'Studio', notebook: 'Notebook', agent: 'Agent', api: 'API', schedule: 'Schedule' };
 
 /**
  * Every version of the table on screen, made on any device, in any notebook, by any agent or
@@ -52,29 +53,31 @@ export default function TableHistory() {
   if (!name || !d) return null;
   const versions = [...d.versions].reverse();
   return (
-    <section className="mt-6" data-agent="history-all-devices">
-      <h3 className="text-[15px] font-semibold text-label">{d.name}: all devices and teammates</h3>
-      <p className="mt-1 text-xs text-label-2">Every version in the workspace, wherever it was made. Restoring one makes it current for everyone; nothing is deleted.</p>
-      <ul className="mt-3 rounded-2xl bg-well divide-y divide-separator">
-        {versions.slice(0, 40).map(v => (
-          <li key={v.version} className="flex items-start gap-3 px-4 py-3">
-            <span className={`mt-0.5 inline-flex items-center h-[20px] px-2 rounded-full text-[11px] font-semibold ${v.version === d.head ? 'bg-blue text-white' : 'bg-blue/10 text-blue'}`}>v{v.version}</span>
-            <div className="min-w-0 flex-1">
-              <p className="text-sm text-label break-words">{v.label || 'Saved'}</p>
-              <p className="mt-0.5 text-xs text-label-2">
-                {WHERE[v.surface] ?? v.surface}{v.actor ? ` · ${v.actor}` : ''} · {new Date(v.createdAt).toLocaleString()}{v.rows != null ? ` · ${v.rows.toLocaleString()} rows` : ''}
-                {v.version === d.head ? ' · current' : ''}
-              </p>
-            </div>
-            {v.version !== d.head && (
-              <button type="button" className="btn btn-sm btn-secondary shrink-0" onClick={() => void restore(v.version)} disabled={busy !== null} data-agent="history-restore-version">
-                {busy === v.version ? <><Orb state="working" label="Restoring" /> Restoring…</> : 'Restore'}
-              </button>
-            )}
-          </li>
-        ))}
+    <section className="space-y-2" aria-label={`${d.name} on every device`} data-agent="history-all-devices">
+      <GroupTitle>{d.name} on every device</GroupTitle>
+      <p className="px-0.5 -mt-1 text-xs text-label-2">Every version in the workspace, wherever it was made: other devices, notebooks, agents and teammates. Restoring one makes it current for everyone; nothing is deleted.</p>
+      <ul className="rounded-2xl ring-1 ring-separator divide-y divide-separator">
+        {versions.slice(0, 40).map(v => {
+          const head = v.version === d.head;
+          return (
+            <li key={v.version} className="flex items-start gap-3 px-3.5 py-3">
+              <span className={`mt-px inline-flex items-center h-[22px] px-2 rounded-full font-code text-[11.5px] font-semibold tabular-nums ${head ? 'bg-label text-canvas' : 'bg-fill text-label-2'}`}>v{v.version}</span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm text-label break-words">{v.label || 'Saved'}</p>
+                <p className="mt-0.5 text-xs text-label-2 tabular-nums">
+                  {WHERE[v.surface] ?? v.surface}{v.actor ? ` · ${v.actor}` : ''} · {new Date(v.createdAt).toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}{v.rows != null ? ` · ${v.rows.toLocaleString()} rows` : ''}
+                </p>
+              </div>
+              {head ? <StatusPill tone="live">Current</StatusPill> : (
+                <button type="button" className="btn btn-sm btn-secondary shrink-0" onClick={() => void restore(v.version)} disabled={busy !== null} data-agent="history-restore-version">
+                  {busy === v.version ? <><Orb state="working" label="Restoring" /> Restoring…</> : 'Restore'}
+                </button>
+              )}
+            </li>
+          );
+        })}
       </ul>
-      {error && <p className="mt-2 text-xs text-red">{error}</p>}
+      {error && <p role="alert" className="text-xs text-red">{error}</p>}
     </section>
   );
 }
