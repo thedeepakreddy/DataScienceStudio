@@ -550,6 +550,68 @@
     background-color: #636366;
   }
 
+  /* Pill bar: the rounded track used by the step bar, the notebooks, Beginner/Expert and the
+     model tools. A recessed track (inner shade, hairline edge) and a raised thumb (a soft top
+     light, a hairline edge, a short contact shadow and a wider soft one) that slides between items.
+     Black and white only: colour is kept for meaning. */
+  .pill-track {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px;
+    border-radius: 999px;
+    background-color: var(--fill);
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.07), inset 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 0 rgba(255, 255, 255, 0.7);
+  }
+  .pill-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    height: 2.125rem;
+    padding: 0 0.95rem;
+    border-radius: 999px;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    white-space: nowrap;
+    color: var(--label-2);
+    transition: color 0.2s var(--ease-apple);
+  }
+  .pill-item:hover:not(:disabled) { color: var(--label); background-color: rgba(0, 0, 0, 0.035); }
+  :root[data-theme="dark"] .pill-item:hover:not(:disabled) { background-color: rgba(255, 255, 255, 0.045); }
+  .pill-item:active:not(:disabled) { transform: scale(0.97); }
+  .pill-item { transition: color 0.2s var(--ease-apple), background-color 0.2s var(--ease-apple), transform 0.12s var(--ease-apple); }
+  .pill-item[aria-pressed="true"], .pill-item[aria-selected="true"], .pill-item[aria-current] { color: var(--label); }
+  .pill-item:disabled { cursor: not-allowed; }
+  .pill-thumb {
+    position: absolute;
+    inset: 0;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffffff 0%, #f7f7f9 100%);
+    box-shadow:
+      0 0 0 0.5px rgba(0, 0, 0, 0.09),
+      0 1px 1.5px rgba(0, 0, 0, 0.08),
+      0 4px 12px -3px rgba(0, 0, 0, 0.14),
+      inset 0 1px 0 rgba(255, 255, 255, 1),
+      inset 0 -1px 0 rgba(0, 0, 0, 0.03);
+  }
+  .pill-track-sm .pill-item { height: 1.875rem; padding: 0 0.8rem; font-size: 0.78rem; }
+  @media (max-width: 639px) {
+    .pill-track-sm .pill-item { padding: 0 0.6rem; font-size: 0.75rem; }
+  }
+  :root[data-theme="dark"] .pill-track {
+    background-color: #1c1c1e;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.5), inset 0 0 0 0.5px rgba(255, 255, 255, 0.07), 0 1px 0 rgba(255, 255, 255, 0.03);
+  }
+  :root[data-theme="dark"] .pill-thumb {
+    background: linear-gradient(180deg, #3a3a3d 0%, #2c2c2e 100%);
+    box-shadow:
+      0 0 0 0.5px rgba(255, 255, 255, 0.09),
+      0 1px 2px rgba(0, 0, 0, 0.5),
+      0 6px 14px -4px rgba(0, 0, 0, 0.6),
+      inset 0 1px 0 rgba(255, 255, 255, 0.09);
+  }
+
   /* Text field */
   .field {
     width: 100%;

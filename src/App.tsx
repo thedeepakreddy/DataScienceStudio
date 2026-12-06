@@ -848,23 +848,16 @@ export default function App() {
               </span>
             )}
 
-            <div className="segmented segmented-compact hidden min-[440px]:inline-flex" role="group" aria-label="Experience level">
-              <button
-                type="button"
-                aria-pressed={!expertMode}
-                onClick={() => setExpertMode(false)}
-                title="Plain-language guidance and one-click defaults"
-              >
-                Beginner
-              </button>
-              <button
-                type="button"
-                aria-pressed={expertMode}
-                onClick={() => setExpertMode(true)}
-                title="Hyperparameters, SQL, drift monitoring and pipeline exports"
-              >
-                Expert
-              </button>
+            <div className="pill-track pill-track-sm hidden min-[440px]:inline-flex" role="group" aria-label="Experience level">
+              {([[false, 'Beginner', 'Plain-language guidance and one-click defaults'], [true, 'Expert', 'Hyperparameters, SQL, drift monitoring and pipeline exports']] as const).map(([expert, label, hint]) => {
+                const on = expertMode === expert;
+                return (
+                  <button key={label} type="button" className="pill-item" aria-pressed={on} onClick={() => setExpertMode(expert)} title={hint}>
+                    {on && <motion.span layoutId="level-pill" aria-hidden="true" className="pill-thumb" transition={{ type: 'spring', stiffness: 460, damping: 38 }} />}
+                    <span className="relative">{label}</span>
+                  </button>
+                );
+              })}
             </div>
 
             <EngineStatus />
@@ -939,8 +932,8 @@ export default function App() {
         <div className="mx-auto max-w-[1400px] px-4 sm:px-6 py-2 flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
           <div className="hidden xl:block flex-1" aria-hidden="true" />
           {/* The steps scroll inside their own box on narrow screens; the notebooks wrap to their own row. */}
-          <div ref={stageBarRef} className="max-w-full overflow-x-auto scrollbar-none rounded-[11px]">
-          <nav className="flex w-max p-[3px] rounded-[11px] bg-fill" aria-label="Workflow steps">
+          <div ref={stageBarRef} className="max-w-full overflow-x-auto scrollbar-none rounded-full">
+          <nav className="pill-track w-max" aria-label="Workflow steps">
             {STAGE_ORDER.map((id, idx) => {
               const stage = STAGES[id];
               const isSelected = activeTab === id && !notebook;
@@ -956,24 +949,18 @@ export default function App() {
                   disabled={isLocked}
                   aria-current={isSelected ? 'step' : undefined}
                   title={isLocked ? 'Import a dataset first' : stage.title}
-                  className={`relative flex items-center gap-2 h-8 pl-2 pr-3.5 rounded-[8px] text-xs font-medium whitespace-nowrap ${
-                    isSelected
-                      ? 'text-label'
-                      : isLocked
-                      ? 'text-label-3 opacity-60'
-                      : 'text-label-2 hover:text-label'
-                  }`}
+                  className={`pill-item !pl-1.5 !pr-4 ${isLocked ? '!text-label-3 opacity-60' : ''}`}
                 >
                   {/* The highlight slides from step to step. */}
                   {isSelected && <motion.span layoutId="stage-pill" aria-hidden="true" transition={{ type: 'spring', stiffness: 420, damping: 36 }}
-                    className="absolute inset-0 rounded-[8px] bg-raised shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong" />}
+                    className="pill-thumb" />}
                   <span
-                    className={`relative flex items-center justify-center w-[18px] h-[18px] rounded-full text-[11px] font-semibold tabular-nums ${
+                    className={`relative flex items-center justify-center w-[22px] h-[22px] pb-px rounded-full text-[11px] leading-none font-semibold tabular-nums transition-colors ${
                       isDone
-                        ? 'bg-green text-white'
+                        ? 'bg-green text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),0_1px_2px_rgba(0,0,0,0.15)]'
                         : isSelected
-                        ? 'bg-label text-canvas'
-                        : 'bg-fill-strong text-label-2'
+                        ? 'bg-label text-canvas shadow-[inset_0_1px_0_rgba(255,255,255,0.18),0_1px_2px_rgba(0,0,0,0.2)]'
+                        : 'bg-raised text-label-2 shadow-[0_0_0_0.5px_rgba(0,0,0,0.1)] dark:bg-white/10 dark:shadow-none'
                     }`}
                   >
                     {isDone ? <Check className="w-3 h-3" strokeWidth={3} /> : idx + 1}
@@ -986,17 +973,16 @@ export default function App() {
           </div>
           {/* The notebooks: one joined pill in the corner, separate from the steps. */}
           <div className="xl:flex-1 flex justify-end">
-            <nav className="flex w-max shrink-0 p-[3px] rounded-[11px] bg-fill" aria-label="Notebooks">
+            <nav className="pill-track w-max shrink-0" aria-label="Notebooks">
               {([['jupyter', 'Jupyter Notebook', NotebookPen], ['sql', 'SQL Notebook', Database]] as const).map(([kind, label, Icon]) => {
                 const on = notebook === kind;
                 return (
                   <button key={kind} type="button" data-agent={`nav-notebook-${kind}`} aria-pressed={on}
                     onClick={() => setNotebook(on ? null : kind)}
                     title={kind === 'jupyter' ? 'Python and R on the project’s data' : 'SQL on every table in the project'}
-                    className={`flex items-center gap-2 h-8 px-3 rounded-[8px] text-xs font-medium whitespace-nowrap ${on
-                      ? 'bg-raised text-label shadow-[0_0_0_0.5px_rgba(0,0,0,0.04),0_3px_8px_rgba(0,0,0,0.12)] dark:bg-fill-strong'
-                      : 'text-label-2 hover:text-label'}`}>
-                    <Icon className="w-4 h-4" />{label}
+                    className="pill-item">
+                    {on && <motion.span layoutId="notebook-pill" aria-hidden="true" className="pill-thumb" transition={{ type: 'spring', stiffness: 420, damping: 36 }} />}
+                    <Icon className="relative w-4 h-4" /><span className="relative">{label}</span>
                   </button>
                 );
               })}
