@@ -9,7 +9,7 @@
 // like the feature pages. Regenerate it after changing the plans:
 //   npx tsx scripts/gen_pricing.ts
 // (a test fails when the file and this builder disagree).
-import { compareRows, DEFAULT_PLAN_POLICY, PLAN_INFO, planItems, SPEED_NOTE, WINDOW_NOTE, workUnitsNote, type PlanPolicy } from '../plans';
+import { compareRows, DEFAULT_PLAN_POLICY, PLAN_INFO, planItems, SPEED_NOTE, SPEED_TITLE, WINDOW_NOTE, workUnitsNote, type PlanPolicy } from '../plans';
 import { SITE_ORIGIN } from './site';
 
 const CSS = `  :root { --bg: #fbfbfd; --text: #1d1d1f; --muted: #6e6e73; --line: #e5e5ea; --link: #0066cc; --card: #ffffff; }
@@ -68,7 +68,7 @@ const FEATURE_PAGES: [string, string][] = [
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export const PRICING_TITLE = 'Plans and pricing: Free, Pro and Team · Data Science Studio';
-export const PRICING_DESCRIPTION = 'What Free, Pro and Team include: work and AI limits, notebooks, uploads and scheduled pipelines. Every plan runs at the same speed.';
+export const PRICING_DESCRIPTION = 'What Free, Pro and Team include: work and AI limits, notebooks, uploads and scheduled pipelines. Pro and Team will run on faster Google Cloud engines.';
 
 export function buildPricingPage(engineCount: number, p: PlanPolicy = DEFAULT_PLAN_POLICY, origin = SITE_ORIGIN): string {
   const url = `${origin}/pricing/`;
@@ -137,10 +137,10 @@ ${CSS}
 </header>
 <main>
 <h1>Plans and pricing</h1>
-<p class="lede">Start free with the whole studio. Pro and Team, coming soon, let you do much more: more work, more AI, more notebooks, bigger files and scheduled pipelines.</p>
+<p class="lede">Start free with the whole studio. Pro and Team, coming soon, run faster and let you do much more: more work, more AI, more notebooks, bigger files and scheduled pipelines.</p>
 
-<h2>Same speed on every plan</h2>
-<p>${esc(SPEED_NOTE)} Free, Pro and Team use the same analysis engines and the same AI, so a model trains just as fast on Free as on Team.</p>
+<h2>${esc(SPEED_TITLE)}</h2>
+<p>${esc(SPEED_NOTE)}</p>
 
 <h2>The plans</h2>
 <div class="plans">

@@ -305,8 +305,9 @@ describe('pricing page', () => {
     expect(page('pricing/index.html').html).toBe(buildPricingPage(Object.keys(CAPABILITIES).length));
   });
 
-  it('says every plan has the same speed and is listed for AI assistants under Plans', () => {
-    expect(page('pricing/index.html').html).toContain('Same engines, same speed');
+  it('says Pro and Team run on faster engines and is listed for AI assistants under Plans', () => {
+    expect(page('pricing/index.html').html).toContain('Faster Google Cloud engines');
+    expect(page('pricing/index.html').html).not.toContain('same speed');
     const { urls } = sitemapFromPages(pages);
     expect(urls).toContain(`${SITE_ORIGIN}/pricing/`);
     const txt = buildLlmsTxt(llmsPages(pages, urls));

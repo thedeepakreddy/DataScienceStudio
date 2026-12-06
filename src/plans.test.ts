@@ -25,9 +25,11 @@ describe('plans', () => {
     expect(planItems('team', DEFAULT_PLAN_POLICY, 119)).toContain('20 scheduled pipelines that re-run your work');
   });
 
-  it('say every plan has the same speed, and never show dollars', () => {
+  it('say Pro and Team run on faster engines, and never show dollars', () => {
     const rows = compareRows(DEFAULT_PLAN_POLICY, 119);
-    expect(rows.find(r => r.label === 'Speed')!.values).toEqual({ guest: 'Same engines, same speed', free: 'Same engines, same speed', pro: 'Same engines, same speed', team: 'Same engines, same speed' });
+    expect(rows.find(r => r.label === 'Speed')!.values).toEqual({ guest: 'Free shared engine, slower', free: 'Free shared engine, slower', pro: 'Faster Google Cloud engines', team: 'Faster Google Cloud engines' });
+    expect(planItems('pro', DEFAULT_PLAN_POLICY, 119)).toContain('Faster Google Cloud engines: the same work runs quicker');
+    expect(planItems('free', DEFAULT_PLAN_POLICY, 119).join(' ')).not.toMatch(/faster/i);
     expect(JSON.stringify(rows.filter(r => r.label !== 'Price'))).not.toMatch(/\$/);
     expect(rows.find(r => r.label.startsWith('AI'))!.values.pro).toBe('12× Free every 5 hours, 10× every week');
   });
