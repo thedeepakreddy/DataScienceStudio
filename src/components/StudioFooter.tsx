@@ -40,7 +40,7 @@ export default function StudioFooter({ hidden }: { hidden?: boolean }) {
             <AppIcon size={26} />
             <span className="font-brand text-[18px] leading-none text-label">Data Science Studio</span>
           </a>
-          <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-label-2">SQL, statistics, machine learning, dashboards and reports in one studio. Do each step yourself, or hand the whole job to AI agents powered by Claude.</p>
+          <p className="mt-3 max-w-sm text-[13px] leading-relaxed text-label-2">Clean, explore, test, model, forecast, build dashboards and write reports in one studio, with Python, R and SQL notebooks. Do each step yourself, or hand the whole job to AI agents powered by Claude.</p>
           <div className="mt-5 flex flex-wrap items-center gap-2">
             <LinkedinLink />
             <SupportLink />

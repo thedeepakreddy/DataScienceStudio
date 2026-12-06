@@ -479,8 +479,8 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
           <span className="lp-rise block sm:whitespace-nowrap" data-split style={{ animationDelay: '340ms' }}><Split text="for everything you" /> <span data-cur="typed"><TypedWord /></span>.</span>
         </h1>
         <p data-hero-fade className="lp-rise mt-8 mx-auto max-w-[860px] text-[17px] sm:text-[21px] leading-relaxed" style={{ color: '#d6d6d6', animationDelay: '480ms' }}>
-          SQL, statistics, machine learning, dashboards and reports in one studio. Do each step yourself, or hand the whole job
-          to {AGENT_COUNT} agents powered by <span style={{ color: '#F0A27F' }}>Claude</span>. Every number comes from a real engine.
+          Clean, explore, test, model, forecast, build dashboards and write reports in one studio, with Python, R and SQL
+          notebooks. Do each step yourself, or hand the whole job to {AGENT_COUNT} agents powered by <span style={{ color: '#F0A27F' }}>Claude</span>. Every number comes from a real engine.
         </p>
         <div data-hero-fade className="lp-rise mt-10 flex flex-wrap items-center justify-center gap-4" style={{ animationDelay: '600ms' }}>
           <button type="button" onClick={start} data-cur="try" className="h-[60px] px-8 rounded-full bg-white text-black text-[17px] inline-flex items-center gap-2 hover:bg-white/90 transition-colors">{cta} <ChevronRight className="w-4 h-4" /></button>
