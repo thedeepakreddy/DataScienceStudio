@@ -25,10 +25,12 @@ describe('plans', () => {
     expect(planItems('team', DEFAULT_PLAN_POLICY, 119)).toContain('20 scheduled pipelines that re-run your work');
   });
 
-  it('say Pro and Team run on faster engines, and never show dollars', () => {
+  it('say Pro runs on faster engines and Ultra on faster still, and never show dollars', () => {
     const rows = compareRows(DEFAULT_PLAN_POLICY, 119);
-    expect(rows.find(r => r.label === 'Speed')!.values).toEqual({ guest: 'Free shared engine, slower', free: 'Free shared engine, slower', pro: 'Faster Google Cloud engines', team: 'Faster Google Cloud engines' });
-    expect(planItems('pro', DEFAULT_PLAN_POLICY, 119)).toContain('Faster Google Cloud engines: the same work runs quicker');
+    expect(rows.find(r => r.label === 'Speed')!.values).toEqual({ guest: 'Free shared engine, slower', free: 'Free shared engine, slower', pro: 'Faster Google Cloud engines', team: 'Much faster Google Cloud engines, quicker than Pro' });
+    expect(planItems('pro', DEFAULT_PLAN_POLICY, 119)).toContain('Faster Google Cloud engines: the same work runs quicker than on Free');
+    expect(planItems('team', DEFAULT_PLAN_POLICY, 119)).toContain('Much faster Google Cloud engines: the same work runs even quicker than on Pro');
+    expect(planItems('team', DEFAULT_PLAN_POLICY, 119)).toContain('20× the work of Free: 2,000 units every 5 hours, 10,000 a week');
     expect(planItems('free', DEFAULT_PLAN_POLICY, 119).join(' ')).not.toMatch(/faster/i);
     expect(JSON.stringify(rows.filter(r => r.label !== 'Price'))).not.toMatch(/\$/);
     expect(rows.find(r => r.label.startsWith('AI'))!.values.pro).toBe('12× Free every 5 hours, 10× every week');
@@ -36,14 +38,14 @@ describe('plans', () => {
 });
 
 describe('upgrade suggestions', () => {
-  it('ask guests to sign in, free people to reserve Pro and Pro people Team', () => {
+  it('ask guests to sign in, free people to reserve Pro and Pro people Ultra', () => {
     expect(upgradeFor('guest', 'studio')).toMatchObject({ to: 'free', action: 'signin', button: 'Sign in free' });
     expect(upgradeFor('guest', 'studio')!.text).toContain('6.7× the work');
     expect(upgradeFor('free', 'studio')).toMatchObject({ to: 'pro', action: 'reserve', button: 'Reserve Pro' });
     expect(upgradeFor('free', 'studio')!.text).toBe('Pro gets 8× the work: 800 units every 5 hours and 4,000 a week. Pro is coming soon: reserve it free, with no card.');
     expect(upgradeFor('free', 'ai')!.text).toContain('12× the AI allowance every 5 hours, and you can add your own ARC key');
     expect(upgradeFor('free', 'schedules')!.text).toContain('Pro runs up to 10 scheduled pipelines');
-    expect(upgradeFor('pro', 'upload')!.text).toContain('Team uploads files up to 2 GB');
+    expect(upgradeFor('pro', 'upload')!.text).toContain('Ultra uploads files up to 2 GB');
     expect(upgradeFor('pro', 'ai')!.text).not.toContain('ARC key');
   });
 

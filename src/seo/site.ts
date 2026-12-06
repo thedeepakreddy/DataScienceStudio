@@ -250,7 +250,7 @@ export function buildLlmsTxt(pages: LlmsPage[], origin = SITE_ORIGIN): string {
     '',
     ...features.map(line),
     '',
-    ...(plans.length ? ['## Plans', '', ...plans.map(line), '', 'Free runs on a free shared cloud engine, which can be slow. Pro and Team will run on faster Google Cloud engines and allow more work.', ''] : []),
+    ...(plans.length ? ['## Plans', '', ...plans.map(line), '', 'Free runs on a free shared cloud engine, which can be slow. Pro will run on faster Google Cloud engines and Ultra on much faster ones, and both allow more work.', ''] : []),
     '## Policies',
     '',
     ...policies.map(line),

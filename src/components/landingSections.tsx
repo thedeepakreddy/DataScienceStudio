@@ -312,7 +312,7 @@ export function ClaudeInside() {
 
 export type PlanId = PaidPlan;
 const PLAN_COLUMNS: { id: PlanTier; name: string }[] = [
-  { id: 'guest', name: 'No account' }, { id: 'free', name: 'Free' }, { id: 'pro', name: 'Pro' }, { id: 'team', name: 'Team' },
+  { id: 'guest', name: 'No account' }, { id: 'free', name: 'Free' }, { id: 'pro', name: 'Pro' }, { id: 'team', name: 'Ultra' },
 ];
 
 /** Every difference between the plans, from the same numbers the server enforces. */
@@ -364,7 +364,7 @@ function PlanTable({ policy }: { policy: PlanPolicy }) {
       <div className="mt-8 mx-auto max-w-[900px] space-y-2 text-center text-[14.5px] leading-relaxed" style={{ color: C.mute }}>
         <p><strong className="font-semibold" style={{ color: C.soft }}>{SPEED_TITLE}.</strong> {SPEED_NOTE}</p>
         <p>{WINDOW_NOTE} AI allowances are shown compared with Free; you never see or pay for AI by the call.</p>
-        <p>Pro and Team are planned and not on sale yet; their limits may change before launch. <a href="/pricing/" className="lp-foot underline underline-offset-4">Plans and limits in full</a>.</p>
+        <p>Pro and Ultra are planned and not on sale yet; their limits may change before launch. <a href="/pricing/" className="lp-foot underline underline-offset-4">Plans and limits in full</a>.</p>
       </div>
     </div>
   );
@@ -378,7 +378,7 @@ export function Plans({ cta, onStart, reserved, busy, note, onReserve, onCancel 
   return (
     <section id="lp-plans" data-scene="4" data-cursor-scene="plans" className="relative z-10 mx-auto max-w-[1400px] px-4 sm:px-6 lg:px-8 mt-40 scroll-mt-24">
       <Reveal><Heading eyebrow="Plans" center>Start free. <Em>Grow</Em> when you&rsquo;re ready.</Heading></Reveal>
-      <Reveal><p className="mt-12 mx-auto max-w-[720px] text-center text-[17px] sm:text-[19px] leading-relaxed" style={{ color: C.soft }}>Every plan has the whole studio. Pro and Team will run it on faster Google Cloud engines and let you do more: more work, more AI, more notebooks, bigger files and scheduled pipelines.</p></Reveal>
+      <Reveal><p className="mt-12 mx-auto max-w-[720px] text-center text-[17px] sm:text-[19px] leading-relaxed" style={{ color: C.soft }}>Every plan has the whole studio. Pro and Ultra will run it on faster Google Cloud engines and let you do more: more work, more AI, more notebooks, bigger files and scheduled pipelines.</p></Reveal>
       <div className="mt-16 grid grid-cols-1 lg:grid-cols-3 gap-5 items-stretch">
         {PLAN_INFO.map((p, i) => {
           const paid = p.id !== 'free';

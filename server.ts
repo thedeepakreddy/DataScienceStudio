@@ -539,7 +539,7 @@ async function generateContentWithRetry(_client: GoogleGenAI, params: {
   type Route = 'studio-claude' | 'studio-arc' | 'studio-gemini' | 'my-arc' | 'my-gemini';
   const store = aiKeyContext.getStore();
   const owner = ownerGeminiKey();
-  // A person's own ARC key, only on the plans the owner allows (Pro and Team by default; owners always).
+  // A person's own ARC key, only on the plans the owner allows (Pro and Ultra by default; owners always).
   const who0 = store?.usage?.();
   const policy0 = usagePolicy();
   const ownAllowed = !!store?.owner || (!!who0 && ownKeysAllowed(policy0, who0.tier));
@@ -1123,7 +1123,7 @@ app.post('/api/ai/test-key', async (req, res) => {
   if (!key) return res.status(400).json({ ok: false, message: 'That doesn’t look like an ARC key. Add your providers’ keys in ARC, then use your ARC key here.' });
   const who0 = usageWho(req);
   if (!isOwner(req, OWNERS) && !ownKeysAllowed(usagePolicy(), who0.tier)) {
-    return res.status(403).json({ ok: false, reason: 'plan', message: 'Your own ARC key is part of Pro and Team. Pro is coming soon.' });
+    return res.status(403).json({ ok: false, reason: 'plan', message: 'Your own ARC key is part of Pro and Ultra. Pro is coming soon.' });
   }
 
   const who = req.ip || 'unknown';
@@ -3217,7 +3217,7 @@ app.post('/api/notices/read', async (req, res) => {
   }
 });
 
-// Plan reservations: before payments exist, a signed-in person can reserve Pro or Team from the
+// Plan reservations: before payments exist, a signed-in person can reserve Pro or Ultra from the
 // front page. One per person, kept by the engine's owner area; owners see them under Sales.
 const PLAN_NAMES = new Set(['pro', 'team']);
 const reservationFetch = async (path: string, init: RequestInit = {}) => {

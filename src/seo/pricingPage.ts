@@ -67,8 +67,8 @@ const FEATURE_PAGES: [string, string][] = [
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-export const PRICING_TITLE = 'Plans and pricing: Free, Pro and Team · Data Science Studio';
-export const PRICING_DESCRIPTION = 'What Free, Pro and Team include: work and AI limits, notebooks, uploads and scheduled pipelines. Pro and Team will run on faster Google Cloud engines.';
+export const PRICING_TITLE = 'Plans and pricing: Free, Pro and Ultra · Data Science Studio';
+export const PRICING_DESCRIPTION = 'What Free, Pro and Ultra include: work and AI limits, notebooks, uploads and scheduled pipelines. Pro and Ultra will run on faster Google Cloud engines.';
 
 export function buildPricingPage(engineCount: number, p: PlanPolicy = DEFAULT_PLAN_POLICY, origin = SITE_ORIGIN): string {
   const url = `${origin}/pricing/`;
@@ -96,7 +96,7 @@ export function buildPricingPage(engineCount: number, p: PlanPolicy = DEFAULT_PL
 ${planItems(x.id, p, engineCount).map(i => `  <li>${esc(i)}</li>`).join('\n')}
 </ul>
 </section>`).join('\n');
-  const cols = [['guest', 'No account'], ['free', 'Free'], ['pro', 'Pro'], ['team', 'Team']] as const;
+  const cols = [['guest', 'No account'], ['free', 'Free'], ['pro', 'Pro'], ['team', 'Ultra']] as const;
   const rows = compareRows(p, engineCount).map(r =>
     `  <tr><th scope="row">${esc(r.label)}${r.note ? `<small>${esc(r.note)}</small>` : ''}</th>${cols.map(([id]) => `<td>${esc(r.values[id])}</td>`).join('')}</tr>`).join('\n');
   const foot = FEATURE_PAGES.map(([h, l]) => `<li><a href="${h}">${l}</a></li>`).join('');
@@ -137,7 +137,7 @@ ${CSS}
 </header>
 <main>
 <h1>Plans and pricing</h1>
-<p class="lede">Start free with the whole studio. Pro and Team, coming soon, run faster and let you do much more: more work, more AI, more notebooks, bigger files and scheduled pipelines.</p>
+<p class="lede">Start free with the whole studio. Pro and Ultra, coming soon, run faster and let you do much more: more work, more AI, more notebooks, bigger files and scheduled pipelines.</p>
 
 <h2>${esc(SPEED_TITLE)}</h2>
 <p>${esc(SPEED_NOTE)}</p>
@@ -146,7 +146,7 @@ ${CSS}
 <div class="plans">
 ${cards}
 </div>
-<p class="muted">Pro and Team are planned and not on sale yet; their limits may change before launch. You can reserve one for free on the <a href="/#lp-plans">front page</a>, with no card and nothing to pay.</p>
+<p class="muted">Pro and Ultra are planned and not on sale yet; their limits may change before launch. You can reserve one for free on the <a href="/#lp-plans">front page</a>, with no card and nothing to pay.</p>
 
 <h2>Compare the plans</h2>
 <div class="scroll">
@@ -161,7 +161,7 @@ ${rows}
   <li><strong>Two meters.</strong> <em>Studio</em> counts the work you run on the engines; <em>AI</em> counts what the agents and Ask AI use. ${esc(WINDOW_NOTE)}</li>
   <li><strong>Work units.</strong> ${esc(workUnitsNote(p.units))}</li>
   <li><strong>AI is shown as a share.</strong> The Account sheet shows how much of each window you have used, as a percent; you never pay for AI by the call. AI writes words, plans and code; every number comes from the engines.</li>
-  <li><strong>Your own ARC key</strong> (Pro and Team): AI calls made with it count ${p.ownKeyFactor}× less on the AI meter.</li>
+  <li><strong>Your own ARC key</strong> (Pro and Ultra): AI calls made with it count ${p.ownKeyFactor}× less on the AI meter.</li>
   <li><strong>When a limit is reached</strong>, that kind of work pauses until its window starts again, and your saved work stays. The studio says when it starts again and suggests the plan that would give you more.</li>
   <li><strong>Without an account</strong> you can try the studio with a small allowance and no AI or notebooks; your work stays in that browser.</li>
 </ul>

@@ -91,7 +91,7 @@ const PLAN_BLURB: Record<UsageInfo['plan'], string> = {
   guest: 'Try the studio without an account. Sign in, free, for AI and a bigger allowance.',
   free: 'The whole studio on the free shared engine, with starter limits.',
   pro: 'Faster Google Cloud engines, for people who analyse data every day.',
-  team: 'Faster Google Cloud engines, for teams with the biggest workloads.',
+  team: 'Much faster Google Cloud engines than Pro, for the biggest workloads.',
   unlimited: 'No limits on this account.',
 };
 

@@ -414,13 +414,13 @@ export function AbuseView({ flags, rules, heaviest, suspendedCount, onAct }: {
 /** Sales: before payments exist, the plans people reserved on the front page (one per person). */
 export function SalesView({ data }: { data: Reservations | null }) {
   if (!data) return <Panel><p className="py-10 flex items-center justify-center gap-2 text-[15px]" style={{ color: C.text2 }} role="status"><Orb state="connecting" ink="light" label="Loading reservations" /> Loading reservations…</p></Panel>;
-  const planName = { pro: 'Pro', team: 'Team' } as const;
+  const planName = { pro: 'Pro', team: 'Ultra' } as const;
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Kpi label="Plans reserved" value={data.total} icon={Ticket} tint={C.orange} spark={data.series.map(d => d.reserved)} />
         <Kpi label={`Pro · $${data.prices.pro} a month`} value={data.plans.pro} icon={Users} tint={C.blue} />
-        <Kpi label={`Team · $${data.prices.team} a month`} value={data.plans.team} icon={Users} tint={C.purple} />
+        <Kpi label={`Ultra · $${data.prices.team} a month`} value={data.plans.team} icon={Users} tint={C.purple} />
         <Kpi label="A month, if all of them pay" value={data.monthlyUsd} format={v => `$${Math.round(v).toLocaleString()}`} icon={CircleDollarSign} tint={C.green} />
       </div>
       <Panel title="Reserved per day (30 days)">
@@ -445,7 +445,7 @@ export function SalesView({ data }: { data: Reservations | null }) {
               </li>
             ))}
           </ul>
-        ) : <p className="py-6 text-center text-[14px]" style={{ color: C.text2 }}>No reservations yet. People reserve Pro or Team from the plans on the front page.</p>}
+        ) : <p className="py-6 text-center text-[14px]" style={{ color: C.text2 }}>No reservations yet. People reserve Pro or Ultra from the plans on the front page.</p>}
         <p className="mt-4 text-[12.5px]" style={{ color: C.text3 }}>Nobody has paid: a reservation is a signed-in person saying they want the plan. When payments are added with Stripe, this page shows revenue and payments too.</p>
       </Panel>
     </div>

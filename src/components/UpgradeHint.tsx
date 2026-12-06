@@ -6,7 +6,7 @@
 
 // The studio's upgrade suggestion: when a limit stops the work, a limit is nearly used, or the plan
 // leaves a feature out, it says what the next plan up would give, in real numbers (src/plans.ts),
-// with one button. Guests sign in (Free is free); Pro and Team aren't on sale yet, so people reserve
+// with one button. Guests sign in (Free is free); Pro and Ultra aren't on sale yet, so people reserve
 // them, free, and the owner sees the reservation under Sales. Nothing here charges anyone.
 import React, { useEffect, useState } from 'react';
 import { Icon } from './icons/Icon';
@@ -48,7 +48,7 @@ export function UpgradeHint({ plan, reason, onSignIn, tone = 'card' }: {
   }, [up?.action]);
   if (!up) return null;
 
-  const name = up.to === 'pro' ? 'Pro' : up.to === 'team' ? 'Team' : 'Free';
+  const name = up.to === 'pro' ? 'Pro' : up.to === 'team' ? 'Ultra' : 'Free';
   const reserved = up.action === 'reserve' && reservedPlan === up.to;
   const reserve = async () => {
     setBusy(true); setError(null);

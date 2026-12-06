@@ -26,7 +26,7 @@ import type { OrbState } from 'thinking-orbs';
 
 // The front page. A dark, premium page that sells the studio in one scroll: a headline with a
 // typed word, the agents at work in live panels, the problems it solves, what sets it apart,
-// Claude inside, the agents, the seven steps, big numbers, and the plans (Free now; Pro and Team
+// Claude inside, the agents, the seven steps, big numbers, and the plans (Free now; Pro and Ultra
 // can be reserved before payments exist). The selling sections live in landingSections.tsx.
 // Every number on it is computed (the 20-row demo in welcomeDemo.ts) or counted
 // from the code (agents, steps, engine analyses); nothing is made up.
@@ -386,7 +386,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
       const body = await r.json().catch(() => ({}));
       if (!r.ok) throw new Error(body?.error || 'That didn’t work. Please try again.');
       setReserved(body.plan ?? null);
-      setPlanNote(plan ? `You’re on the list for ${plan === 'pro' ? 'Pro' : 'Team'}. Nothing to pay now.` : 'Your reservation is cancelled.');
+      setPlanNote(plan ? `You’re on the list for ${plan === 'pro' ? 'Pro' : 'Ultra'}. Nothing to pay now.` : 'Your reservation is cancelled.');
     } catch (err) {
       setPlanNote((err as Error).message);
     } finally {
@@ -456,7 +456,7 @@ export default function Landing({ onStart, session }: { onStart: () => void; /**
               {menu && (
                 <div className="absolute right-0 top-[calc(100%+8px)] w-64 rounded-2xl p-1.5 text-[14.5px] shadow-2xl" style={{ background: '#181818', color: C.text, border: `1px solid ${C.line}` }} role="menu">
                   <button type="button" role="menuitem" onClick={start} className="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5">Open the studio<span className="block text-[12.5px]" style={{ color: C.mute }}>Import a file or try a sample</span></button>
-                  <button type="button" role="menuitem" onClick={() => { setMenu(false); goTo('lp-plans'); }} className="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5">Plans<span className="block text-[12.5px]" style={{ color: C.mute }}>Free, Pro and Team</span></button>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); goTo('lp-plans'); }} className="w-full text-left px-3.5 py-2.5 rounded-xl hover:bg-white/5">Plans<span className="block text-[12.5px]" style={{ color: C.mute }}>Free, Pro and Ultra</span></button>
                 </div>
               )}
             </div>

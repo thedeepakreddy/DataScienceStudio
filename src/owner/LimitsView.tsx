@@ -22,7 +22,7 @@ export type PersonChange = {
 };
 
 const PLANS: PlanTier[] = ['guest', 'free', 'pro', 'team'];
-const PLAN_NAME: Record<UsageTier, string> = { guest: 'Guest', free: 'Free', pro: 'Pro', team: 'Team', unlimited: 'Unlimited' };
+const PLAN_NAME: Record<UsageTier, string> = { guest: 'Guest', free: 'Free', pro: 'Pro', team: 'Ultra', unlimited: 'Unlimited' };
 const PLAN_TINT: Record<UsageTier, string> = { guest: C.text2, free: C.teal, pro: '#E9D7B8', team: C.purple, unlimited: C.green };
 const FIELDS: { k: keyof TierLimits; label: string; money?: boolean; unit?: string }[] = [
   { k: 'ai5h', label: 'AI per 5 hours', money: true }, { k: 'aiWeek', label: 'AI per week', money: true },

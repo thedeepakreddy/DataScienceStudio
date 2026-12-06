@@ -106,7 +106,7 @@ function KeySlot({ onChanged, factor }: { onChanged: () => void; factor: number 
 
 /**
  * AI settings: which AI to use first (the studio's, or the person's own ARC key), and their ARC key.
- * Own keys are ARC only, on the plans the owner allows (Pro and Team by default); the server
+ * Own keys are ARC only, on the plans the owner allows (Pro and Ultra by default); the server
  * enforces both, and counts calls on an own key on the AI meter, ownKeyFactor times less.
  */
 export default function AiKeySheet({ onClose, onChanged, models }: { onClose: () => void; onChanged: () => void; models?: AiModelInfo }) {
@@ -160,7 +160,7 @@ export default function AiKeySheet({ onClose, onChanged, models }: { onClose: ()
         <div className="mt-5 space-y-3">
           {allowed ? <KeySlot onChanged={changed} factor={factor} /> : (
             <div className="rounded-2xl bg-well p-4 space-y-1.5" data-agent="ai-key-locked">
-              <p className="text-sm font-semibold text-label">Your own ARC key is part of Pro and Team</p>
+              <p className="text-sm font-semibold text-label">Your own ARC key is part of Pro and Ultra</p>
               <p className="text-xs text-label-2 leading-relaxed">
                 With Pro you can route AI through your own ARC workspace, with any provider’s keys, and your AI allowance goes {factor}× further.
                 {usage ? ` You’re on ${usage.planName}.` : ''} Pro is coming soon.

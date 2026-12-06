@@ -32,7 +32,7 @@ export const PLAN_LIMITS: Record<PlanTier, PlanLimits> = {
   guest: { ai5h: 0, aiWeek: 0, studio5h: 15, studioWeek: 30, notebooks: 0, uploadMb: 10, schedules: 0 },
   free: { ai5h: 0.10, aiWeek: 0.50, studio5h: 100, studioWeek: 400, notebooks: 2, uploadMb: 100, schedules: 0 },
   pro: { ai5h: 1.20, aiWeek: 5.00, studio5h: 800, studioWeek: 4000, notebooks: 6, uploadMb: 1000, schedules: 10 },
-  team: { ai5h: 2.00, aiWeek: 8.00, studio5h: 1200, studioWeek: 6000, notebooks: 10, uploadMb: 2000, schedules: 20 },
+  team: { ai5h: 2.00, aiWeek: 8.00, studio5h: 2000, studioWeek: 10000, notebooks: 10, uploadMb: 2000, schedules: 20 },
 };
 
 /** How much each kind of work counts on the Studio meter. */
@@ -53,12 +53,15 @@ export interface PlanInfo { id: 'free' | PaidPlan; name: string; price: number; 
 export const PLAN_INFO: PlanInfo[] = [
   { id: 'free', name: 'Free', price: 0, per: 'forever', blurb: 'The whole studio, to learn and to do real projects.', available: true },
   { id: 'pro', name: 'Pro', price: 19, per: 'a month', blurb: 'For people who analyse data and use the agents every day.', available: false },
-  { id: 'team', name: 'Team', price: 49, per: 'a month per person', blurb: 'For teams with the biggest workloads.', available: false },
+  { id: 'team', name: 'Ultra', price: 49, per: 'a month per person', blurb: 'For people and teams with the biggest workloads.', available: false },
 ];
 
-/** Speed: Free runs on a free shared engine; the money from Pro and Team pays for faster Google Cloud engines. */
-export const SPEED_TITLE = 'Faster on Pro and Team';
-export const SPEED_NOTE = 'Free runs on a free shared cloud engine, which can be slow with big files and heavy jobs. The money from Pro and Team pays for faster Google Cloud engines, so the same work runs quicker. The AI is the same on every plan.';
+/** People see the `team` plan as Ultra (its id stays `team`, so saved reservations and limits keep working). */
+export const PLAN_NAME: Record<PlanTier, string> = { guest: 'No account', free: 'Free', pro: 'Pro', team: 'Ultra' };
+
+/** Speed: Free runs on a free shared engine; Pro on faster Google Cloud engines; Ultra on faster ones still. */
+export const SPEED_TITLE = 'Faster on Pro, fastest on Ultra';
+export const SPEED_NOTE = 'Free runs on a free shared cloud engine, which can be slow with big files and heavy jobs. The money from Pro and Ultra pays for faster Google Cloud engines: Pro runs the same work quicker than Free, and Ultra runs on much faster engines, quicker still than Pro. The AI is the same on every plan.';
 /** How the limits work, in one sentence. */
 export const WINDOW_NOTE = 'Each limit has a 5-hour window and a weekly window, both starting with your first use; whichever runs out first pauses that kind of work until it starts again.';
 
@@ -101,7 +104,8 @@ export function planItems(id: PlanInfo['id'], p: PlanPolicy, engineCount: number
   ];
   return [
     id === 'pro' ? 'Everything in Free' : 'Everything in Pro, with higher limits',
-    'Faster Google Cloud engines: the same work runs quicker',
+    id === 'pro' ? 'Faster Google Cloud engines: the same work runs quicker than on Free'
+      : 'Much faster Google Cloud engines: the same work runs even quicker than on Pro',
     `${times(l.studio5h, f.studio5h)} the work of Free: ${n(l.studio5h)} units every 5 hours, ${n(l.studioWeek)} a week`,
     `${times(l.ai5h, f.ai5h)} the AI allowance of Free every 5 hours (${times(l.aiWeek, f.aiWeek)} weekly)`,
     `${n(l.notebooks)} notebooks at once, uploads up to ${size(l.uploadMb)}`,
@@ -118,7 +122,7 @@ export function compareRows(p: PlanPolicy, engineCount: number): CompareRow[] {
   const t = p.tiers;
   return [
     { label: 'Price', values: { guest: '$0', free: '$0', pro: '$19 a month', team: '$49 a month per person' } },
-    { label: 'Speed', values: { guest: 'Free shared engine, slower', free: 'Free shared engine, slower', pro: 'Faster Google Cloud engines', team: 'Faster Google Cloud engines' }, note: 'Pro and Team pay for faster engines. The AI is the same on every plan.' },
+    { label: 'Speed', values: { guest: 'Free shared engine, slower', free: 'Free shared engine, slower', pro: 'Faster Google Cloud engines', team: 'Much faster Google Cloud engines, quicker than Pro' }, note: 'Pro and Ultra pay for faster engines. The AI is the same on every plan.' },
     { label: 'Steps and analyses', values: all(() => `All 7 steps, all ${engineCount} analyses`) },
     { label: 'Studio work every 5 hours', values: all(x => `${n(t[x].studio5h)} units`), note: workUnitsNote(p.units) },
     { label: 'Studio work every week', values: all(x => `${n(t[x].studioWeek)} units`) },
@@ -164,7 +168,7 @@ export function upgradeFor(plan: string | null | undefined, reason: UpgradeReaso
     return { to: 'free', action: 'signin', text, button: 'Sign in free' };
   }
   if (plan !== 'free' && plan !== 'pro') return null;
-  const from = t[plan], to: PaidPlan = plan === 'free' ? 'pro' : 'team', l = t[to], name = to === 'pro' ? 'Pro' : 'Team';
+  const from = t[plan], to: PaidPlan = plan === 'free' ? 'pro' : 'team', l = t[to], name = PLAN_NAME[to];
   const ownKey = p.ownKeyTiers.includes(to) && !p.ownKeyTiers.includes(plan) ? ', and you can add your own ARC key' : '';
   const text = {
     studio: `${name} gets ${times(l.studio5h, from.studio5h)} the work: ${n(l.studio5h)} units every 5 hours and ${n(l.studioWeek)} a week.`,

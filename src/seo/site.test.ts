@@ -305,13 +305,13 @@ describe('pricing page', () => {
     expect(page('pricing/index.html').html).toBe(buildPricingPage(Object.keys(CAPABILITIES).length));
   });
 
-  it('says Pro and Team run on faster engines and is listed for AI assistants under Plans', () => {
+  it('says Pro and Ultra run on faster engines and is listed for AI assistants under Plans', () => {
     expect(page('pricing/index.html').html).toContain('Faster Google Cloud engines');
     expect(page('pricing/index.html').html).not.toContain('same speed');
     const { urls } = sitemapFromPages(pages);
     expect(urls).toContain(`${SITE_ORIGIN}/pricing/`);
     const txt = buildLlmsTxt(llmsPages(pages, urls));
-    expect(txt).toMatch(/## Plans\n\n- \[Plans and pricing: Free, Pro and Team\]\(https:\/\/www\.datasciencestudio\.run\.place\/pricing\/\)/);
+    expect(txt).toMatch(/## Plans\n\n- \[Plans and pricing: Free, Pro and Ultra\]\(https:\/\/www\.datasciencestudio\.run\.place\/pricing\/\)/);
   });
 
   it('is linked from every feature page', () => {

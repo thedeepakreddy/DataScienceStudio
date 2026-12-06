@@ -33,7 +33,7 @@ export const WEEK_MS = 7 * 86_400_000;
 export const WINDOWS: Record<Win, number> = { s: SESSION_MS, w: WEEK_MS };
 export const PLAN_TIERS: PlanTier[] = ['guest', 'free', 'pro', 'team'];
 export const TIERS: Tier[] = [...PLAN_TIERS, 'unlimited'];
-export const TIER_NAMES: Record<Tier, string> = { guest: 'Guest', free: 'Free', pro: 'Pro', team: 'Team', unlimited: 'Unlimited' };
+export const TIER_NAMES: Record<Tier, string> = { guest: 'Guest', free: 'Free', pro: 'Pro', team: 'Ultra', unlimited: 'Unlimited' };
 
 export interface TierLimits {
   ai5h: number; aiWeek: number; studio5h: number; studioWeek: number;
